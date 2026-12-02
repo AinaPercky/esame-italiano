@@ -1,0 +1,1 @@
+CREATE INDEX IF NOT EXISTS idx_lesson_class_assignments_assigned_by ON public.lesson_class_assignments(assigned_by);
