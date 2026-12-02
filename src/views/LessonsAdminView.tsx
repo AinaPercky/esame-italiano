@@ -148,6 +148,13 @@ export const LessonsAdminView: React.FC<{ currentUser: AuthUser }> = ({ currentU
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
   const [typeFilter, setTypeFilter] = useState<string>('all');
+  const [levelFilter, setLevelFilter] = useState<string>('all');
+  const [methodFilter, setMethodFilter] = useState<string>('all');
+  const [accessFilter, setAccessFilter] = useState<string>('all');
+  const [classFilter, setClassFilter] = useState<string>('all');
+  const [assignmentFilter, setAssignmentFilter] = useState<string>('all');
+  const [durationMin, setDurationMin] = useState('');
+  const [durationMax, setDurationMax] = useState('');
 
   // Confirm dialog state for safe in-app deletions
   const [deleteConfirm, setDeleteConfirm] = useState<{ isOpen: boolean; lesson: Lesson | null }>({
@@ -348,16 +355,33 @@ export const LessonsAdminView: React.FC<{ currentUser: AuthUser }> = ({ currentU
     }
   };
 
-  // Filtered lessons
+  // Recherche multicritère : texte, statut, catégorie, niveau, méthode,
+  // accès, classe, affectation et durée peuvent être combinés.
   const filteredLessons = useMemo(() => {
+    const normalizedSearch = searchTerm.trim().toLocaleLowerCase();
+    const minDuration = durationMin === '' ? null : Number(durationMin);
+    const maxDuration = durationMax === '' ? null : Number(durationMax);
     return lessons.filter(l => {
-      const matchSearch = !searchTerm || 
-        `${l.title_fr} ${l.title_it} ${l.slug} ${l.objective || ''}`.toLowerCase().includes(searchTerm.toLowerCase());
+      const searchable = [
+        l.title_fr, l.title_it, l.slug, l.objective || '',
+        ...(l.class_names || [])
+      ].join(' ').toLocaleLowerCase();
+      const matchSearch = !normalizedSearch || searchable.includes(normalizedSearch);
       const matchStatus = statusFilter === 'all' || l.status === statusFilter;
       const matchType = typeFilter === 'all' || l.type === typeFilter;
-      return matchSearch && matchStatus && matchType;
+      const matchLevel = levelFilter === 'all' || l.level === levelFilter;
+      const matchMethod = methodFilter === 'all' || l.method === methodFilter;
+      const matchAccess = accessFilter === 'all' || l.access === accessFilter;
+      const matchClass = classFilter === 'all'
+        || (classFilter === 'global' ? !(l.class_ids || []).length : (l.class_ids || []).includes(classFilter));
+      const matchAssignment = assignmentFilter === 'all'
+        || (assignmentFilter === 'assigned' ? (l.class_ids || []).length > 0 : !(l.class_ids || []).length);
+      const matchMinDuration = minDuration === null || l.duration_min >= minDuration;
+      const matchMaxDuration = maxDuration === null || l.duration_min <= maxDuration;
+      return matchSearch && matchStatus && matchType && matchLevel && matchMethod
+        && matchAccess && matchClass && matchAssignment && matchMinDuration && matchMaxDuration;
     });
-  }, [lessons, searchTerm, statusFilter, typeFilter]);
+  }, [lessons, searchTerm, statusFilter, typeFilter, levelFilter, methodFilter, accessFilter, classFilter, assignmentFilter, durationMin, durationMax]);
 
   const dialogueBlocksForEditor = useMemo(() => {
     try {
@@ -1132,7 +1156,7 @@ export const LessonsAdminView: React.FC<{ currentUser: AuthUser }> = ({ currentU
                   type="text"
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
-                  placeholder="Rechercher une leçon par titre, slug…"
+                  placeholder="Titre FR/IT, slug, objectif ou nom de classe…"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-2.5 pl-9 pr-3 text-xs sm:text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#072a3f]"
                 />
                 {searchTerm && (
@@ -1159,6 +1183,58 @@ export const LessonsAdminView: React.FC<{ currentUser: AuthUser }> = ({ currentU
                 <option value="prononciation">Prononciation</option>
               </select>
             </div>
+
+            {/* Advanced multi-criteria filters */}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+              <select aria-label="Filtrer par niveau" value={levelFilter} onChange={e => setLevelFilter(e.target.value)} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#072a3f]">
+                <option value="all">Tous les niveaux</option>
+                {['A1', 'A2', 'B1', 'B2', 'C1'].map(level => <option key={level} value={level}>{level}</option>)}
+              </select>
+              <select aria-label="Filtrer par méthode" value={methodFilter} onChange={e => setMethodFilter(e.target.value)} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#072a3f]">
+                <option value="all">Toutes les méthodes</option>
+                <option value="inductive">Inductive</option>
+                <option value="direct">Directe</option>
+              </select>
+              <select aria-label="Filtrer par accès" value={accessFilter} onChange={e => setAccessFilter(e.target.value)} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#072a3f]">
+                <option value="all">Tous les accès</option>
+                <option value="free">Gratuit</option>
+                <option value="pass">Premium / Pass</option>
+              </select>
+              <select aria-label="Filtrer par affectation" value={assignmentFilter} onChange={e => setAssignmentFilter(e.target.value)} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#072a3f]">
+                <option value="all">Toutes les affectations</option>
+                <option value="assigned">Affectées à une classe</option>
+                <option value="global">Globales</option>
+              </select>
+              <select aria-label="Filtrer par classe" value={classFilter} onChange={e => setClassFilter(e.target.value)} className="col-span-2 min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#072a3f] sm:col-span-2">
+                <option value="all">Toutes les classes</option>
+                {availableClasses.map(cls => <option key={cls.id} value={cls.id}>{cls.name}</option>)}
+              </select>
+              <label className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+                <span className="shrink-0 text-[11px] text-slate-500">Durée min.</span>
+                <input aria-label="Durée minimale en minutes" type="number" min="0" value={durationMin} onChange={e => setDurationMin(e.target.value)} placeholder="—" className="w-full min-w-0 bg-transparent text-xs text-slate-800 outline-none" />
+              </label>
+              <label className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+                <span className="shrink-0 text-[11px] text-slate-500">Durée max.</span>
+                <input aria-label="Durée maximale en minutes" type="number" min="0" value={durationMax} onChange={e => setDurationMax(e.target.value)} placeholder="—" className="w-full min-w-0 bg-transparent text-xs text-slate-800 outline-none" />
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
+              <p className="text-xs text-slate-500"><strong className="text-slate-800">{filteredLessons.length}</strong> leçon(s) sur {lessons.length}</p>
+              <button type="button" onClick={() => {
+                setSearchTerm('');
+                setStatusFilter('all');
+                setTypeFilter('all');
+                setLevelFilter('all');
+                setMethodFilter('all');
+                setAccessFilter('all');
+                setClassFilter('all');
+                setAssignmentFilter('all');
+                setDurationMin('');
+                setDurationMax('');
+              }} className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-xs font-bold text-[#0b3c5d] hover:bg-slate-100">
+                <RotateCcw size={13} /> Réinitialiser tous les critères
+              </button>
+            </div>
           </div>
 
           {/* Empty state */}
@@ -1167,13 +1243,20 @@ export const LessonsAdminView: React.FC<{ currentUser: AuthUser }> = ({ currentU
               <SlidersHorizontal className="mx-auto mb-2 text-slate-400" size={28} />
               <p className="text-sm font-semibold text-slate-700">Aucune leçon ne correspond aux critères.</p>
               <p className="text-xs text-slate-400 mt-1">Créez votre première leçon ou réinitialisez les filtres.</p>
-              {(searchTerm || statusFilter !== 'all' || typeFilter !== 'all') && (
+              {(searchTerm || statusFilter !== 'all' || typeFilter !== 'all' || levelFilter !== 'all' || methodFilter !== 'all' || accessFilter !== 'all' || classFilter !== 'all' || assignmentFilter !== 'all' || durationMin !== '' || durationMax !== '') && (
                 <button
                   type="button"
                   onClick={() => {
                     setSearchTerm('');
                     setStatusFilter('all');
                     setTypeFilter('all');
+                    setLevelFilter('all');
+                    setMethodFilter('all');
+                    setAccessFilter('all');
+                    setClassFilter('all');
+                    setAssignmentFilter('all');
+                    setDurationMin('');
+                    setDurationMax('');
                   }}
                   className="mt-3 text-xs font-bold text-[#072a3f] underline"
                 >
