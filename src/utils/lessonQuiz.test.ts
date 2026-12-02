@@ -11,6 +11,7 @@ import {
   moveLessonOrderItem,
   normalizeLessonAnswer,
   normalizeLessonText,
+  shuffleLessonQuizChoices,
 } from './lessonQuiz';
 
 test('conserve les libellés complets au-delà de trois mots', () => {
@@ -19,34 +20,34 @@ test('conserve les libellés complets au-delà de trois mots', () => {
     { text: 'Una formula di saluto molto importante', correct: true },
     'Una ricetta tradizionale della cucina italiana'
   ] } });
-  assert.deepEqual(choices.map(choice => choice.label), [
+  assert.deepEqual(choices.map(choice => choice.label).sort(), [
     'Una formula di saluto molto importante',
     'Una ricetta tradizionale della cucina italiana'
-  ]);
+  ].sort());
 });
 
 test('construit les choix de surbrillance et identifie les mots cibles', () => {
   const step = { kind: 'highlight', data: { targets: ['a'] } };
   const choices = buildLessonQuizChoices(step, ['Marco', 'a', 'Roma']);
-  assert.deepEqual(choices.map(choice => [choice.label, choice.correct]), [['a', true], ['Marco', false], ['Roma', false]]);
-  assert.equal(isLessonQuizChoiceCorrect(step, choices[0]), true);
-  assert.equal(isLessonQuizChoiceCorrect(step, choices[1]), false);
+  assert.deepEqual(choices.map(choice => [choice.label, choice.correct]).sort(), [['a', true], ['Marco', false], ['Roma', false]].sort());
+  assert.equal(isLessonQuizChoiceCorrect(step, choices.find(choice => choice.correct)!), true);
+  assert.equal(isLessonQuizChoiceCorrect(step, choices.find(choice => !choice.correct)!), false);
 });
 
 test('préfère les options highlight du JSON aux mots du dialogue source', () => {
   const step = { kind: 'highlight', data: { targets: ['studiato'], options: ['Ho', 'studiato', 'italiano'] } };
   const choices = buildLessonQuizChoices(step, ['Ciao', 'Ho', 'studiato', 'italiano', 'ieri']);
-  assert.deepEqual(choices.map(choice => [choice.label, choice.correct]), [
+  assert.deepEqual(choices.map(choice => [choice.label, choice.correct]).sort(), [
     ['studiato', true], ['Ho', false], ['italiano', false]
-  ]);
-  assert.equal(isLessonQuizChoiceCorrect(step, choices[0]), true);
+  ].sort());
+  assert.equal(isLessonQuizChoiceCorrect(step, choices.find(choice => choice.correct)!), true);
 });
 
 test('utilise la bonne option marquée et respecte la clé de réponse explicite', () => {
   const step = { kind: 'choose', data: { options: [{ text: 'con lui', correct: false }, { text: 'a lei', correct: true }] } };
   const choices = buildLessonQuizChoices(step);
-  assert.equal(isLessonQuizChoiceCorrect(step, choices[0]), true);
-  assert.equal(isLessonQuizChoiceCorrect(step, choices[1]), false);
+  assert.equal(isLessonQuizChoiceCorrect(step, choices.find(choice => choice.correct)!), true);
+  assert.equal(isLessonQuizChoiceCorrect(step, choices.find(choice => !choice.correct)!), false);
 });
 
 test('ne fusionne pas des réponses complètes uniquement parce que leur début est identique', () => {
@@ -55,7 +56,7 @@ test('ne fusionne pas des réponses complètes uniquement parce que leur début 
     { text: 'Lei parla spesso con lei', correct: true }
   ] } });
   assert.equal(choices.length, 2);
-  assert.deepEqual(choices.map(choice => choice.label), ['Lei parla spesso con lei', 'Lei parla spesso con lui']);
+  assert.deepEqual(choices.map(choice => choice.label).sort(), ['Lei parla spesso con lei', 'Lei parla spesso con lui'].sort());
 });
 
 test('retombe sur les choix non vides si options est présent mais vide', () => {
@@ -63,7 +64,7 @@ test('retombe sur les choix non vides si options est présent mais vide', () => 
     options: [],
     choices: [{ text: 'Avere', correct: false }, { text: 'Essere', correct: true }]
   } });
-  assert.deepEqual(choices.map(choice => choice.label), ['Essere', 'Avere']);
+  assert.deepEqual(choices.map(choice => choice.label).sort(), ['Essere', 'Avere'].sort());
 });
 
 test('conserve le libellé complet verbe de mouvement', () => {
@@ -80,7 +81,7 @@ test('un tableau de distracteurs vide ne masque pas les choix de formule', () =>
     distractors: [],
     correct_answer: 'Essere o avere',
   } });
-  assert.deepEqual(choices.map(choice => choice.label), ['Essere o avere', 'Avoir seulement']);
+  assert.deepEqual(choices.map(choice => choice.label).sort(), ['Essere o avere', 'Avoir seulement'].sort());
 });
 
 test('corrige une réponse rédigée complète, longue et tolérante à la casse, aux accents et aux espaces', () => {
@@ -146,4 +147,18 @@ test('déplace les éléments dans les deux sens et ignore les indices invalides
 
 test('normalise une réponse sans couper les mots', () => {
   assert.equal(normalizeLessonAnswer('  È   VERAMENTE   IMPORTANTE!  '), 'e veramente importante');
+});
+
+
+test('mélange les choix sans modifier les objets ni leur correction', () => {
+  const original = [
+    { id: 'a', correct: true },
+    { id: 'b', correct: false },
+    { id: 'c', correct: false },
+    { id: 'd', correct: false }
+  ];
+  const shuffled = shuffleLessonQuizChoices(original, () => 0.99);
+  assert.deepEqual([...shuffled].sort((a, b) => a.id.localeCompare(b.id)), original);
+  assert.equal(shuffled.filter(choice => choice.correct).length, 1);
+  assert.notDeepEqual(shuffled, original);
 });
