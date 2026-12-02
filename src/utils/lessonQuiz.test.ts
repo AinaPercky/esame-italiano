@@ -157,7 +157,7 @@ test('mélange les choix sans modifier les objets ni leur correction', () => {
     { id: 'c', correct: false },
     { id: 'd', correct: false }
   ];
-  const shuffled = shuffleLessonQuizChoices(original, () => 0.99);
+  const shuffled = shuffleLessonQuizChoices(original, () => 0);
   assert.deepEqual([...shuffled].sort((a, b) => a.id.localeCompare(b.id)), original);
   assert.equal(shuffled.filter(choice => choice.correct).length, 1);
   assert.notDeepEqual(shuffled, original);
