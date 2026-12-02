@@ -28,6 +28,34 @@ export function normalizeLessonAnswer(value: unknown): string {
     .trim();
 }
 
+// A seed is generated once per page session: options stay stable while React rerenders,
+// but their order changes between student sessions.
+const lessonQuizSessionSeed = Math.random();
+
+function createLessonQuizRandom(seedText: string): () => number {
+  let seed = 2166136261 ^ Math.floor(lessonQuizSessionSeed * 0xffffffff);
+  for (let index = 0; index < seedText.length; index += 1) {
+    seed ^= seedText.charCodeAt(index);
+    seed = Math.imul(seed, 16777619);
+  }
+  return () => {
+    seed += 0x6D2B79F5;
+    let value = seed;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function shuffleLessonQuizChoices<T>(choices: T[], random: () => number = Math.random): T[] {
+  const shuffled = [...choices];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+  }
+  return shuffled;
+}
+
 function firstNonEmptyArray(...values: unknown[]): any[] {
   return values.find((value): value is any[] => Array.isArray(value) && value.length > 0) || [];
 }
@@ -74,15 +102,16 @@ export function buildLessonQuizChoices(step: any, contextWords: string[] = [], f
     }
   }
 
-  const choices = raw.map(asChoice).filter(choice => choice.label && choice.value)
-    .sort((a, b) => Number(b.correct === true) - Number(a.correct === true));
+  const choices = raw.map(asChoice).filter(choice => choice.label && choice.value);
   const seen = new Set<string>();
-  return choices.filter(choice => {
+  const uniqueChoices = choices.filter(choice => {
     const key = normalizeLessonAnswer(choice.label);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
   });
+  const stepIdentity = String(step?.id ?? step?.prompt ?? step?.kind ?? 'lesson-question');
+  return shuffleLessonQuizChoices(uniqueChoices, createLessonQuizRandom(stepIdentity));
 }
 
 export function isLessonQuizChoiceCorrect(step: any, choice: LessonQuizChoice): boolean {
