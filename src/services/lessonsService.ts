@@ -32,7 +32,37 @@ class LessonsService {
     if (options.publishedOnly) query = query.eq('status', 'published');
     const { data, error } = await query;
     if (error) throw new Error(`Leçons : ${error.message}`);
-    return (data || []).map((row: any) => mapLesson(row, row.lesson_blocks || []));
+    const lessonIds = (data || []).map((row: any) => row.id);
+    const assignmentsResult = lessonIds.length
+      ? await client.from('lesson_class_assignments').select('lesson_id,class_id,classes(id,name)').in('lesson_id', lessonIds)
+      : { data: [], error: null };
+    if (assignmentsResult.error) throw new Error(`Affectations des classes : ${assignmentsResult.error.message}`);
+    const byLesson = new Map<string, { ids: string[]; names: string[] }>();
+    for (const assignment of assignmentsResult.data || []) {
+      const current = byLesson.get(assignment.lesson_id) || { ids: [], names: [] };
+      current.ids.push(assignment.class_id);
+      const className = (assignment as any).classes?.name;
+      if (className) current.names.push(className);
+      byLesson.set(assignment.lesson_id, current);
+    }
+    return (data || []).map((row: any) => {
+      const lesson = mapLesson(row, row.lesson_blocks || []);
+      const assignment = byLesson.get(row.id) || { ids: [], names: [] };
+      return { ...lesson, class_ids: assignment.ids, class_names: assignment.names };
+    });
+  }
+  async listClasses(): Promise<Array<{ id: string; name: string }>> {
+    const { data, error } = await this.client().from('classes')
+      .select('id,name').is('archived_at', null).order('name');
+    if (error) throw new Error(`Classes : ${error.message}`);
+    return (data || []) as Array<{ id: string; name: string }>;
+  }
+  async setClassAssignments(lessonId: string, classIds: string[]): Promise<void> {
+    const { error } = await this.client().rpc('set_lesson_class_assignments', {
+      p_lesson_id: lessonId,
+      p_class_ids: classIds
+    });
+    if (error) throw new Error(`Affectation aux classes : ${error.message}`);
   }
   async get(idOrSlug: string, publishedOnly = false): Promise<Lesson | null> {
     const client = this.client();
