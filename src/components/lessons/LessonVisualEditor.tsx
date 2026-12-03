@@ -198,6 +198,8 @@ export const LessonVisualEditor: React.FC<Props> = ({ draft, onChange }) => {
           <label className="block"><span className={labelClass}>Méthode</span><select className={inputClass} value={draft.method} onChange={e => update({ method: e.target.value as LessonDraft['method'] })}><option value="inductive">Inductive</option><option value="direct">Directe</option></select></label>
           <label className="block"><span className={labelClass}>Accès</span><select className={inputClass} value={draft.access} onChange={e => update({ access: e.target.value as LessonDraft['access'] })}><option value="free">Gratuit</option><option value="pass">Abonnement</option></select></label>
           <label className="block"><span className={labelClass}>Publication</span><select className={inputClass} value={draft.status} onChange={e => update({ status: e.target.value as LessonDraft['status'] })}><option value="draft">Brouillon</option><option value="published">Publiée</option></select></label>
+          <label className="block"><span className={labelClass}>Ordre d'affichage</span><input type="number" className={inputClass} value={draft.sort_order} onChange={e => update({ sort_order: Number(e.target.value) })} /></label>
+          <label className="block sm:col-span-2"><span className={labelClass}>Référence de quiz associé (facultatif)</span><input className={inputClass} value={draft.quiz_ref || ''} onChange={e => update({ quiz_ref: e.target.value || null })} placeholder="Identifiant du quiz" /></label>
         </div>
       </section>
 
