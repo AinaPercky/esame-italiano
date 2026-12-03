@@ -39,10 +39,10 @@ const blockTemplates: Record<LessonBlockType, any> = {
   tip: { title: 'À retenir', text: '' },
   warning: { title: 'Attention', text: '' },
   recap: { title: 'Résumé', bullets: [''] },
-  formula: { formulas: [{ label: '', parts: [{ text: '', kind: 'fixed' }, { text: '', kind: 'slot', hint: '' }], examples: [{ it: '', fr: '' }] }] },
-  exceptions: { title: 'Exceptions', items: [{ label: '', text: '', example: '' }] },
+  formula: { title: 'Formule grammaticales', formulas: [{ label: '', parts: [{ text: '', kind: 'fixed' }, { text: '', kind: 'slot', hint: '' }], examples: [{ it: '', fr: '' }] }] },
+  exceptions: { title: 'Exceptions', items: [{ rule: '', explanation: '', examples: [{ it: '', fr: '' }] }] },
   discovery: { steps: [{ id: 'step-1', kind: 'choose', prompt: '', data: { options: [{ text: '', correct: true, reply: '' }, { text: '', correct: false, reply: '' }] }, hints: [''], ok: '', ko: '', insight: '' }] },
-  module: { title: '', description: '', items: [] }
+  module: { title: '', emoji: '📘', tag_type: 'theme', blocks: [{ type: 'tip', content: { text: '' } }] }
 };
 
 const humanize = (key: string) => key
