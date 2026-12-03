@@ -1033,3 +1033,134 @@
     color: #b8f3d5;
   }
 }
+
+
+/* Contrast hardening for lesson recap cards (including Safari on iOS).
+   Keep text colors explicit and avoid alpha-composited text surfaces. */
+.lesson-recap {
+  color: #172d50;
+  background: #f2f5ff;
+  border-color: #cbd7eb;
+  -webkit-text-fill-color: currentColor;
+  forced-color-adjust: auto;
+}
+
+.lesson-recap-heading,
+.lesson-recap-heading *,
+.lesson-recap-count,
+.lesson-recap-list,
+.lesson-recap-list *,
+.lesson-recap-model,
+.lesson-recap-model * {
+  -webkit-text-fill-color: currentColor;
+}
+
+.lesson-recap-eyebrow {
+  color: #4f438d;
+  font-size: 11px;
+}
+
+.lesson-recap-heading h3 {
+  color: #172d50;
+}
+
+.lesson-recap-heading p {
+  color: #40536e;
+  font-size: 14px;
+}
+
+.lesson-recap-count {
+  border-color: #c9c2e8;
+  background: #fff;
+  color: #44367f;
+  font-size: 12px;
+}
+
+.lesson-recap-list li {
+  border-color: #cbd5e1;
+  background: #fff;
+  color: #172d50;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.lesson-recap-list li > span:last-child {
+  color: #172d50;
+}
+
+.lesson-recap-model {
+  background: #183a60;
+  color: #fff;
+}
+
+.lesson-recap-model-label {
+  background: #315579;
+  color: #fff0a8;
+}
+
+.lesson-recap-model-italian {
+  color: #fff;
+}
+
+.lesson-recap-model-french {
+  color: #eaf0ff;
+}
+
+@media (max-width: 430px) {
+  .lesson-recap-list li {
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .lesson-recap-heading p {
+    font-size: 14px;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .lesson-recap {
+    border-color: #526783;
+    background: #172b45;
+    color: #f4f7ff;
+  }
+
+  .lesson-recap-eyebrow {
+    color: #d7ccff;
+  }
+
+  .lesson-recap-heading h3,
+  .lesson-recap-list li,
+  .lesson-recap-list li > span:last-child {
+    color: #f4f7ff;
+  }
+
+  .lesson-recap-heading p {
+    color: #d4deed;
+  }
+
+  .lesson-recap-count {
+    border-color: #657397;
+    background: #263b59;
+    color: #ece7ff;
+  }
+
+  .lesson-recap-list li {
+    border-color: #526783;
+    background: #243954;
+  }
+
+  .lesson-recap-model {
+    border-color: #7184a6;
+    background: #102b48;
+    color: #fff;
+  }
+
+  .lesson-recap-model-label {
+    background: #315579;
+    color: #fff0a8;
+  }
+
+  .lesson-recap-model-french {
+    color: #eaf0ff;
+  }
+}
