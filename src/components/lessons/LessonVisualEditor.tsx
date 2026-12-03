@@ -29,13 +29,13 @@ const blockLabels: Record<LessonBlockType, string> = {
 
 const blockTemplates: Record<LessonBlockType, any> = {
   dialogue: { lines: [{ speaker: 'Marta', side: 'left', it: '', fr: '' }, { speaker: 'Luca', side: 'right', it: '', fr: '' }] },
-  vocab_cards: { cards: [{ it: '', fr: '', example_it: '', example_fr: '' }] },
-  rules_table: { title: 'Tableau de grammaire', headers: ['Forme', 'Utilisation', 'Exemple'], rows: [['', '', '']] },
-  rule_cards: { cards: [{ title: '', text: '', examples: [] }] },
-  example_list: { title: 'Exemples', items: [{ it: '', fr: '' }] },
-  steps_text: { title: '', steps: [{ title: '', text: '' }] },
-  key_value_list: { title: '', items: [{ label: '', value: '' }] },
-  chips: { title: 'Mots-clés', items: [''] },
+  vocab_cards: { items: [{ it: '', fr: '' }] },
+  rules_table: { title: 'Tableau de grammaire', label: 'Élément', columns: ['Forme', 'Utilisation', 'Exemple'], rows: [{ label: '', cells: ['', '', ''] }] },
+  rule_cards: { cards: [{ title: '', text: '', examples: [{ it: '', fr: '' }] }] },
+  example_list: { examples: [{ it: '', fr: '' }] },
+  steps_text: { steps: [{ title: '', it: '', fr: '' }] },
+  key_value_list: { rows: [{ key: '', it: '', fr: '' }] },
+  chips: { items: [{ it: '', fr: '' }] },
   tip: { title: 'À retenir', text: '' },
   warning: { title: 'Attention', text: '' },
   recap: { title: 'Résumé', bullets: [''] },
@@ -110,7 +110,6 @@ export const LessonVisualEditor: React.FC<Props> = ({ draft, onChange }) => {
         <div key={pathKey} className={depth === 0 ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 gap-3 sm:grid-cols-2'}>
           {entries.map(([key, child]) => {
             const fullPath = [...path, key];
-            const multiline = typeof child === 'string' && (String(child).length > 90 || /text|description|prompt|insight|reply|explanation|content|fr|it|hint|message|objective/i.test(key));
             return (
               <div key={fullPath.join('.')} className={Array.isArray(child) || (child && typeof child === 'object') ? 'sm:col-span-2 min-w-0' : 'min-w-0'}>
                 {renderNode(child, fullPath, key, depth + 1, blockIndex, block)}
