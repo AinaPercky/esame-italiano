@@ -141,6 +141,45 @@ export const LessonVisualEditor: React.FC<Props> = ({ draft, onChange }) => {
     update({ blocks: blocks.map((block, position) => ({ ...block, position })) });
   };
 
+  const renderTableEditor = (block: LessonBlock, index: number) => {
+    const content = block.content || {};
+    const columns: string[] = Array.isArray(content.columns) ? content.columns : [];
+    const rows: Array<{ label?: string; cells?: string[] }> = Array.isArray(content.rows) ? content.rows : [];
+    const updateTable = (patch: Record<string, any>) => updateBlock(index, { ...block, content: { ...content, ...patch } });
+    return (
+      <div className="space-y-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="block"><span className={labelClass}>Titre du tableau</span><input className={inputClass} value={content.title || ''} onChange={e => updateTable({ title: e.target.value })} /></label>
+          <label className="block"><span className={labelClass}>Intitulé de la première colonne</span><input className={inputClass} value={content.label || ''} onChange={e => updateTable({ label: e.target.value })} /></label>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h5 className="text-xs font-bold text-slate-700">Structure du tableau</h5>
+          <button type="button" onClick={() => updateTable({ columns: [...columns, `Colonne ${columns.length + 1}`], rows: rows.map(row => ({ ...row, cells: [...(row.cells || []), ''] })) })} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#0b3c5d]/20 bg-white px-3 text-xs font-semibold text-[#0b3c5d] hover:bg-[#e6f0f7]"><Plus size={14} /> Ajouter une colonne</button>
+        </div>
+        <div className="overflow-x-auto rounded-xl border border-slate-200">
+          <table className="min-w-[620px] w-full border-collapse text-left">
+            <thead className="bg-slate-50">
+              <tr>
+                <th className="w-44 border-b border-r border-slate-200 p-2"><span className="text-[11px] font-semibold text-slate-600">{content.label || 'Intitulé'}</span></th>
+                {columns.map((column, columnIndex) => <th key={columnIndex} className="min-w-40 border-b border-r border-slate-200 p-2"><label className="sr-only">{`Nom de la colonne ${columnIndex + 1}`}</label><input className={inputClass} value={column} onChange={e => updateTable({ columns: columns.map((item, i) => i === columnIndex ? e.target.value : item) })} /></th>)}
+                <th className="w-12 border-b border-slate-200 p-2"><span className="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, rowIndex) => <tr key={rowIndex}>
+                <th className="border-b border-r border-slate-200 bg-slate-50/60 p-2 align-top"><label className="sr-only">{`Intitulé de la ligne ${rowIndex + 1}`}</label><input className={inputClass} value={row.label || ''} onChange={e => updateTable({ rows: rows.map((item, i) => i === rowIndex ? { ...item, label: e.target.value } : item) })} /></th>
+                {columns.map((_, columnIndex) => <td key={columnIndex} className="border-b border-r border-slate-200 p-2 align-top"><label className="sr-only">{`Cellule ligne ${rowIndex + 1}, colonne ${columnIndex + 1}`}</label><textarea rows={2} className={inputClass + ' min-h-[64px] resize-y'} value={row.cells?.[columnIndex] || ''} onChange={e => updateTable({ rows: rows.map((item, i) => i === rowIndex ? { ...item, cells: columns.map((__, j) => j === columnIndex ? e.target.value : (item.cells?.[j] || '')) } : item) })} /></td>)}
+                <td className="border-b border-slate-200 p-2 align-top"><button type="button" aria-label={`Supprimer la ligne ${rowIndex + 1}`} onClick={() => updateTable({ rows: rows.filter((_, i) => i !== rowIndex) })} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700"><Trash2 size={15} /></button></td>
+              </tr>)}
+              {!rows.length && <tr><td colSpan={columns.length + 2} className="p-5 text-center text-xs text-slate-500">Aucune ligne. Ajoutez une ligne pour commencer le tableau.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <button type="button" onClick={() => updateTable({ rows: [...rows, { label: '', cells: columns.map(() => '') }] })} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#e6f0f7] px-3 text-xs font-bold text-[#072a3f] hover:bg-[#d8e9f4]"><Plus size={14} /> Ajouter une ligne</button>
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-5">
       <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
@@ -180,7 +219,7 @@ export const LessonVisualEditor: React.FC<Props> = ({ draft, onChange }) => {
                 </div>
               </header>
               <div className="space-y-4 p-3 sm:p-4">
-                {renderNode(block.content, [], 'Contenu', 0, index, block)}
+                {block.type === 'rules_table' ? renderTableEditor(block, index) : renderNode(block.content, [], 'Contenu', 0, index, block)}
               </div>
             </article>
           );
