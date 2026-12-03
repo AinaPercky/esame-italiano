@@ -1164,3 +1164,238 @@
     color: #eaf0ff;
   }
 }
+
+
+/* Lesson reader contrast and legibility safeguards.
+   Keep pedagogical content readable across light/dark system themes. */
+.lessons-root {
+  color: var(--lesson-text);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.lesson-dialogue-speaker {
+  color: var(--lesson-muted);
+  font-size: 12px;
+}
+
+.lesson-bubble,
+.lesson-vocab-card,
+.lesson-example,
+.lesson-chips button,
+.lesson-steps button,
+.lesson-table td button,
+.lesson-choice-list button,
+.lesson-compare button,
+.lesson-formula-builder button,
+.lesson-highlight-text button,
+.lesson-module-toggle {
+  color: var(--lesson-text);
+}
+
+.lesson-bubble .lesson-translation,
+.lesson-example small,
+.lesson-vocab-card small,
+.lesson-steps small,
+.lesson-key-values small,
+.lesson-chips small,
+.lesson-compare small {
+  color: var(--lesson-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.lesson-bubble .lesson-translation {
+  font-size: 14px;
+}
+
+.lesson-overall-progress {
+  color: var(--lesson-muted);
+  font-size: 13px;
+}
+
+.lesson-title-fr,
+.lesson-objective p,
+.lesson-callout p,
+.lesson-rule-card p,
+.lesson-key-values dd,
+.lesson-formula-item,
+.lesson-exceptions article,
+.lesson-highlight-phrase,
+.lesson-discovery-correction,
+.lesson-hint,
+.lesson-reveal {
+  color: var(--lesson-text);
+}
+
+.lesson-discovery-instruction,
+.lesson-order-instructions,
+.lesson-discovery-navigation > span {
+  color: var(--lesson-muted);
+  font-size: 13px;
+}
+
+.lesson-discovery-instruction {
+  line-height: 1.5;
+}
+
+.lesson-quiz-answer label,
+.lesson-quiz-answer > small {
+  color: var(--lesson-text);
+}
+
+.lesson-quiz-answer > small {
+  font-size: 13px;
+}
+
+.lesson-recap-list li {
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.lesson-recap-heading p {
+  font-size: 14px;
+}
+
+.lesson-recap-eyebrow {
+  font-size: 11px;
+}
+
+/* Do not let hover/active effects reduce legibility or rely on color alone. */
+.lesson-choice-list button.selected,
+.lesson-compare button.selected {
+  color: #075b39;
+}
+
+.lesson-choice-list button:focus-visible,
+.lesson-compare button:focus-visible,
+.lesson-formula-builder button:focus-visible,
+.lesson-highlight-text button:focus-visible,
+.lesson-chips button:focus-visible,
+.lesson-table td button:focus-visible,
+.lesson-steps button:focus-visible,
+.lesson-bubble:focus-visible,
+.lesson-vocab-card:focus-visible,
+.lesson-example:focus-visible,
+.lesson-module-toggle:focus-visible {
+  outline: 3px solid #176b4a;
+  outline-offset: 3px;
+}
+
+@media (max-width: 430px) {
+  .lesson-recap-list li {
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .lesson-dialogue-speaker {
+    font-size: 12px;
+  }
+
+  .lesson-bubble .lesson-translation {
+    font-size: 14px;
+  }
+
+  .lesson-reader,
+  .lesson-module-body {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .lesson-callout.tip {
+    border-color: #276b54;
+    background: #173b32;
+    color: #d8f3e4;
+  }
+
+  .lesson-callout.tip p,
+  .lesson-callout.warning p {
+    color: inherit;
+  }
+
+  .lesson-discovery {
+    border-color: #376b56;
+    background: #172b45;
+    color: #eaf1ff;
+  }
+
+  .lesson-discovery-head {
+    color: #b8f3d5;
+  }
+
+  .lesson-choice-list button,
+  .lesson-compare button,
+  .lesson-formula-builder button,
+  .lesson-highlight-text button,
+  .lesson-chips button {
+    border-color: #3a5273;
+    background: #16264a;
+    color: #eaf1ff;
+  }
+
+  .lesson-choice-list button:hover,
+  .lesson-formula-builder button:hover {
+    border-color: #75b99a;
+    background: #203d5b;
+  }
+
+  .lesson-choice-list button.selected,
+  .lesson-compare button.selected {
+    border-color: #4b9b75;
+    background: #173b32;
+    color: #d8f3e4;
+  }
+
+  .lesson-highlight-phrase {
+    border-color: #3a5273;
+    background: #16264a;
+    color: #eaf1ff;
+  }
+
+  .lesson-highlight-phrase strong {
+    color: #b7c7e2;
+  }
+
+  .lesson-discovery-feedback.good {
+    background: #173b32;
+    color: #d8f3e4;
+  }
+
+  .lesson-discovery-correction {
+    border-color: #806b2c;
+    background: #403716;
+    color: #fff1af;
+  }
+
+  .lesson-discovery-correction p {
+    color: #fff1af;
+  }
+
+  .lesson-quiz-answer > small {
+    color: #ffd29a;
+  }
+
+  .lesson-recap-list li {
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lesson-recap-list li,
+  .lesson-bubble,
+  .lesson-vocab-card,
+  .lesson-example,
+  .lesson-choice-list button,
+  .lesson-compare button,
+  .lesson-formula-builder button {
+    transition: none;
+  }
+
+  .lesson-recap-list li:hover,
+  .lesson-bubble:hover,
+  .lesson-vocab-card:hover,
+  .lesson-example:hover {
+    transform: none;
+  }
+}
