@@ -2,7 +2,7 @@ import React from 'react';
 import {
   ArrowDown, ArrowUp, BookOpen, Copy, Plus, Rows3, Trash2
 } from 'lucide-react';
-import type { LessonDraft, LessonBlock, LessonBlockType } from '../types/lessons';
+import type { LessonDraft, LessonBlock, LessonBlockType } from '../../types/lessons';
 
 type Props = {
   draft: LessonDraft;
@@ -79,7 +79,7 @@ export const LessonVisualEditor: React.FC<Props> = ({ draft, onChange }) => {
     update({ blocks });
   };
 
-  const renderNode = (value: any, path: (string | number)[], label: string, depth = 0, blockIndex: number, block: LessonBlock): React.ReactNode => {
+  const renderNode = (value: any, path: (string | number)[], label: string, depth: number, blockIndex: number, block: LessonBlock): React.ReactNode => {
     const pathKey = path.join('.');
     if (Array.isArray(value)) {
       const sample = value[0];
