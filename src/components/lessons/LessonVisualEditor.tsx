@@ -71,6 +71,186 @@ function emptyLike(value: any): any {
 const inputClass = 'w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 shadow-xs outline-none transition focus:border-[#0b3c5d] focus:ring-2 focus:ring-[#0b3c5d]/15';
 const labelClass = 'mb-1 block text-xs font-semibold text-slate-700';
 
+
+const discoveryKindLabels: Record<string, string> = {
+  choose: 'QCM', guess_meaning: 'Deviner le sens', compare: 'Comparer', group: 'Classer / regrouper',
+  fill_blanks: 'Verbe ou terminaison à trous', mots_trous: 'Mots à trous avec banque',
+  complete_table: 'Tableau à compléter', free_text: 'Réponse libre',
+  reorder: 'Remettre dans l’ordre', order: 'Ordonner', highlight: 'Repérer / surligner',
+  build_formula: 'Construire une formule'
+};
+
+const questionDefaults: Record<string, any> = {
+  choose: { options: [{ text: '', correct: true, reply: '' }, { text: '', correct: false, reply: '' }] },
+  guess_meaning: { options: [{ text: '', correct: true, reply: '' }, { text: '', correct: false, reply: '' }] },
+  compare: { options: [{ text: '', correct: true, reply: '' }, { text: '', correct: false, reply: '' }] },
+  group: { options: [{ text: '', correct: true, reply: '' }, { text: '', correct: false, reply: '' }] },
+  fill_blanks: { group_label: '', items: [{ id: 'item-1', subject: '', stem: '', answer: '' }] },
+  mots_trous: { mots_trous: { titre: '', consigne: 'Complétez les phrases avec les mots de la banque.', points_par_phrase: 1, banque: [''], phrases: [{ id: 'phrase-1', debut: '', fin: '', mot: '' }] } },
+  complete_table: { columns: ['Colonne 1', 'Colonne 2'], rows: [{ label: '', cells: ['', ''], given: [true, false] }] },
+  free_text: { accepted_answers: [''] },
+  reorder: { items: [{ id: 'item-1', text: '', value: '' }, { id: 'item-2', text: '', value: '' }], correct_order: ['', ''] },
+  order: { items: [{ id: 'item-1', text: '', value: '' }, { id: 'item-2', text: '', value: '' }], correct_order: ['', ''] },
+  highlight: { text: '', targets: [''] },
+  build_formula: { pieces: [''], correct_answer: '', distractors: [''] }
+};
+
+const newQuestion = (index: number, kind = 'choose'): any => ({
+  id: `question-${Date.now()}-${index}`, kind, prompt: '', data: clone(questionDefaults[kind]),
+  hints: [], ok: '', ko: '', insight: ''
+});
+
+const DiscoveryQuestionEditor: React.FC<{ content: any; onChange: (content: any) => void }> = ({ content, onChange }) => {
+  const steps: any[] = Array.isArray(content?.steps) ? content.steps : [];
+  const patchStep = (index: number, patch: Record<string, any>) => onChange({
+    ...content, steps: steps.map((step, i) => i === index ? { ...step, ...patch } : step)
+  });
+  const patchData = (index: number, patch: Record<string, any>) => patchStep(index, {
+    data: { ...(steps[index]?.data || {}), ...patch }
+  });
+  const updateArray = (index: number, key: string, values: any[]) => patchData(index, { [key]: values });
+  const addArrayItem = (index: number, key: string, template: any) => {
+    const values = Array.isArray(steps[index]?.data?.[key]) ? steps[index].data[key] : [];
+    updateArray(index, key, [...values, clone(template)]);
+  };
+  const removeArrayItem = (index: number, key: string, itemIndex: number) => {
+    const values = steps[index]?.data?.[key] || [];
+    updateArray(index, key, values.filter((_: any, i: number) => i !== itemIndex));
+  };
+  const field = (label: string, value: any, onValue: (value: string) => void, multiline = false) => (
+    <label className="block min-w-0"><span className={labelClass}>{label}</span>
+      {multiline ? <textarea rows={3} className={inputClass} value={value ?? ''} onChange={e => onValue(e.target.value)} />
+        : <input className={inputClass} value={value ?? ''} onChange={e => onValue(e.target.value)} />}
+    </label>
+  );
+  const listEditor = (index: number, key: string, label: string, template: any, renderItem: (item: any, itemIndex: number, update: (patch: any) => void) => React.ReactNode) => {
+    const values: any[] = Array.isArray(steps[index]?.data?.[key]) ? steps[index].data[key] : [];
+    return <section className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+      <div className="flex items-center justify-between gap-2"><h5 className="text-xs font-bold text-slate-700">{label} ({values.length})</h5>
+        <button type="button" onClick={() => addArrayItem(index, key, template)} className="rounded-lg border border-[#0b3c5d]/20 bg-white px-2.5 py-2 text-xs font-semibold text-[#0b3c5d]"><Plus size={13} className="mr-1 inline" />Ajouter</button>
+      </div>
+      {values.map((item, itemIndex) => <div key={item.id || itemIndex} className="relative space-y-2 rounded-lg border border-slate-200 bg-white p-3 pr-10">
+        {renderItem(item, itemIndex, patch => updateArray(index, key, values.map((value, i) => i === itemIndex ? { ...value, ...patch } : value))}
+        <button type="button" aria-label={`Supprimer ${label} ${itemIndex + 1}`} onClick={() => removeArrayItem(index, key, itemIndex)} className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50"><Trash2 size={14} /></button>
+      </div>)}
+      {!values.length && <p className="text-xs text-slate-500">Aucun élément. Ajoutez-en un pour commencer.</p>}
+    </section>;
+  };
+  const renderQuestionData = (step: any, index: number) => {
+    const data = step.data || {};
+    if (['choose', 'guess_meaning', 'compare', 'group'].includes(step.kind)) return <>
+      {listEditor(index, 'options', 'Choix de réponse', { text: '', correct: false, reply: '' }, (option, i, update) => <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {field(`Option ${i + 1}`, option.text || option.label || '', value => update({ text: value }))}
+        {field('Retour si cette option est choisie', option.reply || '', value => update({ reply: value }), true)}
+        <label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" checked={option.correct === true} onChange={e => update({ correct: e.target.checked })} className="h-4 w-4 accent-[#0b3c5d]" />Bonne réponse</label>
+      </div>)}
+      <p className="text-xs text-slate-500">Cochez au moins une bonne réponse. Le lecteur étudiant présente ces choix sous forme de sélection unique.</p>
+    </>;
+    if (step.kind === 'fill_blanks') return <>
+      {field('Intitulé du groupe (facultatif)', data.group_label, value => patchData(index, { group_label: value }))}
+      {listEditor(index, 'items', 'Verbes / terminaisons à compléter', { id: `item-${Date.now()}`, subject: '', stem: '', answer: '' }, (item, i, update) => <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        {field('Sujet', item.subject, value => update({ subject: value }))}
+        {field('Début du verbe (radical)', item.stem, value => update({ stem: value }))}
+        {field('Terminaison attendue', item.answer, value => update({ answer: value }))}
+      </div>)}
+      <p className="text-xs text-slate-500">Exemple : « io » + « parl » + terminaison attendue « o » affiche « io parl___ ».</p>
+    </>;
+    if (step.kind === 'mots_trous') {
+      const definition = data.mots_trous || questionDefaults.mots_trous.mots_trous;
+      const updateDefinition = (patch: any) => patchData(index, { mots_trous: { ...definition, ...patch } });
+      return <div className="space-y-3">
+        {field('Titre', definition.titre, value => updateDefinition({ titre: value }))}
+        {field('Consigne', definition.consigne, value => updateDefinition({ consigne: value }), true)}
+        <label className="block"><span className={labelClass}>Points par phrase</span><input type="number" min="1" className={inputClass} value={definition.points_par_phrase ?? 1} onChange={e => updateDefinition({ points_par_phrase: Math.max(1, Number(e.target.value)) })} /></label>
+        {listEditor(index, 'mots_trous.banque', 'Banque de mots', '', () => null)}
+        <section className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <div className="flex items-center justify-between"><h5 className="text-xs font-bold text-slate-700">Banque de mots ({(definition.banque || []).length})</h5>
+            <button type="button" onClick={() => updateDefinition({ banque: [...(definition.banque || []), ''] })} className="rounded-lg border border-[#0b3c5d]/20 bg-white px-2.5 py-2 text-xs font-semibold text-[#0b3c5d]"><Plus size={13} className="mr-1 inline" />Ajouter un mot</button></div>
+          {(definition.banque || []).map((word: string, i: number) => <div key={i} className="flex gap-2"><input className={inputClass} value={word} onChange={e => updateDefinition({ banque: definition.banque.map((v: string, j: number) => j === i ? e.target.value : v) })} /><button type="button" onClick={() => updateDefinition({ banque: definition.banque.filter((_: string, j: number) => j !== i) })} className="h-10 w-10 shrink-0 rounded-lg text-rose-600 hover:bg-rose-50"><Trash2 size={15} /></button></div>)}
+        </section>
+        <section className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <div className="flex items-center justify-between"><h5 className="text-xs font-bold text-slate-700">Phrases à trous ({(definition.phrases || []).length})</h5>
+            <button type="button" onClick={() => updateDefinition({ phrases: [...(definition.phrases || []), { id: `phrase-${Date.now()}`, debut: '', fin: '', mot: '' }] })} className="rounded-lg border border-[#0b3c5d]/20 bg-white px-2.5 py-2 text-xs font-semibold text-[#0b3c5d]"><Plus size={13} className="mr-1 inline" />Ajouter une phrase</button></div>
+          {(definition.phrases || []).map((phrase: any, i: number) => <div key={phrase.id || i} className="relative grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-white p-3 pr-10 sm:grid-cols-3">
+            {field('Texte avant le trou', phrase.debut, value => updateDefinition({ phrases: definition.phrases.map((v: any, j: number) => j === i ? { ...v, debut: value } : v) }))}
+            {field('Mot attendu', phrase.mot, value => updateDefinition({ phrases: definition.phrases.map((v: any, j: number) => j === i ? { ...v, mot: value } : v) }))}
+            {field('Texte après le trou', phrase.fin, value => updateDefinition({ phrases: definition.phrases.map((v: any, j: number) => j === i ? { ...v, fin: value } : v) }))}
+            <button type="button" onClick={() => updateDefinition({ phrases: definition.phrases.filter((_: any, j: number) => j !== i) })} className="absolute right-1 top-1 h-8 w-8 rounded-lg text-rose-600 hover:bg-rose-50"><Trash2 size={14} /></button>
+          </div>)}
+        </section>
+      </div>;
+    }
+    if (step.kind === 'complete_table') return <>
+      {listEditor(index, 'columns', 'Colonnes', '', (column, i, update) => field(`Colonne ${i + 1}`, column, update as any))}
+      <section className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+        <div className="flex items-center justify-between"><h5 className="text-xs font-bold text-slate-700">Lignes du tableau</h5>
+          <button type="button" onClick={() => patchData(index, { rows: [...(data.rows || []), { label: '', cells: (data.columns || []).map(() => ''), given: (data.columns || []).map(() => false) }] })} className="rounded-lg border border-[#0b3c5d]/20 bg-white px-2.5 py-2 text-xs font-semibold text-[#0b3c5d]"><Plus size={13} className="mr-1 inline" />Ajouter une ligne</button></div>
+        {(data.rows || []).map((row: any, rowIndex: number) => <div key={rowIndex} className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
+          {field('Intitulé de ligne', row.label, value => patchData(index, { rows: data.rows.map((v: any, i: number) => i === rowIndex ? { ...v, label: value } : v) }))}
+          {(data.columns || []).map((column: string, columnIndex: number) => <div key={columnIndex} className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]">
+            {field(`Réponse pour « ${column} »`, row.cells?.[columnIndex] || '', value => patchData(index, { rows: data.rows.map((v: any, i: number) => i === rowIndex ? { ...v, cells: (data.columns || []).map((_: any, j: number) => j === columnIndex ? value : (v.cells?.[j] || '')), given: (data.columns || []).map((_: any, j: number) => j === columnIndex ? v.given?.[j] === true : v.given?.[j] === true) } : v) }))}
+            <label className="flex items-center gap-2 self-end pb-2 text-xs text-slate-600"><input type="checkbox" checked={row.given?.[columnIndex] === true} onChange={e => patchData(index, { rows: data.rows.map((v: any, i: number) => i === rowIndex ? { ...v, given: (data.columns || []).map((_: any, j: number) => j === columnIndex ? e.target.checked : v.given?.[j] === true) } : v) })} className="h-4 w-4 accent-[#0b3c5d]" />Déjà affichée</label>
+          </div>)}
+          <button type="button" onClick={() => patchData(index, { rows: data.rows.filter((_: any, i: number) => i !== rowIndex) })} className="text-xs font-semibold text-rose-700">Supprimer cette ligne</button>
+        </div>)}
+      </section>
+      <p className="text-xs text-slate-500">Les cellules cochées « déjà affichée » sont visibles ; les autres sont à compléter par l’étudiant.</p>
+    </>;
+    if (step.kind === 'free_text') return <>
+      {listEditor(index, 'accepted_answers', 'Réponses acceptées (facultatif)', '', (answer, i, update) => field(`Réponse ${i + 1}`, answer, update as any))}
+      <p className="text-xs text-slate-500">Sans réponse attendue, toute réponse non vide sera acceptée. Pour une rédaction, laissez cette liste vide et ajoutez des critères dans « À retenir ».</p>
+    </>;
+    if (step.kind === 'reorder' || step.kind === 'order') return <>
+      {listEditor(index, 'items', 'Éléments à remettre en ordre', { id: `item-${Date.now()}`, text: '', value: '' }, (item, i, update) => <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {field(`Texte affiché ${i + 1}`, item.text, value => update({ text: value, value: value }))}
+        {field('Valeur attendue (facultatif)', item.value, value => update({ value }))}
+      </div>)}
+      {field('Ordre correct (séparer par des virgules)', Array.isArray(data.correct_order) ? data.correct_order.join(', ') : data.correct_order, value => patchData(index, { correct_order: value.split(',').map((v: string) => v.trim()).filter(Boolean) })}
+      <p className="text-xs text-slate-500">L’ordre correct doit reprendre les valeurs des éléments, dans l’ordre attendu.</p>
+    </>;
+    if (step.kind === 'highlight') return <>
+      {field('Texte ou phrase à analyser', data.text, value => patchData(index, { text: value }), true)}
+      {listEditor(index, 'targets', 'Mots / expressions à repérer', '', (target, i, update) => field(`Élément ${i + 1}`, target, update as any))}
+    </>;
+    if (step.kind === 'build_formula') return <>
+      {listEditor(index, 'pieces', 'Éléments de la formule', '', (piece, i, update) => field(`Élément ${i + 1}`, piece, update as any))}
+      {field('Formule attendue', data.correct_answer, value => patchData(index, { correct_answer: value }))}
+      {listEditor(index, 'distractors', 'Propositions incorrectes', '', (item, i, update) => field(`Proposition ${i + 1}`, item, update as any))}
+    </>;
+    return <p className="text-xs text-slate-500">Ce type de question ne possède pas encore de formulaire dédié.</p>;
+  };
+
+  return <section className="space-y-4">
+    <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="text-sm font-bold text-slate-900">Constructeur de questionnaire</h4><p className="text-xs text-slate-500">Ajoutez des questions de formats différents dans le même questionnaire.</p></div>
+      <span className="rounded-full bg-[#e6f0f7] px-3 py-1 text-xs font-bold text-[#072a3f]">{steps.length} question(s)</span></div>
+    {steps.map((step, index) => <article key={step.id || index} className="space-y-3 rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2"><h5 className="text-xs font-bold uppercase tracking-wide text-slate-500">Question {index + 1}</h5>
+        <div className="flex gap-1">
+          <button type="button" disabled={index === 0} onClick={() => onChange({ ...content, steps: steps.map((s, i) => i === index - 1 ? steps[index] : i === index ? steps[index - 1] : s) })} className="h-8 w-8 rounded-lg border border-slate-200 disabled:opacity-30"><ArrowUp size={14} className="mx-auto" /></button>
+          <button type="button" disabled={index === steps.length - 1} onClick={() => onChange({ ...content, steps: steps.map((s, i) => i === index + 1 ? steps[index] : i === index ? steps[index + 1] : s) })} className="h-8 w-8 rounded-lg border border-slate-200 disabled:opacity-30"><ArrowDown size={14} className="mx-auto" /></button>
+          <button type="button" onClick={() => onChange({ ...content, steps: steps.filter((_, i) => i !== index) })} className="h-8 w-8 rounded-lg border border-rose-200 text-rose-700"><Trash2 size={14} className="mx-auto" /></button>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="block"><span className={labelClass}>Type de question</span><select className={inputClass} value={step.kind} onChange={e => patchStep(index, { kind: e.target.value, data: clone(questionDefaults[e.target.value] || {}) })}>{Object.entries(discoveryKindLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <div className="sm:col-span-1">{field('Consigne / question', step.prompt, value => patchStep(index, { prompt: value }), true)}</div>
+      </div>
+      <div className="space-y-3 rounded-xl bg-slate-50 p-3">
+        <h6 className="text-xs font-bold text-[#0b3c5d]">Contenu et corrigé</h6>
+        {renderQuestionData(step, index)}
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {field('Message si correct', step.ok, value => patchStep(index, { ok: value }))}
+        {field('Message si incorrect', step.ko, value => patchStep(index, { ko: value }))}
+        {field('À retenir / explication', step.insight, value => patchStep(index, { insight: value }), true)}
+        {listEditor(index, 'hints', 'Indices progressifs', '', (hint, i, update) => field(`Indice ${i + 1}`, hint, update as any))}
+      </div>
+    </article>)}
+    <button type="button" onClick={() => onChange({ ...content, steps: [...steps, newQuestion(steps.length)] })} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0b3c5d] px-4 py-2 text-sm font-bold text-white hover:bg-[#072a3f]"><Plus size={16} />Ajouter une question</button>
+    {!steps.length && <p className="rounded-lg border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">Ce questionnaire est vide. Ajoutez votre première question.</p>}
+  </section>;
+};
+
 export const LessonVisualEditor: React.FC<Props> = ({ draft, onChange }) => {
   const update = (patch: Partial<LessonDraft>) => onChange({ ...draft, ...patch });
   const updateBlock = (index: number, block: LessonBlock) => {
@@ -221,7 +401,7 @@ export const LessonVisualEditor: React.FC<Props> = ({ draft, onChange }) => {
                 </div>
               </header>
               <div className="space-y-4 p-3 sm:p-4">
-                {block.type === 'rules_table' ? renderTableEditor(block, index) : renderNode(block.content, [], 'Contenu', 0, index, block)}
+                {block.type === 'rules_table' ? renderTableEditor(block, index) : block.type === 'discovery' ? <DiscoveryQuestionEditor content={block.content || { steps: [] }} onChange={next => updateBlock(index, { ...block, content: next })} /> : renderNode(block.content, [], 'Contenu', 0, index, block)}
               </div>
             </article>
           );
