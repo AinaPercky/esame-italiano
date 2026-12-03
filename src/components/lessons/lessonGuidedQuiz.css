@@ -524,3 +524,48 @@
     transition: none;
   }
 }
+
+
+/* Lesson quiz text contrast: explicit foregrounds for native controls. */
+.lesson-quiz-answer label,
+.lesson-order-instructions,
+.lesson-quiz-answer > small {
+  color: var(--lesson-text);
+}
+
+.lesson-order-instructions {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.lesson-quiz-answer label {
+  font-size: 14px;
+}
+
+.lesson-quiz-answer select,
+.lesson-discovery-table-exercise select,
+.lesson-quiz-answer textarea,
+.lesson-order-handle {
+  color: var(--lesson-text);
+}
+
+@media (prefers-color-scheme: dark) {
+  .lesson-order-item {
+    border-color: #3a5273;
+    background: #16264a;
+  }
+
+  .lesson-order-item.is-dragging {
+    border-color: #75b99a;
+    background: #173b32;
+  }
+
+  .lesson-order-position {
+    background: #263b59;
+    color: #eaf1ff;
+  }
+
+  .lesson-quiz-answer > small {
+    color: #ffd29a;
+  }
+}
