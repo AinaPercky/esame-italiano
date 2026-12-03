@@ -1,7 +1,6 @@
 import React from 'react';
 import {
-  AlertCircle, ArrowDown, ArrowUp, BookOpen, Check, ChevronDown, ChevronUp,
-  Copy, Plus, Rows3, Trash2, Type
+  ArrowDown, ArrowUp, BookOpen, Copy, Plus, Rows3, Trash2
 } from 'lucide-react';
 import type { LessonDraft, LessonBlock, LessonBlockType } from '../types/lessons';
 
@@ -80,7 +79,7 @@ export const LessonVisualEditor: React.FC<Props> = ({ draft, onChange }) => {
     update({ blocks });
   };
 
-  const renderNode = (value: any, path: (string | number)[], label: string, depth = 0): React.ReactNode => {
+  const renderNode = (value: any, path: (string | number)[], label: string, depth = 0, blockIndex: number, block: LessonBlock): React.ReactNode => {
     const pathKey = path.join('.');
     if (Array.isArray(value)) {
       const sample = value[0];
@@ -88,7 +87,7 @@ export const LessonVisualEditor: React.FC<Props> = ({ draft, onChange }) => {
         <section key={pathKey} className={depth === 0 ? 'space-y-2' : 'rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-3'}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="text-xs font-bold text-slate-700">{humanize(label)} <span className="font-normal text-slate-400">({value.length})</span></label>
-            <button type="button" onClick={() => updateBlock(activeBlockIndex, { ...activeBlock, content: setAtPath(activeBlock.content, path, [...value, sample !== undefined ? emptyLike(sample) : '']) })} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#0b3c5d]/20 bg-white px-2.5 text-xs font-semibold text-[#0b3c5d] hover:bg-[#e6f0f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b3c5d]">
+            <button type="button" onClick={() => updateBlock(blockIndex, { ...block, content: setAtPath(activeBlock.content, path, [...value, sample !== undefined ? emptyLike(sample) : '']) })} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#0b3c5d]/20 bg-white px-2.5 text-xs font-semibold text-[#0b3c5d] hover:bg-[#e6f0f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b3c5d]">
               <Plus size={13} /> Ajouter
             </button>
           </div>
@@ -99,7 +98,7 @@ export const LessonVisualEditor: React.FC<Props> = ({ draft, onChange }) => {
                 <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">{humanize(label)} · {index + 1}</span>
                 <button type="button" aria-label={`Supprimer ${humanize(label)} ${index + 1}`} onClick={() => updateBlock(activeBlockIndex, { ...activeBlock, content: setAtPath(activeBlock.content, path, value.filter((_: any, i: number) => i !== index)) })} className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"><Trash2 size={15} /></button>
               </div>
-              {renderNode(item, [...path, index], String(index), depth + 1)}
+              {renderNode(item, [...path, index], String(index), depth + 1, blockIndex, block)}
             </div>
           ))}
         </section>
@@ -114,7 +113,7 @@ export const LessonVisualEditor: React.FC<Props> = ({ draft, onChange }) => {
             const multiline = typeof child === 'string' && (String(child).length > 90 || /text|description|prompt|insight|reply|explanation|content|fr|it|hint|message|objective/i.test(key));
             return (
               <div key={fullPath.join('.')} className={Array.isArray(child) || (child && typeof child === 'object') ? 'sm:col-span-2 min-w-0' : 'min-w-0'}>
-                {renderNode(child, fullPath, key, depth + 1)}
+                {renderNode(child, fullPath, key, depth + 1, blockIndex, block)}
               </div>
             );
           })}
@@ -131,10 +130,6 @@ export const LessonVisualEditor: React.FC<Props> = ({ draft, onChange }) => {
     const isLong = String(value ?? '').length > 80 || /text|description|prompt|insight|reply|explanation|content|objective|hint|message|fr|it/i.test(label);
     return <label key={pathKey} className="block"><span className={labelClass}>{humanize(label)}</span>{isLong ? <textarea rows={3} value={value ?? ''} onChange={event => updateBlock(activeBlockIndex, { ...activeBlock, content: setAtPath(activeBlock.content, path, event.target.value) })} className={inputClass + ' min-h-[84px] resize-y'} /> : <input type="text" value={value ?? ''} onChange={event => updateBlock(activeBlockIndex, { ...activeBlock, content: setAtPath(activeBlock.content, path, event.target.value) })} className={inputClass} />}</label>;
   };
-
-  // The active block is scoped to one block card while its nested fields render.
-  let activeBlockIndex = -1;
-  let activeBlock: LessonBlock = { type: 'tip', content: {} };
 
   const addBlock = (type: LessonBlockType) => {
     update({ blocks: [...draft.blocks, { type, content: clone(blockTemplates[type]), position: draft.blocks.length }] });
@@ -174,8 +169,6 @@ export const LessonVisualEditor: React.FC<Props> = ({ draft, onChange }) => {
           <span className="rounded-full bg-[#e6f0f7] px-3 py-1 text-xs font-bold text-[#072a3f]">{draft.blocks.length} partie(s)</span>
         </div>
         {draft.blocks.map((block, index) => {
-          activeBlockIndex = index;
-          activeBlock = block;
           return (
             <article key={block.id || index} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
               <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-3 py-3 sm:px-4">
@@ -188,7 +181,7 @@ export const LessonVisualEditor: React.FC<Props> = ({ draft, onChange }) => {
                 </div>
               </header>
               <div className="space-y-4 p-3 sm:p-4">
-                {renderNode(block.content, [], 'Contenu')}
+                {renderNode(block.content, [], 'Contenu', 0, index, block)}
               </div>
             </article>
           );
