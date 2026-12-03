@@ -180,7 +180,11 @@ const DiscoveryQuestionEditor: React.FC<{ content: any; onChange: (content: any)
       </div>;
     }
     if (step.kind === 'complete_table') return <>
-      {listEditor(index, 'columns', 'Colonnes', '', (column, i, update) => field(`Colonne ${i + 1}`, column, update as any))}
+      <section className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+        <div className="flex items-center justify-between gap-2"><h5 className="text-xs font-bold text-slate-700">Colonnes ({(data.columns || []).length})</h5>
+          <button type="button" onClick={() => patchData(index, { columns: [...(data.columns || []), `Colonne ${(data.columns || []).length + 1}`], rows: (data.rows || []).map((row: any) => ({ ...row, cells: [...(row.cells || []), ''], given: [...(row.given || []), false] })) })} className="rounded-lg border border-[#0b3c5d]/20 bg-white px-2.5 py-2 text-xs font-semibold text-[#0b3c5d]"><Plus size={13} className="mr-1 inline" />Ajouter une colonne</button></div>
+        {(data.columns || []).map((column: string, columnIndex: number) => <div key={columnIndex} className="flex gap-2"><input className={inputClass} value={column} onChange={e => patchData(index, { columns: data.columns.map((v: string, i: number) => i === columnIndex ? e.target.value : v) })} /><button type="button" aria-label={`Supprimer colonne ${columnIndex + 1}`} onClick={() => patchData(index, { columns: data.columns.filter((_: string, i: number) => i !== columnIndex), rows: (data.rows || []).map((row: any) => ({ ...row, cells: (row.cells || []).filter((_: string, i: number) => i !== columnIndex), given: (row.given || []).filter((_: boolean, i: number) => i !== columnIndex) })) })} className="h-10 w-10 shrink-0 rounded-lg text-rose-600 hover:bg-rose-50"><Trash2 size={15} /></button></div>)}
+      </section>
       <section className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
         <div className="flex items-center justify-between"><h5 className="text-xs font-bold text-slate-700">Lignes du tableau</h5>
           <button type="button" onClick={() => patchData(index, { rows: [...(data.rows || []), { label: '', cells: (data.columns || []).map(() => ''), given: (data.columns || []).map(() => false) }] })} className="rounded-lg border border-[#0b3c5d]/20 bg-white px-2.5 py-2 text-xs font-semibold text-[#0b3c5d]"><Plus size={13} className="mr-1 inline" />Ajouter une ligne</button></div>
