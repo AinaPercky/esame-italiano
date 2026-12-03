@@ -162,7 +162,6 @@ const DiscoveryQuestionEditor: React.FC<{ content: any; onChange: (content: any)
         {field('Titre', definition.titre, value => updateDefinition({ titre: value }))}
         {field('Consigne', definition.consigne, value => updateDefinition({ consigne: value }), true)}
         <label className="block"><span className={labelClass}>Points par phrase</span><input type="number" min="1" className={inputClass} value={definition.points_par_phrase ?? 1} onChange={e => updateDefinition({ points_par_phrase: Math.max(1, Number(e.target.value)) })} /></label>
-        {listEditor(index, 'mots_trous.banque', 'Banque de mots', '', () => null)}
         <section className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
           <div className="flex items-center justify-between"><h5 className="text-xs font-bold text-slate-700">Banque de mots ({(definition.banque || []).length})</h5>
             <button type="button" onClick={() => updateDefinition({ banque: [...(definition.banque || []), ''] })} className="rounded-lg border border-[#0b3c5d]/20 bg-white px-2.5 py-2 text-xs font-semibold text-[#0b3c5d]"><Plus size={13} className="mr-1 inline" />Ajouter un mot</button></div>
@@ -243,7 +242,11 @@ const DiscoveryQuestionEditor: React.FC<{ content: any; onChange: (content: any)
         {field('Message si correct', step.ok, value => patchStep(index, { ok: value }))}
         {field('Message si incorrect', step.ko, value => patchStep(index, { ko: value }))}
         {field('À retenir / explication', step.insight, value => patchStep(index, { insight: value }), true)}
-        {listEditor(index, 'hints', 'Indices progressifs', '', (hint, i, update) => field(`Indice ${i + 1}`, hint, update as any))}
+        <section className="space-y-2 sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <div className="flex items-center justify-between gap-2"><h5 className="text-xs font-bold text-slate-700">Indices progressifs ({(step.hints || []).length})</h5>
+            <button type="button" onClick={() => patchStep(index, { hints: [...(step.hints || []), ''] })} className="rounded-lg border border-[#0b3c5d]/20 bg-white px-2.5 py-2 text-xs font-semibold text-[#0b3c5d]"><Plus size={13} className="mr-1 inline" />Ajouter un indice</button></div>
+          {(step.hints || []).map((hint: string, hintIndex: number) => <div key={hintIndex} className="flex gap-2"><textarea rows={2} className={inputClass} value={hint} onChange={e => patchStep(index, { hints: step.hints.map((v: string, i: number) => i === hintIndex ? e.target.value : v) })} /><button type="button" onClick={() => patchStep(index, { hints: step.hints.filter((_: string, i: number) => i !== hintIndex) })} className="h-10 w-10 shrink-0 rounded-lg text-rose-600 hover:bg-rose-50"><Trash2 size={15} /></button></div>)}
+        </section>
       </div>
     </article>)}
     <button type="button" onClick={() => onChange({ ...content, steps: [...steps, newQuestion(steps.length)] })} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0b3c5d] px-4 py-2 text-sm font-bold text-white hover:bg-[#072a3f]"><Plus size={16} />Ajouter une question</button>
