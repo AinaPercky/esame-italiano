@@ -800,3 +800,203 @@
   .student-tab { min-height: 54px; font-size: 7px; }
   .student-tab > svg { width: 16px; height: 16px; }
 }
+
+
+/* Tablet and legacy Android layout hardening — student and teacher spaces */
+.teacher-space,
+.student-space {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+.teacher-space *,
+.student-space * {
+  box-sizing: border-box;
+}
+
+.teacher-space main,
+.student-space main {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.teacher-space main img,
+.student-space main img,
+.teacher-space main video,
+.student-space main video {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Keep the student navigation readable: never compress seven destinations
+   into one tiny row. Four columns create a predictable two-row tablet layout. */
+@media (max-width: 639px) {
+  .student-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+    padding: 7px;
+  }
+
+  .student-tab {
+    min-height: 58px;
+    padding: 7px 4px;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+
+  .student-tab > svg {
+    width: 19px;
+    height: 19px;
+  }
+}
+
+/* Tablet portrait and landscape: use the available width instead of inheriting
+   phone-sized controls or a compressed desktop navigation. */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .student-space > main:not(.written-exam-fullscreen-active) {
+    width: 100%;
+    max-width: 900px;
+    padding-left: 22px;
+    padding-right: 22px;
+  }
+
+  .student-welcome-copy {
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 18px;
+    padding: 26px 24px 18px;
+  }
+
+  .student-welcome h1 {
+    font-size: 30px;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .student-welcome-text > p {
+    max-width: 62ch;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+
+  .student-daily-grade {
+    margin-right: 16px;
+    margin-left: 16px;
+  }
+
+  .student-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    padding: 9px;
+  }
+
+  .student-tab {
+    min-width: 0;
+    min-height: 62px;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 9px;
+    padding: 10px 12px;
+    font-size: 13px;
+    line-height: 1.25;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .student-tab-label-full {
+    display: block;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .student-tab-label-short {
+    display: none;
+  }
+
+  .teacher-space > div {
+    max-width: 100%;
+  }
+
+  .teacher-space main {
+    padding: 20px 22px 96px !important;
+  }
+
+  .teacher-space main h1 {
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    line-height: 1.2;
+  }
+
+  .teacher-space main h2 {
+    font-size: clamp(1.2rem, 2.4vw, 1.55rem);
+    line-height: 1.25;
+  }
+
+  .teacher-space main table {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Make the professor's compact navigation usable by touch on tablets and phones. */
+.teacher-topbar nav[aria-label="Barre des menus mobile enseignant"] {
+  min-height: 52px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+}
+
+.teacher-topbar nav[aria-label="Barre des menus mobile enseignant"] button {
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
+.teacher-topbar nav[aria-label="Barre des menus mobile enseignant"] button span {
+  line-height: 1.2;
+}
+
+@media (max-width: 1023px) {
+  .teacher-space main {
+    padding-bottom: 104px !important;
+  }
+}
+
+/* Older Android browsers do not consistently implement dynamic viewport units
+   or overflow: clip. Keep a conventional viewport/overflow fallback. */
+.teacher-space,
+.student-space,
+.auth-page {
+  min-height: 100vh;
+}
+
+.teacher-space main,
+.student-space main {
+  overflow-x: hidden;
+}
+
+@supports (overflow: clip) {
+  .teacher-space main,
+  .student-space main {
+    overflow-x: clip;
+  }
+}
+
+@supports (height: 100dvh) {
+  .teacher-mobile-drawer,
+  #teacher-mobile-drawer {
+    height: 100dvh;
+    max-height: 100dvh;
+  }
+}
+
+@media (max-width: 639px) {
+  .teacher-space main {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+}
