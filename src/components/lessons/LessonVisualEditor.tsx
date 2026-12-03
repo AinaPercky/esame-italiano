@@ -130,7 +130,7 @@ const DiscoveryQuestionEditor: React.FC<{ content: any; onChange: (content: any)
         <button type="button" onClick={() => addArrayItem(index, key, template)} className="rounded-lg border border-[#0b3c5d]/20 bg-white px-2.5 py-2 text-xs font-semibold text-[#0b3c5d]"><Plus size={13} className="mr-1 inline" />Ajouter</button>
       </div>
       {values.map((item, itemIndex) => <div key={item.id || itemIndex} className="relative space-y-2 rounded-lg border border-slate-200 bg-white p-3 pr-10">
-        {renderItem(item, itemIndex, patch => updateArray(index, key, values.map((value, i) => i === itemIndex ? { ...value, ...patch } : value))}
+        {renderItem(item, itemIndex, patch => updateArray(index, key, values.map((value, i) => i === itemIndex ? (value && typeof value === 'object' ? { ...value, ...patch } : patch) : value)))}
         <button type="button" aria-label={`Supprimer ${label} ${itemIndex + 1}`} onClick={() => removeArrayItem(index, key, itemIndex)} className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50"><Trash2 size={14} /></button>
       </div>)}
       {!values.length && <p className="text-xs text-slate-500">Aucun élément. Ajoutez-en un pour commencer.</p>}
@@ -208,7 +208,7 @@ const DiscoveryQuestionEditor: React.FC<{ content: any; onChange: (content: any)
         {field(`Texte affiché ${i + 1}`, item.text, value => update({ text: value, value: value }))}
         {field('Valeur attendue (facultatif)', item.value, value => update({ value }))}
       </div>)}
-      {field('Ordre correct (séparer par des virgules)', Array.isArray(data.correct_order) ? data.correct_order.join(', ') : data.correct_order, value => patchData(index, { correct_order: value.split(',').map((v: string) => v.trim()).filter(Boolean) })}
+      {field('Ordre correct (séparer par des virgules)', Array.isArray(data.correct_order) ? data.correct_order.join(', ') : data.correct_order, value => patchData(index, { correct_order: value.split(',').map((v: string) => v.trim()).filter(Boolean) }))}
       <p className="text-xs text-slate-500">L’ordre correct doit reprendre les valeurs des éléments, dans l’ordre attendu.</p>
     </>;
     if (step.kind === 'highlight') return <>
