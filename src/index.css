@@ -855,7 +855,7 @@
 /* Tablet portrait and landscape: use the available width instead of inheriting
    phone-sized controls or a compressed desktop navigation. */
 @media (min-width: 640px) and (max-width: 1023px) {
-  .student-space > main:not(.written-exam-fullscreen-active) {
+  .student-space:not(.written-exam-fullscreen-active) > main {
     width: 100%;
     max-width: 900px;
     padding-left: 22px;
