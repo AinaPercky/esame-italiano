@@ -62,6 +62,7 @@ import '../components/lessons/lessonPlayer.css';
 import completeLessonTemplateText from '../../docs/modele-lecon-complet.json?raw';
 import { MindMapPromptGenerator } from '../components/lessons/MindMapPromptGenerator';
 import { downloadLessonPdf } from '../utils/lessonPdf';
+import { LessonVisualEditor } from '../components/lessons/LessonVisualEditor';
 
 const template = (type: LessonType): LessonDraft => ({
   slug: `nouvelle-lecon-${Date.now()}`,
@@ -392,6 +393,15 @@ export const LessonsAdminView: React.FC<{ currentUser: AuthUser }> = ({ currentU
     }
   }, [json]);
 
+  const visualDraft = useMemo<LessonDraft>(() => {
+    try {
+      const parsed = JSON.parse(json);
+      return parsed && typeof parsed === 'object' && Array.isArray(parsed.blocks) ? parsed as LessonDraft : editing!;
+    } catch {
+      return editing!;
+    }
+  }, [json, editing]);
+
   const pushDialogueUndo = (snapshot: string) => {
     setDialogueUndoStack(prev => [...prev.slice(-24), snapshot]);
   };
@@ -694,9 +704,9 @@ export const LessonsAdminView: React.FC<{ currentUser: AuthUser }> = ({ currentU
         <section className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-5 shadow-sm">
           <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
-              <h2 className="font-bold text-sm sm:text-base text-slate-900">Éditeur JSON de leçon</h2>
+              <h2 className="font-bold text-sm sm:text-base text-slate-900">Éditeur pédagogique de leçon</h2>
               <p className="text-[11px] sm:text-xs text-slate-500">
-                Format de blocs validé. Modifiez le contenu, la grammaire et les exercices guidés.
+                Créez et modifiez chaque partie avec des champs visuels. Le JSON reste un format technique secondaire.
               </p>
             </div>
             <button 
@@ -1046,12 +1056,27 @@ export const LessonsAdminView: React.FC<{ currentUser: AuthUser }> = ({ currentU
             );
           })()}
 
-          <textarea
-            value={json}
-            onChange={e => setJson(e.target.value)}
-            className="min-h-[340px] sm:min-h-[460px] w-full rounded-xl border border-slate-300 bg-slate-950 p-3 sm:p-4 font-mono text-xs text-emerald-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            spellCheck={false}
+          <LessonVisualEditor
+            draft={visualDraft}
+            onChange={nextDraft => setJson(JSON.stringify(nextDraft, null, 2))}
           />
+
+          <details className="mt-4 rounded-xl border border-slate-200 bg-slate-50">
+            <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b3c5d]">
+              <span>Options avancées — JSON technique</span>
+              <span className="text-xs font-normal text-slate-500">Facultatif</span>
+            </summary>
+            <div className="border-t border-slate-200 p-3">
+              <p className="mb-2 text-xs text-slate-600">Cette zone est réservée aux interventions techniques. La création et la modification courantes se font dans l’éditeur visuel ci-dessus.</p>
+              <textarea
+                aria-label="JSON technique de la leçon"
+                value={json}
+                onChange={e => setJson(e.target.value)}
+                className="min-h-[260px] w-full rounded-xl border border-slate-300 bg-slate-950 p-3 font-mono text-xs text-emerald-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                spellCheck={false}
+              />
+            </div>
+          </details>
 
           <MindMapPromptGenerator lessonJson={json} onCopy={copyText} />
 
