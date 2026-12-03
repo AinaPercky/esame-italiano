@@ -87,7 +87,7 @@ export const LessonVisualEditor: React.FC<Props> = ({ draft, onChange }) => {
         <section key={pathKey} className={depth === 0 ? 'space-y-2' : 'rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-3'}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="text-xs font-bold text-slate-700">{humanize(label)} <span className="font-normal text-slate-400">({value.length})</span></label>
-            <button type="button" onClick={() => updateBlock(blockIndex, { ...block, content: setAtPath(activeBlock.content, path, [...value, sample !== undefined ? emptyLike(sample) : '']) })} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#0b3c5d]/20 bg-white px-2.5 text-xs font-semibold text-[#0b3c5d] hover:bg-[#e6f0f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b3c5d]">
+            <button type="button" onClick={() => updateBlock(blockIndex, { ...block, content: setAtPath(block.content, path, [...value, sample !== undefined ? emptyLike(sample) : '']) })} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#0b3c5d]/20 bg-white px-2.5 text-xs font-semibold text-[#0b3c5d] hover:bg-[#e6f0f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b3c5d]">
               <Plus size={13} /> Ajouter
             </button>
           </div>
@@ -96,7 +96,7 @@ export const LessonVisualEditor: React.FC<Props> = ({ draft, onChange }) => {
             <div key={index} className="relative rounded-xl border border-slate-200 bg-white p-3 pr-11">
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">{humanize(label)} · {index + 1}</span>
-                <button type="button" aria-label={`Supprimer ${humanize(label)} ${index + 1}`} onClick={() => updateBlock(activeBlockIndex, { ...activeBlock, content: setAtPath(activeBlock.content, path, value.filter((_: any, i: number) => i !== index)) })} className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"><Trash2 size={15} /></button>
+                <button type="button" aria-label={`Supprimer ${humanize(label)} ${index + 1}`} onClick={() => updateBlock(blockIndex, { ...block, content: setAtPath(block.content, path, value.filter((_: any, i: number) => i !== index)) })} className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"><Trash2 size={15} /></button>
               </div>
               {renderNode(item, [...path, index], String(index), depth + 1, blockIndex, block)}
             </div>
@@ -121,13 +121,13 @@ export const LessonVisualEditor: React.FC<Props> = ({ draft, onChange }) => {
       );
     }
     if (typeof value === 'boolean') {
-      return <label key={pathKey} className="flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700"><input type="checkbox" checked={value} onChange={event => updateBlock(activeBlockIndex, { ...activeBlock, content: setAtPath(activeBlock.content, path, event.target.checked) })} className="h-4 w-4 accent-[#0b3c5d]" />{humanize(label)}</label>;
+      return <label key={pathKey} className="flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700"><input type="checkbox" checked={value} onChange={event => updateBlock(blockIndex, { ...block, content: setAtPath(block.content, path, event.target.checked) })} className="h-4 w-4 accent-[#0b3c5d]" />{humanize(label)}</label>;
     }
     if (typeof value === 'number') {
-      return <label key={pathKey} className="block"><span className={labelClass}>{humanize(label)}</span><input type="number" value={value} onChange={event => updateBlock(activeBlockIndex, { ...activeBlock, content: setAtPath(activeBlock.content, path, Number(event.target.value)) })} className={inputClass} /></label>;
+      return <label key={pathKey} className="block"><span className={labelClass}>{humanize(label)}</span><input type="number" value={value} onChange={event => updateBlock(blockIndex, { ...block, content: setAtPath(block.content, path, Number(event.target.value)) })} className={inputClass} /></label>;
     }
     const isLong = String(value ?? '').length > 80 || /text|description|prompt|insight|reply|explanation|content|objective|hint|message|fr|it/i.test(label);
-    return <label key={pathKey} className="block"><span className={labelClass}>{humanize(label)}</span>{isLong ? <textarea rows={3} value={value ?? ''} onChange={event => updateBlock(activeBlockIndex, { ...activeBlock, content: setAtPath(activeBlock.content, path, event.target.value) })} className={inputClass + ' min-h-[84px] resize-y'} /> : <input type="text" value={value ?? ''} onChange={event => updateBlock(activeBlockIndex, { ...activeBlock, content: setAtPath(activeBlock.content, path, event.target.value) })} className={inputClass} />}</label>;
+    return <label key={pathKey} className="block"><span className={labelClass}>{humanize(label)}</span>{isLong ? <textarea rows={3} value={value ?? ''} onChange={event => updateBlock(blockIndex, { ...block, content: setAtPath(block.content, path, event.target.value) })} className={inputClass + ' min-h-[84px] resize-y'} /> : <input type="text" value={value ?? ''} onChange={event => updateBlock(blockIndex, { ...block, content: setAtPath(block.content, path, event.target.value) })} className={inputClass} />}</label>;
   };
 
   const addBlock = (type: LessonBlockType) => {
