@@ -1000,3 +1000,22 @@
     padding-right: 12px !important;
   }
 }
+
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .teacher-space main [class~="grid-cols-6"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .teacher-space main [class~="grid-cols-4"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .teacher-space main [class~="grid-cols-3"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .teacher-space main [class~="rounded-2xl"][class~="bg-white"] {
+    min-width: 0;
+  }
+}
