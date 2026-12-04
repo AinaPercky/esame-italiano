@@ -1,0 +1,47 @@
+name: P0-08C.5.3.2B1 written exam read scope
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261204110000_p0_08c4_staff_roles_class_assignments.sql'
+      - 'supabase/migrations/20261204160000_p0_08c5_3_2b1_written_exam_read_scope.sql'
+      - 'supabase/tests/p0_08c5_3_2b1_bootstrap.sql'
+      - 'supabase/tests/p0_08c5_3_2b1_authorization.sql'
+      - '.github/workflows/p0-08c5-3-2b1-written-exam-read-scope.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-written-exam-read-scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: perckylingua_p0_08c5_3_2b1
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d perckylingua_p0_08c5_3_2b1"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: perckylingua_p0_08c5_3_2b1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bootstrap disposable written-exam schema
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c5_3_2b1_bootstrap.sql
+      - name: Apply server-side staff roles and class grants
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204110000_p0_08c4_staff_roles_class_assignments.sql
+      - name: Apply class-scoped written-exam read policies
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204160000_p0_08c5_3_2b1_written_exam_read_scope.sql
+      - name: Verify teacher, student, administrator and history access
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c5_3_2b1_authorization.sql
