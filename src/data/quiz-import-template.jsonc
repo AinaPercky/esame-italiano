@@ -78,7 +78,7 @@
 //   }
 //
 // time_limit_seconds est facultatif : valeur par défaut 17 s pour qcm/reorder, 32 s pour text.
-// points détermine le barème; explanation (facultative) est montrée dans la correction.
+// competency (facultatif) décrit la compétence ciblée en langage clair; skill_code (facultatif) est son identifiant stable en SNAKE_CASE.\n// Garder le même skill_code pour la même compétence dans les quiz et exercices. Ne pas déduire ces champs du seul titre ou niveau.\n// error_categories et error_category_map restent facultatifs et doivent être définis/validés par l’enseignant.\n// points détermine le barème; explanation (facultative) est montrée dans la correction.
 // Les commentaires sont ignorés par l’importateur et ne modifient pas les données du quiz.
 
 {
@@ -101,6 +101,8 @@
       ],
       "correct_answer": "La pentola",
       "points": 1,
+      "competency": "Identifier le vocabulaire courant des ustensiles de cuisine",
+      "skill_code": "KITCHEN_UTENSILS_VOCABULARY",
       "explanation": "La pentola est la casserole. La padella est la poêle.",
       "time_limit_seconds": 17
     },

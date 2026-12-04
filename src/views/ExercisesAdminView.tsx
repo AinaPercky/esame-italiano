@@ -101,6 +101,8 @@ const EMPTY_JSON = JSON.stringify(
         options: ['A', 'B', 'C'],
         correct_answer: 'A',
         points: 1,
+        competency: 'Choisir la forme correcte du présent de l’indicatif',
+        skill_code: 'PRESENT_INDICATIVE_FORMS',
         time_limit_seconds: 20,
         explanation: ''
       }
