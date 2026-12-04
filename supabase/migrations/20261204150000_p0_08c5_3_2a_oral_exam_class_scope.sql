@@ -77,7 +77,8 @@ AS $function$
   SELECT private.is_admin()
     OR (
       private.can_manage_oral_exam(p_exam_id)
-      AND EXISTS (
+      AND (
+        EXISTS (
         SELECT 1
         FROM public.exams e
         JOIN public.oral_exam_classes oec ON oec.exam_id = e.id
@@ -115,6 +116,7 @@ AS $function$
               )
             )
         )
+      )
       )
     );
 $function$;
