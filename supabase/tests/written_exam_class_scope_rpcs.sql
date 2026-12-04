@@ -3,7 +3,7 @@ BEGIN;
 
 DO $written$
 DECLARE
-  v_admin uuid := gen_random_uuid();
+  v_admin uuid;
   v_teacher_a uuid := gen_random_uuid();
   v_teacher_b uuid := gen_random_uuid();
   v_class_a uuid := gen_random_uuid();
@@ -20,8 +20,12 @@ DECLARE
   v_definition_b jsonb;
   v_count integer;
 BEGIN
+  SELECT id INTO v_admin FROM auth.users WHERE email='ainapercky@gmail.com' LIMIT 1;
+  IF v_admin IS NULL THEN
+    v_admin := gen_random_uuid();
+    INSERT INTO auth.users(id,email) VALUES (v_admin,'ainapercky@gmail.com');
+  END IF;
   INSERT INTO auth.users(id,email) VALUES
-    (v_admin,'ainapercky@gmail.com'),
     (v_teacher_a,'written-teacher-a@example.test'),
     (v_teacher_b,'written-teacher-b@example.test');
 
