@@ -342,10 +342,6 @@ export default function App() {
     ? selectedClassIdForStudents
     : undefined;
 
-  useEffect(() => {
-    if (!isAdmin && currentTab === 'settings') setCurrentTab('dashboard');
-  }, [isAdmin, currentTab]);
-
   // Handlers for switching views with preloaded state
   const handleQuickEvaluate = (examId?: string) => {
     if (examId) setActiveExamId(examId);
