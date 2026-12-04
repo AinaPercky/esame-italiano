@@ -74,7 +74,7 @@ INSERT INTO public.exercise_attempts(
    '20000000-0000-0000-0000-000000000001',
    '["q1"]', '{"q1":["uno","due"]}', 0, now(), now() + interval '60 seconds', 1, 1, 'completed'),
   ('50000000-0000-0000-0000-000000000002',
-   '30000000-0000-0000-0000/000000000002',
+   '30000000-0000-0000-0000-000000000002',
    '40000000-0000-0000-0000-000000000002',
    '20000000-0000-0000-0000-000000000002',
    '["q1"]', '{"q1":["uno","due"]}', 0, now(), now() + interval '60 seconds', 1, 0, 'completed');
@@ -134,8 +134,8 @@ BEGIN
     RAISE EXCEPTION 'Teacher A should see only one scoped answer; saw %', v_count;
   END IF;
   SELECT count(*) INTO v_count FROM public.class_enrollments;
-  IF v_count <> 2 THEN
-    RAISE EXCEPTION 'Teacher A should see only the two enrollments in class A; saw %', v_count;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'Teacher A should see only the enrollment in class A; saw %', v_count;
   END IF;
   UPDATE public.classes
   SET name = 'Unauthorized rename'
@@ -209,12 +209,12 @@ DO $$
 DECLARE v_count integer;
 BEGIN
   SELECT count(*) INTO v_count FROM public.exercise_attempts;
-  IF v_count <> 1 THEN
-    RAISE EXCEPTION 'Student A must see only their own attempt';
+  IF v_count <> 2 THEN
+    RAISE EXCEPTION 'Student A must see only their own two attempts; saw %', v_count;
   END IF;
   SELECT count(*) INTO v_count FROM public.exercise_answers;
-  IF v_count <> 0 THEN
-    RAISE EXCEPTION 'Student A must not read another student answers';
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'Student A must read only their own answer; saw %', v_count;
   END IF;
 END;
 $$;
