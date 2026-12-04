@@ -96,6 +96,8 @@ export const PedagogicalLibraryView: React.FC<{ onOpenModule: (tab: string) => v
   const [page, setPage] = useState(1);
   const pageSize = 12;
 
+  useEffect(() => { setPage(1); }, [query, format, level, status, category, sort]);
+
   useEffect(() => {
     let active = true;
     setLoadState('loading');
