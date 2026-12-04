@@ -1,0 +1,150 @@
+name: P0-08C.5.4 transversal authorization regression
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261204110000_p0_08c4_staff_roles_class_assignments.sql'
+      - 'supabase/migrations/20261204120000_p0_08c5_1_class_exercise_scope.sql'
+      - 'supabase/migrations/20261204130000_p0_08c5_2_quiz_class_scope.sql'
+      - 'supabase/migrations/20261204140000_p0_08c5_3_1_lesson_class_scope.sql'
+      - 'supabase/migrations/20261204150000_p0_08c5_3_2a_oral_exam_class_scope.sql'
+      - 'supabase/migrations/20261204160000_p0_08c5_3_2b1_written_exam_read_scope.sql'
+      - 'supabase/migrations/20261204170000_p0_08c5_3_2b2_written_exam_scoped_write_rpcs.sql'
+      - 'supabase/tests/p0_08c5_*/**'
+      - 'supabase/tests/written_exam_ci_bootstrap.sql'
+      - 'supabase/tests/written_exam_class_scope_rpcs.sql'
+      - '.github/workflows/p0-08c5-4-transversal-authorization.yml'
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/p0-08c5-4-transversal-authorization
+
+permissions:
+  contents: read
+
+jobs:
+  authorization-regression:
+    name: PostgreSQL 16 — ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        suite:
+          - class-exercise
+          - quiz
+          - lessons
+          - oral-exams
+          - written-exams
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: perckylingua_p0_08c5
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d perckylingua_p0_08c5"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: perckylingua_p0_08c5
+      SUITE: ${{ matrix.suite }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bootstrap isolated schema for selected module
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$SUITE" in
+            class-exercise) psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c5_1_bootstrap.sql ;;
+            quiz) psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c5_2_bootstrap.sql ;;
+            lessons) psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c5_3_1_bootstrap.sql ;;
+            oral-exams) psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c5_3_2a_bootstrap.sql ;;
+            written-exams) psql -v ON_ERROR_STOP=1 -f supabase/tests/written_exam_ci_bootstrap.sql ;;
+            *) echo "Unknown suite: $SUITE" >&2; exit 2 ;;
+          esac
+      - name: Apply module and authorization migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          apply() { psql -v ON_ERROR_STOP=1 -f "$1"; }
+          case "$SUITE" in
+            class-exercise)
+              apply supabase/migrations/20261113000000_exercises_module.sql
+              apply supabase/migrations/20261113130000_multi_class_enrollments.sql
+              apply supabase/migrations/20261204110000_p0_08c4_staff_roles_class_assignments.sql
+              apply supabase/migrations/20261204120000_p0_08c5_1_class_exercise_scope.sql
+              ;;
+            quiz)
+              apply supabase/migrations/20261204110000_p0_08c4_staff_roles_class_assignments.sql
+              apply supabase/migrations/20261123000000_prevent_duplicate_quiz_retry_grants.sql
+              apply supabase/migrations/20261204130000_p0_08c5_2_quiz_class_scope.sql
+              ;;
+            lessons)
+              apply supabase/migrations/20261204110000_p0_08c4_staff_roles_class_assignments.sql
+              apply supabase/migrations/20261202110000_lesson_class_assignments_multi_class.sql
+              apply supabase/migrations/20261202120000_lesson_class_assignments_atomic_rpc.sql
+              apply supabase/migrations/20261204140000_p0_08c5_3_1_lesson_class_scope.sql
+              ;;
+            oral-exams)
+              apply supabase/migrations/20261204110000_p0_08c4_staff_roles_class_assignments.sql
+              apply supabase/migrations/20261204150000_p0_08c5_3_2a_oral_exam_class_scope.sql
+              ;;
+            written-exams)
+              apply supabase/migrations/20261113000000_exercises_module.sql
+              apply supabase/migrations/20261113070824_restrict_exercise_rpc_execution.sql
+              apply supabase/migrations/20261113100000_student_exercise_attempt_details.sql
+              apply supabase/migrations/20261120200000_batch_exercise_attempts.sql
+              apply supabase/migrations/20261120220000_fix_exercise_verbes_trous_grading.sql
+              apply supabase/migrations/20261113071100_publish_exercise_rpc.sql
+              apply supabase/migrations/20261108000000_composite_written_exams.sql
+              apply supabase/migrations/20261109000000_verbes_trous_written_exams.sql
+              apply supabase/migrations/20261110000000_written_exam_question_timers.sql
+              apply supabase/migrations/20261110030000_fix_written_exam_early_answer_saving.sql
+              apply supabase/migrations/20261111000000_fix_written_exam_time_limit_count.sql
+              apply supabase/migrations/20261112000000_reset_written_exam_attempts.sql
+              apply supabase/migrations/20261113000000_clarify_existing_draft_exam_prompts.sql
+              apply supabase/migrations/20261114000000_include_manual_review_in_student_corrections.sql
+              apply supabase/migrations/20261115000000_manual_written_expression_score.sql
+              apply supabase/migrations/20261116000000_written_exam_integrity_disqualification.sql
+              apply supabase/migrations/20261117000000_hybrid_written_exam_grading.sql
+              apply supabase/migrations/20261117170000_optimize_written_exam_result_queries.sql
+              apply supabase/migrations/20261117180000_restrict_anonymous_security_definer_rpcs.sql
+              apply supabase/migrations/20261118000000_enable_published_student_exam_copies.sql
+              apply supabase/migrations/20261119000000_single_definition_written_exams.sql
+              apply supabase/migrations/20261119100000_local_written_exam_answers.sql
+              apply supabase/migrations/20261123090000_unicode_quiz_answer_normalization.sql
+              apply supabase/migrations/20261125090000_unicode_written_exam_answer_normalization.sql
+              apply supabase/migrations/20261125100000_multiple_answer_normalization.sql
+              apply supabase/migrations/20261125110000_independent_exercise_question_timers.sql
+              apply supabase/migrations/20261128120000_unified_answer_variants_grading.sql
+              apply supabase/migrations/20261204110000_p0_08c4_staff_roles_class_assignments.sql
+              apply supabase/migrations/20261204160000_p0_08c5_3_2b1_written_exam_read_scope.sql
+              apply supabase/migrations/20261204170000_p0_08c5_3_2b2_written_exam_scoped_write_rpcs.sql
+              ;;
+          esac
+      - name: Run module-specific authorization regression suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$SUITE" in
+            class-exercise) psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c5_1_authorization.sql ;;
+            quiz) psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c5_2_authorization.sql ;;
+            lessons) psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c5_3_1_authorization.sql ;;
+            oral-exams) psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c5_3_2a_authorization.sql ;;
+            written-exams)
+              psql -v ON_ERROR_STOP=1 -f supabase/tests/written_exam_schema_smoke.sql
+              psql -v ON_ERROR_STOP=1 -f supabase/tests/written_exam_flow.sql
+              psql -v ON_ERROR_STOP=1 -f supabase/tests/written_exam_expression_score.sql
+              psql -v ON_ERROR_STOP=1 -f supabase/tests/written_exam_integrity_disqualification.sql
+              psql -v ON_ERROR_STOP=1 -f supabase/tests/written_exam_hybrid_grading.sql
+              psql -v ON_ERROR_STOP=1 -f supabase/tests/exercises_module.sql
+              psql -v ON_ERROR_STOP=1 -f supabase/tests/written_exam_class_scope_rpcs.sql
+              ;;
+          esac
