@@ -126,7 +126,7 @@ BEGIN
   IF NOT private.is_admin() THEN
     RAISE EXCEPTION 'Accès réservé à l’administrateur.' USING ERRCODE = '42501';
   END IF;
-  IF p_user_id IS NULL OR p_role NOT IN ('admin', 'teacher') THEN
+  IF p_user_id IS NULL OR p_role IS NULL OR p_role NOT IN ('admin', 'teacher') THEN
     RAISE EXCEPTION 'Utilisateur ou rôle invalide.' USING ERRCODE = '22023';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM auth.users AS u WHERE u.id = p_user_id) THEN
@@ -186,13 +186,9 @@ BEGIN
     INSERT INTO private.teacher_class_assignments(
       teacher_user_id, class_id, assigned_by
     )
-    SELECT p_teacher_user_id, p_class_id, auth.uid()
-    WHERE NOT EXISTS (
-      SELECT 1 FROM private.teacher_class_assignments AS tca
-      WHERE tca.teacher_user_id = p_teacher_user_id
-        AND tca.class_id = p_class_id
-        AND tca.revoked_at IS NULL
-    );
+    VALUES (p_teacher_user_id, p_class_id, auth.uid())
+    ON CONFLICT (teacher_user_id, class_id) WHERE revoked_at IS NULL
+    DO NOTHING;
   ELSE
     UPDATE private.teacher_class_assignments AS tca
     SET revoked_at = now()
