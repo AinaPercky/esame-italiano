@@ -17,6 +17,12 @@ Les helpers existants ne constituent pas encore un modèle générique de rôles
 
 **Conséquence :** réutiliser ces helpers protège aujourd'hui l'accès du compte enseignant historique, mais ne prouve pas qu'un futur professeur ou administrateur est autorisé. P0-08C.2 ne doit donc ni créer un nouveau helper qui élargit les droits, ni considérer le seul rôle d'interface comme une preuve d'autorisation.
 
+### Contrat de rôles du frontend
+
+Le fichier `src/services/authService.ts` confirme également que le type `AuthUser` ne déclare que `admin` et `student`. La connexion Supabase classe le compte propriétaire en `admin` à partir de son adresse e-mail ; les autres comptes sont résolus comme étudiants via le profil étudiant. La fonction `canManageLessons()` mentionne une valeur `teacher` comme extension future, mais le flux d'authentification consulté ne crée pas de session de rôle `teacher`.
+
+**Conséquence :** le frontend actuel ne fournit pas encore de preuve d'un rôle professeur distinct. La règle « administrateur et professeur » validée pour le backend central ne peut pas être supposée déjà implémentée dans PerckyLingua. Le contrat cible doit être aligné entre le backend central, les claims/permissions serveur et le frontend avant d'accorder des droits de publication au registre.
+
 ### Identité étudiant et affectations
 
 - Les modules quiz/exercice s'appuient sur un identifiant étudiant résolu à partir de l'e-mail JWT et du profil `students`.
