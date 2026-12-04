@@ -628,7 +628,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
     if (!targetQuiz) return;
     initialQuizHandled.current = initialQuizId;
     handleOpenEdit(targetQuiz);
-  }, [initialQuizId]);
+  }, [initialQuizId, handleOpenEdit]);
 
   const handleAddQuestion = (type: 'qcm' | 'text' | 'reorder' | 'verbes_trous' | 'mots_trous') => {
     const newQ: QuizQuestion = {
