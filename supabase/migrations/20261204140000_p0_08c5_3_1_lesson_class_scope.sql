@@ -2,6 +2,58 @@
 -- Existing global published lessons remain visible to students and anonymous visitors.
 -- No lesson, block, progress row or student history is rewritten.
 
+
+CREATE OR REPLACE FUNCTION private.is_lesson_staff()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT auth.uid() IS NOT NULL
+     AND (
+       private.is_admin()
+       OR EXISTS (
+         SELECT 1 FROM private.user_roles AS r
+         WHERE r.user_id = auth.uid() AND r.role = 'teacher'
+       )
+     );
+$function$;
+
+CREATE OR REPLACE FUNCTION private.can_manage_lesson_classes(p_class_ids uuid[])
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT private.is_admin()
+    OR (
+      coalesce(cardinality(p_class_ids),0) > 0
+      AND NOT EXISTS (
+        SELECT 1
+        FROM unnest(p_class_ids) AS requested(class_id)
+        WHERE requested.class_id IS NULL
+           OR NOT private.is_teacher_of_class(requested.class_id)
+      )
+    );
+$function$;
+
+CREATE OR REPLACE FUNCTION private.lesson_id_from_storage_path(p_path text)
+RETURNS uuid
+LANGUAGE plpgsql
+IMMUTABLE
+STRICT
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+  RETURN split_part(p_path, '/', 1)::uuid;
+EXCEPTION WHEN invalid_text_representation THEN
+  RETURN NULL;
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION private.can_manage_lesson(p_lesson_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -41,7 +93,7 @@ AS $function$
 DECLARE
   v_student_id uuid;
 BEGIN
-  IF auth.uid() IS NULL OR private.is_staff() OR p_class_id IS NULL THEN
+  IF auth.uid() IS NULL OR private.is_lesson_staff() OR p_class_id IS NULL THEN
     RETURN false;
   END IF;
   v_student_id := public.class_enrollment_current_student_id();
@@ -76,7 +128,7 @@ BEGIN
     RETURN false;
   END IF;
 
-  IF auth.uid() IS NOT NULL AND private.is_staff() THEN
+  IF auth.uid() IS NOT NULL AND private.is_lesson_staff() THEN
     RETURN private.can_manage_lesson(p_lesson_id);
   END IF;
 
@@ -101,10 +153,10 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION private.can_manage_lesson(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION private.is_lesson_staff() FROM PUBLIC, anon;\nREVOKE ALL ON FUNCTION private.can_manage_lesson_classes(uuid[]) FROM PUBLIC, anon;\nREVOKE ALL ON FUNCTION private.lesson_id_from_storage_path(text) FROM PUBLIC, anon;\nREVOKE ALL ON FUNCTION private.can_manage_lesson(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION private.student_has_lesson_class(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION private.lesson_is_available_to_current_user(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION private.can_manage_lesson(uuid) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION private.is_lesson_staff() TO authenticated;\nGRANT EXECUTE ON FUNCTION private.can_manage_lesson_classes(uuid[]) TO authenticated;\nGRANT EXECUTE ON FUNCTION private.lesson_id_from_storage_path(text) TO authenticated;\nGRANT EXECUTE ON FUNCTION private.can_manage_lesson(uuid) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION private.student_has_lesson_class(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION private.lesson_is_available_to_current_user(uuid) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION private.try_uuid(text) TO authenticated;
@@ -245,13 +297,13 @@ DECLARE
   v_class_ids uuid[] := coalesce(p_class_ids, ARRAY[]::uuid[]);
   v_count integer;
 BEGIN
-  IF auth.uid() IS NULL OR NOT private.is_staff() THEN
+  IF auth.uid() IS NULL OR NOT private.is_lesson_staff() THEN
     RAISE EXCEPTION 'Action réservée au personnel autorisé.' USING ERRCODE = '42501';
   END IF;
   IF NOT private.can_manage_lesson(p_lesson_id) THEN
     RAISE EXCEPTION 'Vous ne gérez pas toutes les classes de cette leçon.' USING ERRCODE = '42501';
   END IF;
-  IF NOT private.can_manage_all_classes(v_class_ids) THEN
+  IF NOT private.can_manage_lesson_classes(v_class_ids) THEN
     RAISE EXCEPTION 'Vous devez être affecté à toutes les classes ciblées.' USING ERRCODE = '42501';
   END IF;
   IF EXISTS (
@@ -297,7 +349,7 @@ DECLARE
   v_class_ids uuid[] := coalesce(p_class_ids, ARRAY[]::uuid[]);
   v_exists boolean;
 BEGIN
-  IF auth.uid() IS NULL OR NOT private.is_staff() THEN
+  IF auth.uid() IS NULL OR NOT private.is_lesson_staff() THEN
     RAISE EXCEPTION 'Action réservée au personnel autorisé.' USING ERRCODE = '42501';
   END IF;
   IF nullif(btrim(coalesce(p_lesson ->> 'slug', '')), '') IS NULL
@@ -321,7 +373,7 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Une ou plusieurs classes sont introuvables ou archivées.';
   END IF;
-  IF NOT private.can_manage_all_classes(v_class_ids) THEN
+  IF NOT private.can_manage_lesson_classes(v_class_ids) THEN
     RAISE EXCEPTION 'Vous devez être affecté à toutes les classes ciblées.' USING ERRCODE = '42501';
   END IF;
 
@@ -411,11 +463,11 @@ CREATE POLICY "Teachers manage lesson mind maps"
 ON storage.objects FOR ALL TO authenticated
 USING (
   bucket_id = 'lesson-mindmaps'
-  AND private.can_manage_lesson(private.try_uuid(split_part(name, '/', 1)))
+  AND private.can_manage_lesson(private.lesson_id_from_storage_path(name))
 )
 WITH CHECK (
   bucket_id = 'lesson-mindmaps'
-  AND private.can_manage_lesson(private.try_uuid(split_part(name, '/', 1)))
+  AND private.can_manage_lesson(private.lesson_id_from_storage_path(name))
 );
 
 NOTIFY pgrst, 'reload schema';
