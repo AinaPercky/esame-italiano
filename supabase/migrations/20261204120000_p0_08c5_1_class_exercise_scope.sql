@@ -172,6 +172,7 @@ USING (
 );
 
 -- Class creation, archival and deletion remain administrator-only.
+ALTER TABLE public.classes ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS classes_teacher_manage ON public.classes;
 DROP POLICY IF EXISTS classes_admin_manage ON public.classes;
 CREATE POLICY classes_admin_manage ON public.classes
