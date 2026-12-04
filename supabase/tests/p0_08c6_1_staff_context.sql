@@ -35,13 +35,13 @@ DO $$
 DECLARE v_context jsonb;
 BEGIN
   v_context := public.get_current_staff_context();
-  IF v_context->>'role' <> 'admin' THEN
+  IF v_context IS NULL OR v_context->>'role' IS DISTINCT FROM 'admin' THEN
     RAISE EXCEPTION 'Legacy administrator must resolve as admin.';
   END IF;
-  IF v_context->>'user_id' <> '00000000-0000-0000-0000-000000000001' THEN
+  IF v_context IS NULL OR v_context->>'user_id' IS DISTINCT FROM '00000000-0000-0000-0000-000000000001' THEN
     RAISE EXCEPTION 'Context user id must come from auth.uid().';
   END IF;
-  IF jsonb_array_length(v_context->'classes') <> 2 THEN
+  IF v_context IS NULL OR coalesce(jsonb_array_length(v_context->'classes'),-1) <> 2 THEN
     RAISE EXCEPTION 'Administrator must receive all classes.';
   END IF;
 END;
@@ -58,13 +58,13 @@ DO $$
 DECLARE v_context jsonb;
 BEGIN
   v_context := public.get_current_staff_context();
-  IF v_context->>'role' <> 'teacher' THEN
+  IF v_context IS NULL OR v_context->>'role' IS DISTINCT FROM 'teacher' THEN
     RAISE EXCEPTION 'Teacher role must come from private.user_roles, not user_metadata.';
   END IF;
-  IF jsonb_array_length(v_context->'classes') <> 1 THEN
+  IF v_context IS NULL OR coalesce(jsonb_array_length(v_context->'classes'),-1) <> 1 THEN
     RAISE EXCEPTION 'Teacher must receive only their assigned class.';
   END IF;
-  IF v_context->'classes'->0->>'id' <> '10000000-0000-0000-0000-000000000001' THEN
+  IF v_context IS NULL OR v_context->'classes'->0->>'id' IS DISTINCT FROM '10000000-0000-0000-0000-000000000001' THEN
     RAISE EXCEPTION 'Teacher context returned a class outside their assignment.';
   END IF;
 END;
@@ -107,10 +107,10 @@ DO $$
 DECLARE v_context jsonb;
 BEGIN
   v_context := public.get_current_staff_context();
-  IF v_context->>'role' <> 'teacher' THEN
+  IF v_context IS NULL OR v_context->>'role' IS DISTINCT FROM 'teacher' THEN
     RAISE EXCEPTION 'Teacher role should remain after class revocation.';
   END IF;
-  IF jsonb_array_length(v_context->'classes') <> 0 THEN
+  IF v_context IS NULL OR coalesce(jsonb_array_length(v_context->'classes'),-1) <> 0 THEN
     RAISE EXCEPTION 'Revoked class must disappear from the next context read.';
   END IF;
 END;
