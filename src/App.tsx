@@ -18,6 +18,7 @@ import { PassOrderView } from './views/PassOrderView';
 import { ResultsView } from './views/ResultsView';
 import { QRCodePortalView } from './views/QRCodePortalView';
 import { SettingsView } from './views/SettingsView';
+import { StaffManagementView } from './views/StaffManagementView';
 import { LoginView } from './views/LoginView';
 import { StudentPublicReportView } from './views/StudentPublicReportView';
 import { QuizzesAdminView } from './views/QuizzesAdminView';
@@ -97,7 +98,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (currentUser?.role === 'teacher' && currentTab === 'settings') {
+    if (currentUser?.role !== 'admin' && (currentTab === 'settings' || currentTab === 'staff')) {
       setCurrentTab('dashboard');
     }
   }, [currentUser?.role, currentTab]);
@@ -558,6 +559,8 @@ export default function App() {
               onNavigateToEvaluation={handleEvaluateStudent}
             />
           )}
+
+          {isAdmin && currentTab === 'staff' && <StaffManagementView classes={classes} />}
 
           {isAdmin && currentTab === 'settings' && (
             <SettingsView
