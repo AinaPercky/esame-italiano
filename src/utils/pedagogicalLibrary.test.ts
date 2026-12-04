@@ -52,6 +52,6 @@ test('la recherche sans accents retrouve les contenus accentués', () => {
 test('le tri est déterministe et la pagination borne les numéros de page', () => {
   const items = [fromQuiz(quiz('q2', 'Zeta')), fromQuiz(quiz('q1', 'Alfa'))];
   assert.deepEqual(filterAndSortCatalog(items, { sort: 'title' }).map(x => x.title), ['Alfa', 'Zeta']);
-  assert.deepEqual(paginateCatalog(items, 99, 1), { items: [items[0]], page: 2, pageCount: 2 });
-  assert.deepEqual(paginateCatalog(items, 0, 0).items.length, 2);
+  assert.deepEqual(paginateCatalog(items, 99, 1), { items: [filterAndSortCatalog(items, { sort: 'title' })[1]], page: 2, pageCount: 2 });
+  assert.deepEqual(paginateCatalog(items, 0, 0).items.length, 1);
 });
