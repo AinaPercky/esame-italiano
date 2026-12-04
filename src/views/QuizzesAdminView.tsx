@@ -79,6 +79,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
   initialQuizId
 }) => {
   const initialQuizHandled = useRef<string | null>(null);
+  const [highlightedQuizId, setHighlightedQuizId] = useState<string | null>(null);
   const [selectedClassId, setSelectedClassId] = useState<string>(classes[0]?.id || '');
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [submissions, setSubmissions] = useState<QuizSubmission[]>([]);
@@ -627,8 +628,22 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
     const targetQuiz = dataService.getQuizById(initialQuizId);
     if (!targetQuiz) return;
     initialQuizHandled.current = initialQuizId;
-    handleOpenEdit(targetQuiz);
-  }, [initialQuizId, handleOpenEdit]);
+    setQuizSearchTerm('');
+    setQuizStatusFilter('all');
+    setQuizVisibilityFilter('all');
+    setQuizCategoryFilter('all');
+    setActiveTab('quizzes');
+    setHighlightedQuizId(initialQuizId);
+  }, [initialQuizId]);
+
+  useEffect(() => {
+    if (!highlightedQuizId) return;
+    const frame = window.requestAnimationFrame(() => {
+      const card = document.querySelector<HTMLElement>(`[data-library-resource-id="${highlightedQuizId}"]`);
+      card?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [highlightedQuizId, filteredQuizzes.length]);
 
   const handleAddQuestion = (type: 'qcm' | 'text' | 'reorder' | 'verbes_trous' | 'mots_trous') => {
     const newQ: QuizQuestion = {
@@ -1357,7 +1372,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
                 );
 
                 return (
-                  <LearningCard key={quiz.id} active={isLive}>
+                  <LearningCard key={quiz.id} active={isLive} dataResourceId={quiz.id} className={highlightedQuizId === quiz.id ? 'ring-2 ring-[#2fa36b] ring-offset-2' : ''}>
                     <LearningCardHeader
                       kicker={
                         <>
