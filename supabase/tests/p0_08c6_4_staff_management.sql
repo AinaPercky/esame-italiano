@@ -40,9 +40,9 @@ DO $$
 DECLARE v_directory jsonb; v_teacher jsonb;
 BEGIN
   v_directory := public.admin_list_staff_directory();
-  SELECT item INTO v_teacher
-  FROM jsonb_array_elements(v_directory) AS item
-  WHERE item->>'email'='teacher-a@example.test';
+  SELECT entries.item INTO v_teacher
+  FROM jsonb_array_elements(v_directory) AS entries(item)
+  WHERE entries.item->>'email'='teacher-a@example.test';
   IF v_teacher IS NULL OR v_teacher->>'role' IS DISTINCT FROM 'teacher' THEN
     RAISE EXCEPTION 'Teacher was not included in staff directory.';
   END IF;
@@ -103,8 +103,22 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Active class assignments were not revoked.';
   END IF;
+END;
+$;
+
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+SELECT set_config('request.jwt.claim.role','authenticated',false);
+SELECT set_config('request.jwt.claims',
+ '{"sub":"00000000-0000-0000-0000-000000000002","email":"teacher-a@example.test"}',false);
+DO $
+BEGIN
   IF private.is_teacher_of_class('10000000-0000-0000-0000-000000000001') THEN
     RAISE EXCEPTION 'Revoked teacher still has class access.';
   END IF;
+  IF public.get_current_staff_context() IS NOT NULL THEN
+    RAISE EXCEPTION 'Revoked teacher role must disappear from staff context.';
+  END IF;
 END;
-$$;
+$;
+RESET ROLE;
