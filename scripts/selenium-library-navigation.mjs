@@ -52,7 +52,7 @@ async function firstResource(prefix, label) {
 }
 async function testQuiz() {
   const { title } = await firstResource('Quiz', 'quiz');
-  const card = await visible(By.css(`[data-library-resource-id]`), 'Carte du quiz sélectionné');
+  const card = await visible(By.xpath(`//*[@data-library-resource-id and contains(., ${xpathLiteral(title)})]`), 'Carte du quiz sélectionné');
   assert.equal(await card.getAttribute('data-library-resource-id') !== '', true);
   assert.ok((await card.getText()).includes(title), 'La carte affichée doit être celle du quiz sélectionné.');
   assert.equal((await driver.findElements(By.xpath("//h2[normalize-space(.)='Modifier le Quiz']"))).length, 0,
