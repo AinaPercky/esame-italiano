@@ -151,8 +151,8 @@ BEGIN
 
   BEGIN
     PERFORM public.grant_quiz_retry(
-      'quiz-ab','20000000-0000-0000-0000-000000000002','Unauthorized retry',
-      '30000000-0000-0000-0000-000000000002'
+      'quiz-ab'::text,'20000000-0000-0000-0000-000000000002'::text,'Unauthorized retry'::text,
+      '30000000-0000-0000-0000-000000000002'::uuid
     );
     RAISE EXCEPTION 'Teacher A unexpectedly read/reused an existing retry grant for quiz A+B.';
   EXCEPTION WHEN insufficient_privilege THEN
@@ -170,7 +170,7 @@ BEGIN
 
   BEGIN
     PERFORM public.grant_quiz_retry(
-      'quiz-ab','[]'::jsonb,'Unauthorized empty retry batch',1
+      'quiz-ab'::text,'[]'::jsonb,'Unauthorized empty retry batch'::text,1
     );
     RAISE EXCEPTION 'Teacher A unexpectedly called empty retry batch for quiz A+B.';
   EXCEPTION WHEN insufficient_privilege THEN
@@ -181,8 +181,8 @@ $$;
 
 -- Valid class-scoped retry is still available and keeps the existing lifecycle.
 SELECT public.grant_quiz_retry(
-  'quiz-a','20000000-0000-0000-0000-000000000003','Second chance for A2',
-  '30000000-0000-0000-0000-000000000001'
+  'quiz-a'::text,'20000000-0000-0000-0000-000000000003'::text,'Second chance for A2'::text,
+  '30000000-0000-0000-0000-000000000001'::uuid
 );
 
 -- Trigger guards still run inside SECURITY DEFINER; the staff identity alone is
