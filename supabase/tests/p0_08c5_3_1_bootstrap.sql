@@ -92,6 +92,7 @@ CREATE TABLE storage.objects(
 GRANT SELECT,INSERT,UPDATE,DELETE ON public.classes,public.students,public.class_enrollments,
  public.lessons,public.lesson_blocks,public.lesson_progress TO authenticated;
 GRANT SELECT ON public.classes,public.lessons,public.lesson_blocks TO anon;
+ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
 GRANT SELECT,INSERT,UPDATE,DELETE ON storage.objects TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.class_enrollment_current_student_id()
