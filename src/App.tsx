@@ -25,6 +25,7 @@ import { ExercisesAdminView } from './views/ExercisesAdminView';
 import { PublicQuizView } from './views/PublicQuizView';
 import { StudentSpaceView } from './views/StudentSpaceView';
 import { LessonsAdminView } from './views/LessonsAdminView';
+import { PedagogicalLibraryView } from './views/PedagogicalLibraryView';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { dataService } from './services/dataService';
 import { authService, AuthUser } from './services/authService';
@@ -386,6 +387,8 @@ export default function App() {
               onSelectTab={setCurrentTab}
             />
           )}
+
+          {currentTab === 'library' && <PedagogicalLibraryView onOpenModule={setCurrentTab} />}
 
           {currentTab === 'quizzes' && (
             <QuizzesAdminView
