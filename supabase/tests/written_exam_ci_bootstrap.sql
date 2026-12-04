@@ -2,6 +2,7 @@
 -- This is not a production schema and must never be applied to the live project.
 create role anon nologin;
 create role authenticated nologin;
+create role service_role nologin bypassrls;
 
 create schema auth;
 
@@ -31,7 +32,8 @@ grant execute on function auth.uid() to authenticated;
 
 create table public.classes (
   id uuid primary key default gen_random_uuid(),
-  name text not null
+  name text not null,
+  archived_at timestamptz
 );
 
 create table public.students (
@@ -43,4 +45,13 @@ create table public.students (
   student_number text,
   validation_status text not null default 'approved',
   created_at timestamptz not null default now()
+);
+
+
+-- Class enrollment fixture used by the class-scoped written-exam policies.
+create table public.class_enrollments (
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid not null references public.students(id) on delete cascade,
+  class_id uuid not null references public.classes(id) on delete cascade,
+  status text not null default 'active'
 );
