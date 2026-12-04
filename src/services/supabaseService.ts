@@ -978,7 +978,7 @@ class SupabaseService {
     try {
       const primaryClassId = classIds[0] || exam.class_id;
       if (!isUUID(primaryClassId)) throw new Error('Un examen oral doit conserver une classe principale valide.');
-      const { error } = await client.from('exams').upsert({
+      const payload = {
         id: exam.id,
         class_id: primaryClassId,
         is_global: Boolean(exam.is_global),
@@ -989,21 +989,21 @@ class SupabaseService {
         duration_seconds: normalizeOralExamDurationSeconds(exam.duration_seconds),
         status: exam.status || 'in_progress',
         created_at: exam.created_at || new Date().toISOString()
-      }, { onConflict: 'id' });
-      if (error) throw new Error(`Enregistrement de l'examen impossible : ${error.message}`);
-
-      const { error: clearAssignmentsError } = await client.from('oral_exam_classes').delete().eq('exam_id', exam.id);
-      if (clearAssignmentsError) throw new Error(`Réinitialisation des classes de l'examen impossible : ${clearAssignmentsError.message}`);
-      if (!exam.is_global) {
-        const assignments = classIds.map(class_id => ({ exam_id: exam.id, class_id }));
-        if (assignments.length === 0) throw new Error('Sélectionnez au moins une classe pour cet examen.');
-        const { error: assignmentError } = await client.from('oral_exam_classes').insert(assignments);
-        if (assignmentError) throw new Error(`Affectation des classes impossible : ${assignmentError.message}`);
-      }
-
-      // If a rubric list is supplied, persist it (including an intentionally empty list).
-      // Evaluation saving independently verifies that the persisted rubric set is complete.
-      if (rubrics !== undefined) await this.saveRubrics(rubrics, exam.id);
+      };
+      const rubricPayload = rubrics === undefined ? null : rubrics.map((rubric, idx) => ({
+        id: rubric.id,
+        title: rubric.title,
+        question: rubric.question,
+        example_sentence: rubric.example_sentence,
+        points: Number(rubric.points) || 1,
+        position: Number(rubric.position) || idx + 1
+      }));
+      const { error } = await client.rpc('save_oral_exam_with_classes', {
+        p_exam: payload,
+        p_class_ids: classIds,
+        p_rubrics: rubricPayload
+      });
+      if (error) throw new Error(`Enregistrement atomique de l’examen impossible : ${error.message}`);
     } catch (e) {
       console.error('Supabase saveExam error:', e);
       throw e instanceof Error ? e : new Error('Enregistrement de l’examen impossible.');
@@ -1042,23 +1042,18 @@ class SupabaseService {
       };
     });
 
-    if (validRubrics.length > 0) {
-      const { error: upsertError } = await client
-        .from('exam_rubrics')
-        .upsert(validRubrics, { onConflict: 'id' });
-      if (upsertError) throw new Error(`Enregistrement des rubriques impossible : ${upsertError.message}`);
-
-      const retainedIds = validRubrics.map(r => r.id);
-      const { error: deleteError } = await client
-        .from('exam_rubrics')
-        .delete()
-        .eq('exam_id', examId)
-        .not('id', 'in', `(${retainedIds.join(',')})`);
-      if (deleteError) throw new Error(`Nettoyage des anciennes rubriques impossible : ${deleteError.message}`);
-    } else {
-      const { error } = await client.from('exam_rubrics').delete().eq('exam_id', examId);
-      if (error) throw new Error(`Suppression des rubriques impossible : ${error.message}`);
-    }
+    const { error } = await client.rpc('save_oral_exam_rubrics', {
+      p_exam_id: examId,
+      p_rubrics: validRubrics.map(rubric => ({
+        id: rubric.id,
+        title: rubric.title,
+        question: rubric.question,
+        example_sentence: rubric.example_sentence,
+        points: rubric.points,
+        position: rubric.position
+      }))
+    });
+    if (error) throw new Error(`Enregistrement des rubriques impossible : ${error.message}`);
   }
 
   // --- EVALUATIONS & DETAILS ---

@@ -327,7 +327,8 @@ describe('migration SQL de sécurité et correction serveur des quiz', () => {
     const servicePath = path.resolve(process.cwd(), 'src/services/supabaseService.ts');
     const service = fs.readFileSync(servicePath, 'utf8');
     assert.ok(service.includes("from('oral_exam_classes').select('exam_id,class_id')"));
-    assert.ok(service.includes("from('oral_exam_classes').delete().eq('exam_id', exam.id)"));
+    assert.ok(service.includes("client.rpc('save_oral_exam_with_classes'"));
+    assert.ok(service.includes("client.rpc('save_oral_exam_rubrics'"));
     assert.ok(service.includes('is_global: Boolean(exam.is_global)'));
     assert.ok(service.includes('class_ids: e.is_global ? [] : (examClassIds.get(e.id) || [e.class_id])'));
 

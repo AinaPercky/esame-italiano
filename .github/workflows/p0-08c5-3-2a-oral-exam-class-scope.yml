@@ -1,0 +1,48 @@
+name: P0-08C.5.3.2A oral exam class authorization
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261204110000_p0_08c4_staff_roles_class_assignments.sql'
+      - 'supabase/migrations/20261204150000_p0_08c5_3_2a_oral_exam_class_scope.sql'
+      - 'supabase/tests/p0_08c5_3_2a_bootstrap.sql'
+      - 'supabase/tests/p0_08c5_3_2a_authorization.sql'
+      - '.github/workflows/p0-08c5-3-2a-oral-exam-class-scope.yml'
+      - 'src/services/supabaseService.ts'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-oral-exam-class-authorization:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: perckylingua_p0_08c5_3_2a
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d perckylingua_p0_08c5_3_2a"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: perckylingua_p0_08c5_3_2a
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bootstrap disposable oral exam schema and policies
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c5_3_2a_bootstrap.sql
+      - name: Apply server-side staff roles and class grants
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204110000_p0_08c4_staff_roles_class_assignments.sql
+      - name: Apply class-scoped oral exam authorization
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204150000_p0_08c5_3_2a_oral_exam_class_scope.sql
+      - name: Verify teacher, student, administrator and history access
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c5_3_2a_authorization.sql
