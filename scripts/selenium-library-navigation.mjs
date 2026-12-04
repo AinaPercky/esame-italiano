@@ -45,12 +45,13 @@ async function firstResource(prefix, label) {
   const button = await visible(By.css(`button[aria-label^="Ouvrir ${prefix} :"]`), `Ressource ${label} présente dans la bibliothèque`);
   const ariaLabel = await button.getAttribute('aria-label');
   const title = ariaLabel.slice(ariaLabel.indexOf(':') + 1).trim();
+  const id = await button.findElement(By.xpath('ancestor::*[@data-library-resource-id][1]')).getAttribute('data-library-resource-id').catch(() => null);
   assert.ok(title.length > 0, `Le titre de la ressource ${label} doit être présent dans son libellé accessible.`);
   await button.click();
-  return title;
+  return { title, id };
 }
 async function testQuiz() {
-  const title = await firstResource('Quiz', 'quiz');
+  const { title } = await firstResource('Quiz', 'quiz');
   const card = await visible(By.css(`[data-library-resource-id]`), 'Carte du quiz sélectionné');
   assert.equal(await card.getAttribute('data-library-resource-id') !== '', true);
   assert.ok((await card.getText()).includes(title), 'La carte affichée doit être celle du quiz sélectionné.');
@@ -61,7 +62,7 @@ async function testQuiz() {
 async function testExercise() {
   await driver.navigate().refresh();
   await clickLibrary();
-  const title = await firstResource('Exercice', 'exercice');
+  const { title } = await firstResource('Exercice', 'exercice');
   await visible(By.css('nav[aria-label="Espaces du module exercices"]'), 'Ouverture de l’espace exercices');
   const input = await visible(By.xpath("//label[.//span[normalize-space(.)='Titre *']]/input"), 'Champ du titre de l’exercice');
   assert.equal(await input.getAttribute('value'), title, 'L’éditeur doit charger l’exercice exact sélectionné dans la bibliothèque.');
@@ -72,7 +73,7 @@ async function testExercise() {
 async function testLesson() {
   await driver.navigate().refresh();
   await clickLibrary();
-  const title = await firstResource('Leçon', 'leçon');
+  const { title } = await firstResource('Leçon', 'leçon');
   await visible(By.xpath(`//*[normalize-space(.)=${xpathLiteral(title)}]`), 'Aperçu de la leçon sélectionnée');
   assert.ok((await driver.findElements(By.xpath("//button[contains(.,'Aperçu élève')]"))).length > 0,
     'La leçon doit s’ouvrir dans son aperçu élève.');
