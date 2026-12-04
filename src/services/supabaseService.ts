@@ -301,19 +301,31 @@ class SupabaseService {
       if (isSupabaseMissingRpcError(error, 'get_current_staff_context')) return null;
       throw new Error(`Contexte du personnel indisponible : ${error.message}`);
     }
-    if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+    if (data === null) return null;
+    if (typeof data !== 'object' || Array.isArray(data)) {
+      throw new Error('Le contexte du personnel retourné par Supabase est invalide.');
+    }
     const candidate = data as Record<string, unknown>;
     if (
       (candidate.role !== 'admin' && candidate.role !== 'teacher') ||
       typeof candidate.user_id !== 'string' ||
       !Array.isArray(candidate.classes)
-    ) return null;
-    const classes = candidate.classes
-      .filter((value): value is Record<string, unknown> =>
-        Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-      )
-      .filter(value => typeof value.id === 'string' && typeof value.name === 'string')
-      .map(value => ({ id: value.id as string, name: value.name as string }));
+    ) {
+      throw new Error('Le contexte du personnel ne respecte pas le contrat attendu.');
+    }
+    const classes = candidate.classes.map(value => {
+      if (
+        !value ||
+        typeof value !== 'object' ||
+        Array.isArray(value) ||
+        typeof (value as Record<string, unknown>).id !== 'string' ||
+        typeof (value as Record<string, unknown>).name !== 'string'
+      ) {
+        throw new Error('La liste des classes autorisées est invalide.');
+      }
+      const classroom = value as Record<string, string>;
+      return { id: classroom.id, name: classroom.name };
+    });
     return {
       user_id: candidate.user_id,
       role: candidate.role,
@@ -388,7 +400,13 @@ class SupabaseService {
       await client.auth.signOut();
       throw new Error('L’adresse du compte Supabase Auth ne correspond pas au compte professeur attendu.');
     }
-    const context = await this.getCurrentStaffContext();
+    let context: StaffContext | null;
+    try {
+      context = await this.getCurrentStaffContext();
+    } catch (contextError) {
+      await client.auth.signOut().catch(() => undefined);
+      throw contextError;
+    }
     if (context && context.role !== 'admin') {
       await client.auth.signOut();
       throw new Error('Ce compte ne possède pas le rôle administrateur.');
