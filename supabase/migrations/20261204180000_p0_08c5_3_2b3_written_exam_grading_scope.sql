@@ -13,7 +13,7 @@ declare
   v_deleted integer := 0;
 begin
   if not private.can_manage_written_exam(p_exam_id) then
-    raise exception 'Accès enseignant requis.';
+    raise exception 'Accès enseignant requis.' using errcode = '42501';
   end if;
 
   select status, title
@@ -160,7 +160,7 @@ declare
   v_section_delta numeric;
 begin
   if not private.can_manage_written_attempt(p_attempt_id) then
-    raise exception 'Accès enseignant requis.';
+    raise exception 'Accès enseignant requis.' using errcode = '42501';
   end if;
   select * into v_attempt from public.written_exam_attempts
   where id=p_attempt_id for update;
@@ -275,7 +275,7 @@ declare
   v_final numeric;
 begin
   if not private.can_manage_written_attempt(p_attempt_id) then
-    raise exception 'Accès enseignant requis.';
+    raise exception 'Accès enseignant requis.' using errcode = '42501';
   end if;
 
   select * into v_attempt from public.written_exam_attempts
@@ -336,7 +336,7 @@ create or replace function public.publish_written_exam_results(p_exam_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $written$
 declare v_attempt_id uuid;
 begin
- if not private.can_manage_written_exam(p_exam_id) then raise exception 'Accès enseignant requis.'; end if;
+ if not private.can_manage_written_exam(p_exam_id) then raise exception 'Accès enseignant requis.' using errcode = '42501'; end if;
  for v_attempt_id in select id from public.written_exam_attempts where exam_id=p_exam_id and status='in_progress' and deadline_at<=now() loop
    perform public.submit_written_exam(v_attempt_id);
  end loop;
@@ -350,7 +350,7 @@ create or replace function public.close_written_exam(p_exam_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $written$
 declare v_attempt_id uuid;
 begin
- if not private.can_manage_written_exam(p_exam_id) then raise exception 'Accès enseignant requis.'; end if;
+ if not private.can_manage_written_exam(p_exam_id) then raise exception 'Accès enseignant requis.' using errcode = '42501'; end if;
  update public.written_exams set status='closed',updated_at=now() where id=p_exam_id;
  if not found then raise exception 'Examen introuvable.'; end if;
  update public.written_exam_attempts set deadline_at=least(deadline_at,now()) where exam_id=p_exam_id and status='in_progress';
