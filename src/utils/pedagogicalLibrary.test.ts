@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Quiz, ExerciseDefinition } from '../types';
 import type { Lesson } from '../types/lessons';
-import { filterAndSortCatalog, fromExercise, fromLesson, fromQuiz, normalizeCatalogText, paginateCatalog } from './pedagogicalLibrary';
+import { filterAndSortCatalog, fromExercise, fromLesson, fromQuiz, getLibraryTargetTab, normalizeCatalogText, paginateCatalog } from './pedagogicalLibrary';
 
 const quiz = (id: string, title: string): Quiz => ({
   id, title, description: 'Révision générale', category: 'Grammaire',
@@ -22,6 +22,12 @@ const lesson = (id: string): Lesson => ({
   objective: 'Identifier les pronoms COD', status: 'published', method: 'inductive',
   sort_order: 1, access: 'free', created_at: '2026-02-01T00:00:00Z',
   updated_at: '2026-02-03T00:00:00Z', blocks: []
+});
+
+test('chaque format dirige vers son module d’origine', () => {
+  assert.equal(getLibraryTargetTab('quiz'), 'quizzes');
+  assert.equal(getLibraryTargetTab('exercise'), 'exercises');
+  assert.equal(getLibraryTargetTab('lesson'), 'lessons');
 });
 
 test('normalisation ignore accents, casse et espaces périphériques', () => {
