@@ -9,6 +9,7 @@ interface ClassAssignmentPickerProps {
   onSelectedClassIdsChange: (ids: string[]) => void;
   onGlobalChange: (value: boolean) => void;
   compact?: boolean;
+  allowGlobal?: boolean;
 }
 
 export const ClassAssignmentPicker: React.FC<ClassAssignmentPickerProps> = ({
@@ -17,7 +18,8 @@ export const ClassAssignmentPicker: React.FC<ClassAssignmentPickerProps> = ({
   isGlobal,
   onSelectedClassIdsChange,
   onGlobalChange,
-  compact = false
+  compact = false,
+  allowGlobal = true
 }) => {
   const [search, setSearch] = useState('');
   const activeClasses = useMemo(
@@ -74,7 +76,7 @@ export const ClassAssignmentPicker: React.FC<ClassAssignmentPickerProps> = ({
           {!isGlobal && <Check className="h-4 w-4 shrink-0 text-[#2FA36B]" />}
         </button>
 
-        <button
+        {allowGlobal && (<button
           type="button"
           aria-pressed={isGlobal}
           onClick={() => onGlobalChange(true)}
@@ -88,7 +90,7 @@ export const ClassAssignmentPicker: React.FC<ClassAssignmentPickerProps> = ({
             <span className="mt-0.5 block text-[11px] text-slate-500">Inclut aussi les classes futures</span>
           </span>
           {isGlobal && <Check className="h-4 w-4 shrink-0 text-[#2FA36B]" />}
-        </button>
+        </button>)}
       </div>
 
       {!isGlobal && (
@@ -152,7 +154,7 @@ export const ClassAssignmentPicker: React.FC<ClassAssignmentPickerProps> = ({
         </div>
       )}
 
-      {isGlobal && (
+      {allowGlobal && isGlobal && (
         <div className="mt-3 flex items-start gap-2 rounded-xl border border-[#c8e7d3] bg-[#f1faf5] p-3">
           <Globe2 className="mt-0.5 h-4 w-4 shrink-0 text-[#278451]" />
           <p className="text-[11px] leading-relaxed text-[#276344]">

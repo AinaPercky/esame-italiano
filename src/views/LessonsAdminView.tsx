@@ -169,8 +169,11 @@ export const LessonsAdminView: React.FC<{ currentUser: AuthUser; initialLessonId
   const load = async () => {
     try {
       const [lessonRows, classRows] = await Promise.all([lessonsService.list(), lessonsService.listClasses()]);
+      const visibleClassRows = currentUser.role === 'admin'
+        ? classRows
+        : classRows.filter(classroom => (currentUser.managed_class_ids || []).includes(classroom.id));
       setLessons(lessonRows);
-      setAvailableClasses(classRows);
+      setAvailableClasses(visibleClassRows);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Chargement impossible.');
     }

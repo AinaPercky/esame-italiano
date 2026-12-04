@@ -64,6 +64,10 @@ export const Header: React.FC<HeaderProps> = ({
     { id: 'settings', label: 'Paramètres & Sécurité', icon: Settings, group: 'Configuration' }
   ];
 
+  const visibleNavItems = currentUser?.role === 'admin'
+    ? navItems
+    : navItems.filter(item => item.id !== 'settings');
+
   const handleMobileNav = (tabId: string) => {
     onSelectTab(tabId);
     setMobileMenuOpen(false);
@@ -102,7 +106,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Zone 2: Desktop 4-6 text navigation links */}
           <nav className="hidden items-center gap-5 text-sm font-medium text-slate-600">
-            {navItems.slice(0, 6).map((item) => (
+            {visibleNavItems.slice(0, 6).map((item) => (
               <button
                 key={item.id}
                 onClick={() => onSelectTab(item.id)}
@@ -124,7 +128,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Zone 3: Primary actions & User profile */}
           <div className="flex items-center gap-2">
-            <button
+            {currentUser?.role === 'admin' && <button
               type="button"
               onClick={() => onSelectTab('settings')}
               title="Base de données Supabase connectée en temps réel"
@@ -132,7 +136,7 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
               <span className="font-sans">Supabase Cloud</span>
-            </button>
+            </button>}
 
             {/* Connected Examiner Badge */}
             {currentUser && (
@@ -187,7 +191,7 @@ export const Header: React.FC<HeaderProps> = ({
           aria-label="Barre des menus mobile enseignant"
           className="flex lg:hidden items-center gap-1.5 overflow-x-auto px-3 py-1.5 bg-[#f5f8fa] border-t border-[#e2edf3] no-scrollbar touch-scroll"
         >
-          {navItems.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const isActive = currentTab === item.id;
             const shortLabelMap: Record<string, string> = {
@@ -274,10 +278,10 @@ export const Header: React.FC<HeaderProps> = ({
               )}
 
               <div className="max-h-[calc(100dvh-14rem)] space-y-1 overflow-y-auto overscroll-contain pr-1">
-                {navItems.map((item, idx) => {
+                {visibleNavItems.map((item, idx) => {
                   const Icon = item.icon;
                   const isActive = currentTab === item.id;
-                  const showGroupHeader = idx === 0 || item.group !== navItems[idx - 1].group;
+                  const showGroupHeader = idx === 0 || item.group !== visibleNavItems[idx - 1].group;
 
                   return (
                     <React.Fragment key={item.id}>

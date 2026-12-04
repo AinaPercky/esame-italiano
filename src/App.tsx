@@ -97,6 +97,12 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (currentUser?.role === 'teacher' && currentTab === 'settings') {
+      setCurrentTab('dashboard');
+    }
+  }, [currentUser?.role, currentTab]);
+
+  useEffect(() => {
     // L'interface ne doit jamais démarrer sur des seeds ou un cache local.
     const unsubscribe = dataService.subscribe(() => {
       reloadData();
@@ -310,6 +316,38 @@ export default function App() {
     return <StudentSpaceView currentUser={currentUser} onLogout={handleLogout} />;
   }
 
+  // Le contexte du personnel sert uniquement à filtrer l'interface.
+  // Les autorisations réelles restent appliquées par les politiques RLS et les RPC.
+  const isAdmin = currentUser.role === 'admin';
+  const managedClassIds = new Set(currentUser.managed_class_ids || []);
+  const scopedClasses = isAdmin
+    ? classes
+    : classes.filter(classroom => managedClassIds.has(classroom.id));
+  const scopedStudents = isAdmin
+    ? students
+    : students.filter(student => {
+        const studentClassIds = student.class_ids?.length
+          ? student.class_ids
+          : [student.class_id];
+        return studentClassIds.some(classId => managedClassIds.has(classId));
+      });
+  const scopedExams = isAdmin
+    ? exams
+    : exams.filter(exam => {
+        if (exam.is_global) return false;
+        const examClassIds = exam.class_ids?.length ? exam.class_ids : [exam.class_id];
+        return examClassIds.length > 0 && examClassIds.every(classId => managedClassIds.has(classId));
+      });
+  const scopedEvaluations = isAdmin
+    ? evaluations
+    : evaluations.filter(evaluation =>
+        scopedExams.some(exam => exam.id === evaluation.exam_id) &&
+        scopedStudents.some(student => student.id === evaluation.student_id)
+      );
+  const visibleSelectedClassId = scopedClasses.some(classroom => classroom.id === selectedClassIdForStudents)
+    ? selectedClassIdForStudents
+    : undefined;
+
   // Handlers for switching views with preloaded state
   const handleQuickEvaluate = (examId?: string) => {
     if (examId) setActiveExamId(examId);
@@ -338,22 +376,29 @@ export default function App() {
   };
 
   const handleSelectClassStudents = (classId: string) => {
+    if (!scopedClasses.some(classroom => classroom.id === classId)) return;
     setSelectedClassIdForStudents(classId);
     setCurrentTab('students');
   };
 
   // Progression de la session actuelle synchronisée avec les élèves réels de la classe de l'examen
-  const activeExam = exams.find(e => e.id === activeExamId) || exams[0];
-  const sessionClass = activeExam ? classes.find(c => c.id === activeExam.class_id) : null;
-  const sessionClassStudents = activeExam ? students.filter(s => s.class_id === activeExam.class_id) : students;
-  const sessionEvaluations = activeExam 
-    ? evaluations.filter(e => e.exam_id === activeExam.id && sessionClassStudents.some(s => s.id === e.student_id))
-    : evaluations.filter(e => students.some(s => s.id === e.student_id));
+  const activeExam = scopedExams.find(e => e.id === activeExamId) || scopedExams[0];
+  const sessionClass = activeExam ? scopedClasses.find(c => c.id === activeExam.class_id) : null;
+  const activeExamClassIds = activeExam?.class_ids?.length ? activeExam.class_ids : (activeExam ? [activeExam.class_id] : []);
+  const sessionClassStudents = activeExam
+    ? scopedStudents.filter(student =>
+        (student.class_ids?.length ? student.class_ids : [student.class_id])
+          .some(classId => activeExamClassIds.includes(classId))
+      )
+    : scopedStudents;
+  const sessionEvaluations = activeExam
+    ? scopedEvaluations.filter(e => e.exam_id === activeExam.id && sessionClassStudents.some(s => s.id === e.student_id))
+    : scopedEvaluations.filter(e => scopedStudents.some(s => s.id === e.student_id));
 
   const totalStudents = sessionClassStudents.length;
   const evaluatedCount = Math.min(totalStudents, sessionEvaluations.length);
   const sessionLabel = activeExam ? `${activeExam.title} (${sessionClass?.name || 'Classe'})` : undefined;
-  const pendingStudentsCount = students.filter(s => s.validation_status === 'pending').length;
+  const pendingStudentsCount = scopedStudents.filter(s => s.validation_status === 'pending').length;
 
   return (
     <div className="teacher-space min-h-screen flex flex-col text-slate-900">
@@ -361,7 +406,7 @@ export default function App() {
       <Header
         currentTab={currentTab}
         onSelectTab={handleTopLevelTabSelect}
-        onQuickEvaluate={() => handleQuickEvaluate(activeExamId || exams[0]?.id)}
+        onQuickEvaluate={() => handleQuickEvaluate(activeExamId || scopedExams[0]?.id)}
         currentUser={currentUser}
         onLogout={handleLogout}
         pendingStudentsCount={pendingStudentsCount}
@@ -390,9 +435,9 @@ export default function App() {
         <main className="min-w-0 flex-1 overflow-x-clip p-3 pb-24 sm:p-6 lg:p-8 lg:pb-8">
           {currentTab === 'dashboard' && (
             <DashboardView
-              exams={exams}
-              classes={classes}
-              students={students}
+              exams={scopedExams}
+              classes={scopedClasses}
+              students={scopedStudents}
               onRefresh={reloadData}
               onNavigateToEvaluation={handleQuickEvaluate}
               onNavigateToPassOrder={handleSelectPassOrder}
@@ -405,14 +450,14 @@ export default function App() {
 
           {currentTab === 'quizzes' && (
             <QuizzesAdminView
-              classes={classes}
-              students={students}
+              classes={scopedClasses}
+              students={scopedStudents}
               onRefresh={reloadData}
               initialQuizId={librarySelection?.sourceType === 'quiz' ? librarySelection.sourceId : null}
             />
           )}
 
-          {currentTab === 'exercises' && <ExercisesAdminView classes={classes} initialExerciseId={librarySelection?.sourceType === 'exercise' ? librarySelection.sourceId : null} />}
+          {currentTab === 'exercises' && <ExercisesAdminView classes={scopedClasses} initialExerciseId={librarySelection?.sourceType === 'exercise' ? librarySelection.sourceId : null} />}
 
           {currentTab === 'lessons' && (
             <LessonsAdminView currentUser={currentUser} initialLessonId={librarySelection?.sourceType === 'lesson' ? librarySelection.sourceId : null} />
@@ -420,7 +465,8 @@ export default function App() {
 
           {currentTab === 'classes' && (
             <ClassesView
-              classes={classes}
+              classes={scopedClasses}
+              isAdmin={isAdmin}
               onCreateClass={(name, enrollmentMode) => {
                 dataService.createClass(name, enrollmentMode);
                 reloadData();
@@ -438,37 +484,38 @@ export default function App() {
           )}
 
           {currentTab === 'enrollments' && (
-            <ClassEnrollmentsView classes={classes} students={students} currentUserId={currentUser.id} />
+            <ClassEnrollmentsView classes={scopedClasses} students={scopedStudents} currentUserId={currentUser.id} />
           )}
 
           {currentTab === 'students' && (
             <StudentsView
-              students={students}
-              classes={classes}
-              selectedClassId={selectedClassIdForStudents}
+              students={scopedStudents}
+              classes={scopedClasses}
+              selectedClassId={visibleSelectedClassId}
               onRefresh={reloadData}
               onViewStudentSheet={handleViewStudentSheet}
             />
           )}
 
-          {currentTab === 'written-exams' && <WrittenExamsView classes={classes} />}
+          {currentTab === 'written-exams' && <WrittenExamsView classes={scopedClasses} />}
 
           {currentTab === 'exams' && (
             <ExamsView
-              exams={exams}
-              classes={classes}
+              exams={scopedExams}
+              classes={scopedClasses}
               onRefresh={reloadData}
               onSelectExamForEvaluation={handleSelectExamForEvaluation}
               onSelectExamForPassOrder={handleSelectPassOrder}
+              isAdmin={isAdmin}
             />
           )}
 
           {currentTab === 'evaluation' && (
             <OralEvaluationView
-              classes={classes}
-              exams={exams}
-              students={students}
-              initialExamId={activeExamId || exams[0]?.id}
+              classes={scopedClasses}
+              exams={scopedExams}
+              students={scopedStudents}
+              initialExamId={activeExamId || scopedExams[0]?.id}
               initialStudentId={activeStudentId}
               onEvaluationSaved={reloadData}
               onNavigateToPassOrder={(exId) => {
@@ -480,19 +527,19 @@ export default function App() {
 
           {currentTab === 'pass-order' && (
             <PassOrderView
-              classes={classes}
-              exams={exams}
-              selectedExamId={activeExamId || exams[0]?.id}
+              classes={scopedClasses}
+              exams={scopedExams}
+              selectedExamId={activeExamId || scopedExams[0]?.id}
               onEvaluateStudent={handleEvaluateStudent}
             />
           )}
 
           {currentTab === 'results' && (
             <ResultsView
-              evaluations={evaluations}
-              classes={classes}
-              exams={exams}
-              students={students}
+              evaluations={scopedEvaluations}
+              classes={scopedClasses}
+              exams={scopedExams}
+              students={scopedStudents}
               initialStudentSheetId={activeStudentId}
               onEditEvaluation={(exId, stId) => {
                 handleEvaluateStudent(exId, stId);
@@ -503,16 +550,16 @@ export default function App() {
 
           {currentTab === 'qrcode' && (
             <QRCodePortalView
-              classes={classes}
-              exams={exams}
-              students={students}
-              initialExamId={activeExamId || exams[0]?.id}
+              classes={scopedClasses}
+              exams={scopedExams}
+              students={scopedStudents}
+              initialExamId={activeExamId || scopedExams[0]?.id}
               initialStudentId={activeStudentId}
               onNavigateToEvaluation={handleEvaluateStudent}
             />
           )}
 
-          {currentTab === 'settings' && (
+          {isAdmin && currentTab === 'settings' && (
             <SettingsView
               onResetData={reloadData}
               currentUser={currentUser}

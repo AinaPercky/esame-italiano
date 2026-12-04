@@ -98,6 +98,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }
   ];
 
+  const visibleGroups = currentUser?.role === 'admin'
+    ? groups
+    : groups.filter(group => group.title !== 'Configuration');
+
   return (
     <aside className="hidden min-h-[calc(100vh-60px)] w-[17rem] shrink-0 flex-col border-r border-[#d8e6ee] bg-white/85 no-print backdrop-blur-xl lg:flex">
       <div className="border-b border-[#e2edf3] bg-[#f7fafc] p-4">
@@ -113,7 +117,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       <nav aria-label="Navigation principale professeur" className="flex-1 space-y-4 overflow-y-auto p-3">
-        {groups.map((group, idx) => (
+        {visibleGroups.map((group, idx) => (
           <div key={idx} className="space-y-1">
                     <div className="mb-1 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
               {group.title}
