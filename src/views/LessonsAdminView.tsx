@@ -123,6 +123,7 @@ const TYPE_COLORS: Record<string, { bg: string; text: string }> = {
 
 export const LessonsAdminView: React.FC<{ currentUser: AuthUser; initialLessonId?: string | null }> = ({ currentUser, initialLessonId }) => {
   const initialLessonHandled = useRef<string | null>(null);
+  const [highlightedLessonId, setHighlightedLessonId] = useState<string | null>(null);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [editing, setEditing] = useState<LessonDraft | null>(null);
   const [editingId, setEditingId] = useState<string | undefined>();
@@ -183,9 +184,27 @@ export const LessonsAdminView: React.FC<{ currentUser: AuthUser; initialLessonId
     const targetLesson = lessons.find(item => item.id === initialLessonId);
     if (!targetLesson) return;
     initialLessonHandled.current = initialLessonId;
-    setPreviewTab('student');
-    setPreview(targetLesson);
+    setSearchTerm('');
+    setStatusFilter('all');
+    setTypeFilter('all');
+    setLevelFilter('all');
+    setMethodFilter('all');
+    setAccessFilter('all');
+    setClassFilter('all');
+    setAssignmentFilter('all');
+    setDurationMin('');
+    setDurationMax('');
+    setHighlightedLessonId(initialLessonId);
   }, [lessons, initialLessonId]);
+
+  useEffect(() => {
+    if (!highlightedLessonId) return;
+    const frame = window.requestAnimationFrame(() => {
+      const card = document.querySelector<HTMLElement>(`[data-library-resource-id="${highlightedLessonId}"]`);
+      card?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [highlightedLessonId, filteredLessons.length]);
 
   const start = (draft: LessonDraft, id?: string) => {
     setEditing(draft);
@@ -1308,7 +1327,7 @@ export const LessonsAdminView: React.FC<{ currentUser: AuthUser; initialLessonId
                   const isUpdating = updatingStatus === lesson.id;
 
                   return (
-                    <LearningCard key={lesson.id} active={isPublished}>
+                    <LearningCard key={lesson.id} active={isPublished} dataResourceId={lesson.id} className={highlightedLessonId === lesson.id ? 'ring-2 ring-[#2fa36b] ring-offset-2' : ''}>
                       <LearningCardHeader
                         kicker={`${lesson.type} · ${lesson.level}`}
                         status={
