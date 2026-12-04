@@ -1,5 +1,5 @@
 import React from 'react';
-import { LayoutDashboard, Mic, Award, Users, BookOpen, Sparkles, School } from 'lucide-react';
+import { LayoutDashboard, Mic, Award, Users, BookOpen, Sparkles, School, LibraryBig } from 'lucide-react';
 
 interface MobileBottomNavProps {
   currentTab: string;
@@ -12,6 +12,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ currentTab, on
 
   const items = [
     { id: 'dashboard', label: 'Accueil', icon: LayoutDashboard },
+    { id: 'library', label: 'Bibliothèque', icon: LibraryBig },
     { id: 'lessons', label: 'Cours', icon: BookOpen },
     { id: 'quizzes', label: 'Quiz', icon: Sparkles },
     { id: 'exercises', label: 'Exercices', icon: BookOpen },
@@ -26,7 +27,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ currentTab, on
       aria-label="Navigation mobile"
       className="fixed bottom-[calc(6px+env(safe-area-inset-bottom,0px))] left-2 right-2 z-40 rounded-2xl border border-[#d8e6ee] bg-white/95 px-2 pt-1.5 pb-1.5 shadow-[0_12px_36px_rgba(7,42,63,.14)] backdrop-blur-xl lg:hidden no-print"
     >
-      <div className="flex items-center justify-around max-w-md mx-auto">
+      <div className="mx-auto flex max-w-full items-center justify-start gap-1 overflow-x-auto">
         {items.map((item) => {
           const Icon = item.icon;
           const isActive = currentTab === item.id;
@@ -52,7 +53,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ currentTab, on
               type="button"
               onClick={() => onSelectTab(item.id)}
               title={item.label}
-              className={`flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-xl px-0.5 py-1 transition-colors ${
+              className={`flex min-h-11 min-w-[3.25rem] flex-1 flex-col items-center justify-center rounded-xl px-0.5 py-1 transition-colors ${
                 isActive 
                   ? 'bg-[#e6f0f7] font-bold text-[#072a3f]'
                   : 'text-slate-500 hover:text-[#072a3f] active:bg-[#f3f8fb]'
