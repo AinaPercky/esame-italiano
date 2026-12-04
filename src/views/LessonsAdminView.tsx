@@ -1457,7 +1457,8 @@ export const LessonsAdminView: React.FC<{ currentUser: AuthUser; initialLessonId
                     return (
                       <div
                         key={lesson.id}
-                        className="grid grid-cols-[140px_1fr_120px_auto] items-center gap-4 px-5 py-3.5 hover:bg-slate-50/60 transition-colors"
+                        data-library-resource-id={lesson.id}
+                        className={`grid grid-cols-[140px_1fr_120px_auto] items-center gap-4 px-5 py-3.5 hover:bg-slate-50/60 transition-colors ${highlightedLessonId === lesson.id ? 'bg-emerald-50 ring-2 ring-inset ring-[#2fa36b]' : ''}`}
                       >
                         {/* Type & Status */}
                         <div className="space-y-1.5">
