@@ -1,5 +1,9 @@
 -- P0-08C.5.3.2A oral-exam authorization regression tests.
 
+INSERT INTO public.classes(id,name) VALUES
+ ('10000000-0000-0000-0000-000000000001','Classe A'),
+ ('10000000-0000-0000-0000-000000000002','Classe B');
+
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
 SELECT set_config('request.jwt.claim.role','authenticated',false);
@@ -10,9 +14,6 @@ SELECT public.admin_set_teacher_class_assignment('00000000-0000-0000-0000-000000
 SELECT public.admin_set_teacher_class_assignment('00000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000002',true);
 RESET ROLE;
 
-INSERT INTO public.classes(id,name) VALUES
- ('10000000-0000-0000-0000-000000000001','Classe A'),
- ('10000000-0000-0000-0000-000000000002','Classe B');
 INSERT INTO public.students(id,class_id,first_name,last_name,email,student_number) VALUES
  ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Student','A','student-a@example.test','A-001'),
  ('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','Student','B','student-b@example.test','B-001');
