@@ -17,6 +17,7 @@ interface LearningCardProps {
   onClick?: () => void;
   className?: string;
   ariaLabel?: string;
+  dataResourceId?: string;
 }
 
 export const LearningCard: React.FC<LearningCardProps> = ({
@@ -26,7 +27,8 @@ export const LearningCard: React.FC<LearningCardProps> = ({
   asButton = false,
   onClick,
   className = '',
-  ariaLabel
+  ariaLabel,
+  dataResourceId
 }) => {
   const classes = [
     'pk-card',
@@ -52,7 +54,7 @@ export const LearningCard: React.FC<LearningCardProps> = ({
   }
 
   return (
-    <article className={classes}>
+    <article className={classes} data-library-resource-id={dataResourceId}>
       {active && <span className="pk-card-accent" aria-hidden="true" />}
       <div className="pk-card-body">{children}</div>
     </article>

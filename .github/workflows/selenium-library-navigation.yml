@@ -1,0 +1,53 @@
+name: Selenium - navigation de la bibliothèque pédagogique
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+    paths:
+      - 'src/App.tsx'
+      - 'src/views/PedagogicalLibraryView.tsx'
+      - 'src/views/QuizzesAdminView.tsx'
+      - 'src/views/ExercisesAdminView.tsx'
+      - 'src/views/LessonsAdminView.tsx'
+      - 'scripts/selenium-library-navigation.mjs'
+      - '.github/workflows/selenium-library-navigation.yml'
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Vérifier la syntaxe du scénario Selenium
+        run: node --check scripts/selenium-library-navigation.mjs
+  library-navigation:
+    needs: validate
+    if: ${{ vars.E2E_TEACHER_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: browser-actions/setup-chrome@v1
+      - name: Installer les dépendances
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Vérifier les ouvertures directes depuis la bibliothèque sur la recette
+        run: node scripts/selenium-library-navigation.mjs
+        env:
+          E2E_BASE_URL: ${{ secrets.E2E_BASE_URL }}
+          E2E_TEACHER_EMAIL: ${{ secrets.E2E_TEACHER_EMAIL }}
+          E2E_TEACHER_PASSWORD: ${{ secrets.E2E_TEACHER_PASSWORD }}
+          E2E_TIMEOUT_MS: 30000
+      - name: Captures en cas d’échec
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: library-navigation-failure
+          path: |
+            library-navigation-failure.png
+            library-navigation-failure.html
+          if-no-files-found: ignore
