@@ -1,0 +1,50 @@
+name: P0-08C.6.1 staff context RPC
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261204110000_p0_08c4_staff_roles_class_assignments.sql'
+      - 'supabase/migrations/20261204180000_p0_08c6_1_current_staff_context.sql'
+      - 'supabase/tests/p0_08c4_auth_bootstrap.sql'
+      - 'supabase/tests/p0_08c6_1_staff_context.sql'
+      - '.github/workflows/p0-08c6-1-staff-context.yml'
+  push:
+    branches:
+      - feat/p0-08c6-1-staff-context-rpc
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-staff-context:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: perckylingua_p0_08c6_1
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d perckylingua_p0_08c6_1"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: perckylingua_p0_08c6_1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bootstrap disposable Auth and class fixtures
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c4_auth_bootstrap.sql
+      - name: Apply server-authoritative roles and assignments
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204110000_p0_08c4_staff_roles_class_assignments.sql
+      - name: Apply staff context RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204180000_p0_08c6_1_current_staff_context.sql
+      - name: Verify admin, teacher, student and immediate revocation context
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c6_1_staff_context.sql
