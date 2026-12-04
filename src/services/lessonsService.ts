@@ -82,7 +82,7 @@ class LessonsService {
     while (used.has(`${base}-${suffix}`)) suffix += 1;
     return `${base}-${suffix}`;
   }
-  async save(draft: LessonDraft, id?: string, createdBy?: string): Promise<Lesson> {
+  async save(draft: LessonDraft, id?: string, createdBy?: string, classIds: string[] = []): Promise<Lesson> {
     const validation = validateLessonDraft(draft);
     if (!validation.valid || !validation.value) throw new Error(validation.errors.join('\n'));
     const client = this.client();
@@ -99,20 +99,25 @@ class LessonsService {
       existingCreatedBy = existing?.created_by || null;
     }
     const lessonId = id || existingId || generateUUID();
-    const now = new Date().toISOString();
     const uniqueSlug = await this.ensureUniqueSlug(validation.value.slug, lessonId);
-    const payload = { ...validation.value, slug: uniqueSlug, id: lessonId, created_by: createdBy || existingCreatedBy, updated_at: now };
-    delete (payload as any).blocks;
-    const { data, error } = await client.from('lessons').upsert(payload, { onConflict: 'id' }).select().single();
-    if (error) throw new Error(`Enregistrement de la leçon : ${error.message}`);
-    const { error: deleteError } = await client.from('lesson_blocks').delete().eq('lesson_id', lessonId);
-    if (deleteError) throw new Error(`Blocs : ${deleteError.message}`);
+    const payload: Record<string, unknown> = {
+      ...validation.value,
+      slug: uniqueSlug,
+      id: lessonId,
+      created_by: existingCreatedBy || createdBy || null
+    };
+    delete payload.blocks;
     const blocks = prepareLessonBlockRows(lessonId, validation.value.blocks, generateUUID);
-    if (blocks.length) {
-      const { error: blockError } = await client.from('lesson_blocks').insert(blocks);
-      if (blockError) throw new Error(`Blocs : ${blockError.message}`);
-    }
-    return mapLesson(data, blocks);
+    const { data: savedId, error } = await client.rpc('save_lesson_with_class_assignments', {
+      p_lesson_id: lessonId,
+      p_lesson: payload,
+      p_blocks: blocks,
+      p_class_ids: [...new Set(classIds)]
+    });
+    if (error) throw new Error(`Enregistrement de la leçon : ${error.message}`);
+    const saved = await this.get(String(savedId));
+    if (!saved) throw new Error('La leçon a été enregistrée mais ne peut pas être relue avec vos droits actuels.');
+    return { ...saved, class_ids: [...new Set(classIds)] };
   }
   async uploadMindMap(lessonId: string, file: File): Promise<string> {
     if (!file.type.startsWith('image/')) throw new Error('Veuillez sélectionner un fichier image.');
@@ -174,7 +179,7 @@ class LessonsService {
   async duplicate(lesson: Lesson): Promise<Lesson> {
     const draft: LessonDraft = { ...lesson, slug: `${lesson.slug}-copie-${Date.now()}`, status: 'draft', title_fr: `${lesson.title_fr} (copie)`, blocks: lesson.blocks };
     delete (draft as any).id; delete (draft as any).created_at; delete (draft as any).updated_at; delete (draft as any).created_by;
-    return this.save(draft);
+    return this.save(draft, undefined, undefined, lesson.class_ids || []);
   }
   async getProgress(userId: string, lessonId: string): Promise<LessonProgress | null> {
     const { data, error } = await this.client().from('lesson_progress').select('*').eq('user_id', userId).eq('lesson_id', lessonId).maybeSingle();
