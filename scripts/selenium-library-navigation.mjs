@@ -13,6 +13,12 @@ const driver = await new Builder().forBrowser('chrome').setChromeOptions(
   new chrome.Options().addArguments('--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--window-size=1440,1100')
 ).build();
 
+function xpathLiteral(value) {
+  if (!value.includes("'")) return `'${value}'`;
+  if (!value.includes('"')) return `\"${value}\"`;
+  return `concat(${value.split("'").map((part, index) => (index ? `\"'\"` : '') + `'${part}'`).join(', ')})`;
+}
+
 async function visible(locator, label) {
   const element = await driver.wait(until.elementLocated(locator), timeout, label);
   await driver.wait(until.elementIsVisible(element), timeout, label);
@@ -65,7 +71,7 @@ async function testLesson() {
   await driver.navigate().refresh();
   await clickLibrary();
   const title = await firstResource('Leçon', 'leçon');
-  await visible(By.xpath(`//*[normalize-space(.)=${JSON.stringify(title)}]`), 'Aperçu de la leçon sélectionnée');
+  await visible(By.xpath(`//*[normalize-space(.)=${xpathLiteral(title)}]`), 'Aperçu de la leçon sélectionnée');
   assert.ok((await driver.findElements(By.xpath("//button[contains(.,'Aperçu élève')]"))).length > 0,
     'La leçon doit s’ouvrir dans son aperçu élève.');
   console.log('OK — leçon : ouverture de l’aperçu élève et vérification de son titre exact.');
