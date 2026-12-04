@@ -106,7 +106,7 @@ export const PedagogicalLibraryView: React.FC<{ onOpenModule: (tab: string) => v
           {(['quiz', 'exercise', 'lesson'] as AssetFormat[]).map(type => {
             const Icon = formatIcons[type];
             const count = items.filter(item => item.sourceType === type).length;
-            return <button key={type} type="button" onClick={() => setFormat(format === type ? 'all' : type)} className={`rounded-xl border p-3 text-left transition-colors ${format === type ? 'border-[#0b3c5d] bg-[#e6f0f7]' : 'border-[#e2edf3] bg-[#f8fbfd] hover:bg-[#f1f7fa]'}`}>
+            return <button key={type} type="button" onClick={() => { setFormat(format === type ? 'all' : type); setCategory('all'); }} className={`rounded-xl border p-3 text-left transition-colors ${format === type ? 'border-[#0b3c5d] bg-[#e6f0f7]' : 'border-[#e2edf3] bg-[#f8fbfd] hover:bg-[#f1f7fa]'}`}>
               <Icon className="mb-2 h-4 w-4 text-[#2fa36b]" />
               <div className="text-lg font-bold tabular-nums text-[#072a3f]">{count}</div>
               <div className="text-xs font-medium text-slate-600">{formatLabels[type]}{count > 1 ? 's' : ''}</div>
@@ -187,10 +187,10 @@ export const PedagogicalLibraryView: React.FC<{ onOpenModule: (tab: string) => v
         })}
       </div>
       {filtered.length > pageSize && <div className="flex items-center justify-between rounded-xl border border-[#d8e6ee] bg-white px-4 py-3">
-        <span className="text-xs text-slate-500">Page {page} sur {pageCount}</span>
+        <span className="text-xs text-slate-500">Page {paginated.page} sur {pageCount}</span>
         <div className="flex gap-2">
-          <button type="button" disabled={page <= 1} onClick={() => setPage(value => Math.max(1, value - 1))} className="min-h-9 rounded-lg border border-[#d8e6ee] px-3 text-xs font-semibold disabled:opacity-40">Précédent</button>
-          <button type="button" disabled={page >= pageCount} onClick={() => setPage(value => Math.min(pageCount, value + 1))} className="min-h-9 rounded-lg border border-[#d8e6ee] px-3 text-xs font-semibold disabled:opacity-40">Suivant</button>
+          <button type="button" disabled={paginated.page <= 1} onClick={() => setPage(value => Math.max(1, paginated.page - 1))} className="min-h-9 rounded-lg border border-[#d8e6ee] px-3 text-xs font-semibold disabled:opacity-40">Précédent</button>
+          <button type="button" disabled={paginated.page >= pageCount} onClick={() => setPage(value => Math.min(pageCount, paginated.page + 1))} className="min-h-9 rounded-lg border border-[#d8e6ee] px-3 text-xs font-semibold disabled:opacity-40">Suivant</button>
         </div>
       </div>}
     </section>
