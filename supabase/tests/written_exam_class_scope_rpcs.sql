@@ -21,6 +21,7 @@ DECLARE
   v_count integer;
 BEGIN
   INSERT INTO auth.users(id,email) VALUES
+    (v_admin,'ainapercky@gmail.com'),
     (v_teacher_a,'written-teacher-a@example.test'),
     (v_teacher_b,'written-teacher-b@example.test');
 
