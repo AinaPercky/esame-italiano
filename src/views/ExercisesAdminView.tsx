@@ -143,6 +143,7 @@ function getExerciseStatusBadge(status: ExerciseStatus) {
 
 export const ExercisesAdminView: React.FC<Props> = ({ classes, initialExerciseId }) => {
   const initialExerciseHandled = useRef<string | null>(null);
+  const [highlightedExerciseId, setHighlightedExerciseId] = useState<string | null>(null);
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>('catalog');
   const [items, setItems] = useState<ExerciseDefinition[]>([]);
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
@@ -408,8 +409,19 @@ export const ExercisesAdminView: React.FC<Props> = ({ classes, initialExerciseId
     const targetExercise = items.find(item => item.id === initialExerciseId);
     if (!targetExercise) return;
     initialExerciseHandled.current = initialExerciseId;
-    populateEditorFromItem(targetExercise);
-  }, [items, initialExerciseId, populateEditorFromItem]);
+    setCatalogFilters(DEFAULT_EXERCISE_CATALOG_FILTERS);
+    setWorkspaceMode('catalog');
+    setHighlightedExerciseId(initialExerciseId);
+  }, [items, initialExerciseId]);
+
+  useEffect(() => {
+    if (!highlightedExerciseId) return;
+    const frame = window.requestAnimationFrame(() => {
+      const card = document.querySelector<HTMLElement>(`[data-library-resource-id="${highlightedExerciseId}"]`);
+      card?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [highlightedExerciseId, filteredExercises.length]);
 
   const resetEditor = () => {
     setSelectedId('');
@@ -1109,7 +1121,7 @@ export const ExercisesAdminView: React.FC<Props> = ({ classes, initialExerciseId
                   .filter((name): name is string => Boolean(name));
 
                 return (
-                  <LearningCard key={item.id} active={isPublished}>
+                  <LearningCard key={item.id} active={isPublished} dataResourceId={item.id} className={highlightedExerciseId === item.id ? 'ring-2 ring-[#2fa36b] ring-offset-2' : ''}>
                     <LearningCardHeader
                       kicker={`${item.category || 'Autre'}${item.level ? ` · ${item.level}` : ''} · v${item.current_version_number || 1}`}
                       status={getExerciseStatusBadge(item.status)}
