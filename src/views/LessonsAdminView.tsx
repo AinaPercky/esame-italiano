@@ -204,7 +204,7 @@ export const LessonsAdminView: React.FC<{ currentUser: AuthUser; initialLessonId
       card?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [highlightedLessonId, filteredLessons.length]);
+  }, [highlightedLessonId]);
 
   const start = (draft: LessonDraft, id?: string) => {
     setEditing(draft);
