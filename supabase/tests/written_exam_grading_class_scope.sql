@@ -105,7 +105,7 @@ BEGIN
   v_version_a := (v_saved->>'version_id')::uuid;
   PERFORM public.set_written_exam_expression_writing_max_points(v_version_a,10);
   PERFORM public.publish_written_exam(v_exam_a,v_version_a);
-  SELECT id INTO v_question_a FROM public.written_exam_questions q
+  SELECT q.id INTO v_question_a FROM public.written_exam_questions q
     JOIN public.written_exam_sections s ON s.id=q.section_id
     WHERE s.version_id=v_version_a AND q.question_key='grading-qcm';
 
@@ -116,7 +116,7 @@ BEGIN
   v_exam_b := (v_saved->>'exam_id')::uuid;
   v_version_b := (v_saved->>'version_id')::uuid;
   PERFORM public.publish_written_exam(v_exam_b,v_version_b);
-  SELECT id INTO v_question_b FROM public.written_exam_questions q
+  SELECT q.id INTO v_question_b FROM public.written_exam_questions q
     JOIN public.written_exam_sections s ON s.id=q.section_id
     WHERE s.version_id=v_version_b AND q.question_key='grading-qcm';
 
@@ -126,7 +126,7 @@ BEGIN
   v_exam_ab := (v_saved->>'exam_id')::uuid;
   v_version_ab := (v_saved->>'version_id')::uuid;
   PERFORM public.publish_written_exam(v_exam_ab,v_version_ab);
-  SELECT id INTO v_question_ab FROM public.written_exam_questions q
+  SELECT q.id INTO v_question_ab FROM public.written_exam_questions q
     JOIN public.written_exam_sections s ON s.id=q.section_id
     WHERE s.version_id=v_version_ab AND q.question_key='grading-qcm';
 
