@@ -61,12 +61,13 @@ export const Header: React.FC<HeaderProps> = ({
     { id: 'evaluation', label: 'Évaluation orale', icon: Mic, group: 'Examens Oraux' },
     { id: 'results', label: 'Résultats & Fiches', icon: Award, group: 'Examens Oraux' },
     { id: 'qrcode', label: 'Codes QR Élèves', icon: QrCode, group: 'Examens Oraux' },
+    { id: 'staff', label: 'Personnel & Classes', icon: Users, group: 'Configuration' },
     { id: 'settings', label: 'Paramètres & Sécurité', icon: Settings, group: 'Configuration' }
   ];
 
   const visibleNavItems = currentUser?.role === 'admin'
     ? navItems
-    : navItems.filter(item => item.id !== 'settings');
+    : navItems.filter(item => item.id !== 'settings' && item.id !== 'staff');
 
   const handleMobileNav = (tabId: string) => {
     onSelectTab(tabId);
@@ -206,7 +207,8 @@ export const Header: React.FC<HeaderProps> = ({
               evaluation: 'Oral',
               results: 'Notes',
               qrcode: 'QR',
-              settings: 'Paramètres'
+              settings: 'Paramètres',
+              staff: 'Personnel'
             };
             const label = shortLabelMap[item.id] || item.label;
 

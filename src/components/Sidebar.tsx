@@ -93,6 +93,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     {
       title: 'Configuration',
       items: [
+        { id: 'staff', label: 'Personnel & Classes', icon: Users },
         { id: 'settings', label: 'Paramètres & Sécurité', icon: Settings }
       ]
     }

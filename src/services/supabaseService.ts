@@ -71,6 +71,13 @@ export interface StaffContext {
   classes: StaffContextClass[];
 }
 
+export interface StaffDirectoryEntry {
+  user_id: string;
+  email: string;
+  role: 'admin' | 'teacher';
+  classes: StaffContextClass[];
+}
+
 export type AuthenticatedAccount =
   | { kind: 'staff'; id: string; email: string; avatar?: string; context: StaffContext }
   | { kind: 'student'; student: Student };
@@ -331,6 +338,91 @@ class SupabaseService {
       role: candidate.role,
       classes
     };
+  }
+
+  public async getStaffDirectory(): Promise<StaffDirectoryEntry[]> {
+    const client = this.getClient();
+    if (!client) throw new Error('La connexion Supabase est indisponible.');
+    const { data, error } = await client.rpc('admin_list_staff_directory');
+    if (error) throw new Error(`Annuaire du personnel : ${error.message}`);
+    if (!Array.isArray(data)) throw new Error('Le format de l’annuaire du personnel est invalide.');
+    return data.map(value => {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        throw new Error('Une entrée de l’annuaire du personnel est invalide.');
+      }
+      const entry = value as Record<string, unknown>;
+      if (
+        typeof entry.user_id !== 'string' ||
+        typeof entry.email !== 'string' ||
+        (entry.role !== 'admin' && entry.role !== 'teacher') ||
+        !Array.isArray(entry.classes)
+      ) throw new Error('Une entrée de l’annuaire du personnel ne respecte pas le contrat attendu.');
+      const classes = entry.classes.map(classValue => {
+        if (
+          !classValue ||
+          typeof classValue !== 'object' ||
+          Array.isArray(classValue) ||
+          typeof (classValue as Record<string, unknown>).id !== 'string' ||
+          typeof (classValue as Record<string, unknown>).name !== 'string'
+        ) throw new Error('Une affectation de classe dans l’annuaire est invalide.');
+        const classroom = classValue as Record<string, string>;
+        return { id: classroom.id, name: classroom.name };
+      });
+      return {
+        user_id: entry.user_id,
+        email: entry.email,
+        role: entry.role,
+        classes
+      };
+    });
+  }
+
+  public async lookupAuthUserByEmail(email: string): Promise<{ user_id: string; email: string } | null> {
+    const client = this.getClient();
+    if (!client) throw new Error('La connexion Supabase est indisponible.');
+    const { data, error } = await client.rpc('admin_lookup_auth_user_by_email', {
+      p_email: email.trim().toLowerCase()
+    });
+    if (error) throw new Error(`Recherche du compte Auth : ${error.message}`);
+    if (data === null) return null;
+    if (
+      typeof data !== 'object' ||
+      Array.isArray(data) ||
+      typeof (data as Record<string, unknown>).user_id !== 'string' ||
+      typeof (data as Record<string, unknown>).email !== 'string'
+    ) throw new Error('Le compte Auth retourné est invalide.');
+    const account = data as Record<string, string>;
+    return { user_id: account.user_id, email: account.email };
+  }
+
+  public async setStaffRole(userId: string, role: 'admin' | 'teacher'): Promise<void> {
+    const client = this.getClient();
+    if (!client) throw new Error('La connexion Supabase est indisponible.');
+    const { error } = await client.rpc('admin_set_staff_role', {
+      p_user_id: userId,
+      p_role: role
+    });
+    if (error) throw new Error(`Attribution du rôle : ${error.message}`);
+  }
+
+  public async setTeacherClassAssignment(userId: string, classId: string, active: boolean): Promise<void> {
+    const client = this.getClient();
+    if (!client) throw new Error('La connexion Supabase est indisponible.');
+    const { error } = await client.rpc('admin_set_teacher_class_assignment', {
+      p_teacher_user_id: userId,
+      p_class_id: classId,
+      p_active: active
+    });
+    if (error) throw new Error(`Affectation de classe : ${error.message}`);
+  }
+
+  public async revokeTeacherRole(userId: string): Promise<void> {
+    const client = this.getClient();
+    if (!client) throw new Error('La connexion Supabase est indisponible.');
+    const { error } = await client.rpc('admin_revoke_teacher_role', {
+      p_user_id: userId
+    });
+    if (error) throw new Error(`Révocation du rôle professeur : ${error.message}`);
   }
 
   public async authenticateUser(email: string, password: string): Promise<AuthenticatedAccount> {
