@@ -14,6 +14,9 @@ on:
       - 'supabase/tests/written_exam_class_scope_rpcs.sql'
       - '.github/workflows/p0-08c5-4-transversal-authorization.yml'
   workflow_dispatch:
+  push:
+    branches:
+      - feat/p0-08c5-4-transversal-authorization
 
 permissions:
   contents: read
