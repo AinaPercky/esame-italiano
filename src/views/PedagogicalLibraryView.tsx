@@ -3,6 +3,8 @@ import { Search, LibraryBig, BookOpen, ClipboardList, GraduationCap, RefreshCw, 
 import { dataService } from '../services/dataService';
 import { exerciseService } from '../services/exerciseService';
 import { lessonsService } from '../services/lessonsService';
+import type { Quiz, ExerciseDefinition } from '../types';
+import type { Lesson } from '../types/lessons';
 import { filterAndSortCatalog, fromExercise, fromLesson, fromQuiz, paginateCatalog, type AssetFormat, type CatalogItem } from '../utils/pedagogicalLibrary';
 
 type LoadState = 'loading' | 'ready' | 'partial' | 'error';
