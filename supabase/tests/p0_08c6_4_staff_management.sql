@@ -104,14 +104,14 @@ BEGIN
     RAISE EXCEPTION 'Active class assignments were not revoked.';
   END IF;
 END;
-$;
+$$;
 
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
 SELECT set_config('request.jwt.claim.role','authenticated',false);
 SELECT set_config('request.jwt.claims',
  '{"sub":"00000000-0000-0000-0000-000000000002","email":"teacher-a@example.test"}',false);
-DO $
+DO $$
 BEGIN
   IF private.is_teacher_of_class('10000000-0000-0000-0000-000000000001') THEN
     RAISE EXCEPTION 'Revoked teacher still has class access.';
@@ -120,5 +120,5 @@ BEGIN
     RAISE EXCEPTION 'Revoked teacher role must disappear from staff context.';
   END IF;
 END;
-$;
+$$;
 RESET ROLE;
