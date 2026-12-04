@@ -4,6 +4,7 @@ import { ClassRoom } from '../types';
 
 interface ClassesViewProps {
   classes: ClassRoom[];
+  isAdmin?: boolean;
   onCreateClass: (name: string, enrollmentMode: 'direct' | 'approval') => void;
   onUpdateClass: (id: string, name: string, enrollmentMode: 'direct' | 'approval') => void;
   onDeleteClass: (id: string) => Promise<void>;
@@ -12,6 +13,7 @@ interface ClassesViewProps {
 
 export const ClassesView: React.FC<ClassesViewProps> = ({
   classes,
+  isAdmin = true,
   onCreateClass,
   onUpdateClass,
   onDeleteClass,
@@ -27,7 +29,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!classNameInput.trim()) return;
+    if (!isAdmin || !classNameInput.trim()) return;
 
     if (editingClass) {
       onUpdateClass(editingClass.id, classNameInput.trim(), enrollmentModeInput);
@@ -41,6 +43,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
   };
 
   const openCreateModal = () => {
+    if (!isAdmin) return;
     setEditingClass(null);
     setClassNameInput('');
     setEnrollmentModeInput('approval');
@@ -48,6 +51,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
   };
 
   const openEditModal = (cls: ClassRoom) => {
+    if (!isAdmin) return;
     setEditingClass(cls);
     setClassNameInput(cls.name);
     setEnrollmentModeInput(cls.enrollment_mode || 'approval');
@@ -63,17 +67,19 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
             Gestion des Classes
           </h2>
           <p className="text-sm leading-relaxed text-slate-600">
-            Créez et organisez vos groupes d'élèves pour les sessions d'examens oraux.
+            {isAdmin
+              ? "Créez et organisez vos groupes d'élèves pour les sessions d'examens oraux."
+              : "Consultez les classes qui vous sont attribuées et gérez les élèves de ces groupes."}
           </p>
         </div>
-        <button
+        {isAdmin && <button
           type="button"
           onClick={openCreateModal}
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-[#072a3f] hover:bg-[#0b3c5d] active:bg-[#072a3f] rounded-xl transition-colors self-stretch sm:self-auto shadow-xs min-h-[44px]"
         >
           <Plus className="w-4 h-4" />
           <span>Nouvelle classe</span>
-        </button>
+        </button>}
       </div>
 
       {/* Grid of Classes */}
@@ -81,8 +87,8 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
         <div className="rounded-[22px] border border-dashed border-[#b7d3e4] bg-white/80 px-5 py-12 text-center shadow-sm">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#e6f0f7] text-[#0b3c5d]"><School className="h-7 w-7" /></div>
           <h3 className="text-lg font-bold text-[#072a3f]">Aucune classe pour le moment</h3>
-          <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">Créez votre premier groupe pour organiser vos élèves et vos examens.</p>
-          <button type="button" onClick={openCreateModal} className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#072a3f] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#0b3c5d]"><Plus className="h-4 w-4" />Créer une classe</button>
+          <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">{isAdmin ? "Créez votre premier groupe pour organiser vos élèves et vos examens." : "Aucune classe ne vous est actuellement attribuée. Contactez l'administrateur si cela semble incorrect."}</p>
+          {isAdmin && <button type="button" onClick={openCreateModal} className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#072a3f] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#0b3c5d]"><Plus className="h-4 w-4" />Créer une classe</button>}
         </div>
       ) : <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
         {classes.map((cls) => (
@@ -95,7 +101,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
                 <div className="p-3 bg-[#e6f0f7] text-[#0b3c5d] rounded-2xl">
                   <School className="w-5 h-5" />
                 </div>
-                <div className="flex items-center gap-1">
+                {isAdmin && <div className="flex items-center gap-1">
                   <button
                     type="button"
                     onClick={() => openEditModal(cls)}
@@ -112,7 +118,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
-                </div>
+                </div>}
               </div>
 
               <h3 className="font-semibold text-slate-900 text-lg mb-1">
@@ -152,7 +158,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
       </div>}
 
       {/* Modal Créer / Modifier */}
-      {isModalOpen && (
+      {isAdmin && isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-3 sm:p-4">
           <div className="bg-white rounded-[24px] shadow-2xl max-w-md w-full p-5 sm:p-6 max-h-[90vh] overflow-y-auto">
             <h3 className="font-display text-lg font-bold text-slate-900 mb-1">
@@ -207,7 +213,7 @@ export const ClassesView: React.FC<ClassesViewProps> = ({
       )}
 
       {/* Confirmation Suppression Modal */}
-      {confirmDeleteId && (
+      {isAdmin && confirmDeleteId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-3 sm:p-4">
           <div className="bg-white rounded-[24px] shadow-2xl max-w-sm w-full p-5 sm:p-6 text-center">
             <div className="w-12 h-12 rounded-full bg-[#e6f0f7] text-[#0b3c5d] flex items-center justify-center mx-auto mb-4">
