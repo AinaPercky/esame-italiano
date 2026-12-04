@@ -7,9 +7,9 @@ import type { StaffContext } from './supabaseService';
 import { dataService } from './dataService';
 
 /**
- * Service d'authentification et de contrôle d'accès multi-rôles pour Esame :
- * 1. Professeur : compte Supabase Auth associé à l'adresse administrateur.
- * 2. Étudiants : Inscription autonome, connexion, espace personnel de quiz et notes.
+ * Service d'authentification et de contrôle d'accès multi-rôles pour PerckyLingua :
+ * 1. Administrateur et professeurs : rôle et périmètre de classes résolus côté serveur.
+ * 2. Étudiants : inscription, connexion et espace personnel selon leur fiche Supabase.
  */
 
 const ENC_EMAIL = 'YWluYXBlcmNreUBnbWFpbC5jb20=';
@@ -166,7 +166,7 @@ export const authService = {
       user = {
         id: session.user.id,
         email,
-        name: `${ADMIN_NAME} (Professeur)`,
+        name: `${ADMIN_NAME} (Administrateur)`,
         role: 'admin',
         avatar: typeof profileAvatar === 'string' ? profileAvatar : undefined,
         loginAt: session.user.last_sign_in_at || new Date().toISOString()
@@ -222,7 +222,7 @@ export const authService = {
   /**
    * Connexion unifiée :
    * L'utilisateur saisit son adresse email et son mot de passe.
-   * Le système identifie automatiquement s'il s'agit de l'enseignant (Admin) ou d'un étudiant.
+   * Le système identifie le personnel via la RPC serveur, sinon vérifie le profil étudiant.
    */
   async login(identifier: string, passwordOrCode: string): Promise<{ success: boolean; error?: string; user?: AuthUser }> {
     const cleanId = normalizeEmail(identifier || '');
