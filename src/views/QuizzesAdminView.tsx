@@ -643,7 +643,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
       card?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [highlightedQuizId, filteredQuizzes.length]);
+  }, [highlightedQuizId]);
 
   const handleAddQuestion = (type: 'qcm' | 'text' | 'reorder' | 'verbes_trous' | 'mots_trous') => {
     const newQ: QuizQuestion = {
