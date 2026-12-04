@@ -29,6 +29,7 @@ export type CatalogFilters = {
   level?: string;
   status?: string;
   category?: string;
+  quality?: 'all' | 'incomplete';
   sort?: 'updated' | 'title';
 };
 
@@ -77,12 +78,17 @@ export function fromLesson(item: Lesson): CatalogItem {
   };
 }
 
+export function isCatalogItemIncomplete(item: CatalogItem): boolean {
+  return !item.level || !item.category || !item.title.trim() || item.title.endsWith('sans titre');
+}
+
 export function filterAndSortCatalog(items: CatalogItem[], filters: CatalogFilters = {}): CatalogItem[] {
   const query = normalizeCatalogText(filters.query);
   const format = filters.format || 'all';
   const level = filters.level || 'all';
   const status = filters.status || 'all';
   const category = filters.category || 'all';
+  const quality = filters.quality || 'all';
   const sort = filters.sort || 'updated';
 
   return items.filter(item =>
@@ -90,7 +96,8 @@ export function filterAndSortCatalog(items: CatalogItem[], filters: CatalogFilte
     (format === 'all' || item.sourceType === format) &&
     (level === 'all' || item.level === level) &&
     (status === 'all' || item.status === status) &&
-    (category === 'all' || item.category === category)
+    (category === 'all' || item.category === category) &&
+    (quality === 'all' || isCatalogItemIncomplete(item))
   ).sort((a, b) => sort === 'title'
     ? a.title.localeCompare(b.title, 'fr') || a.sourceType.localeCompare(b.sourceType)
     : (b.updatedAt || '').localeCompare(a.updatedAt || '') || a.title.localeCompare(b.title, 'fr') || a.sourceType.localeCompare(b.sourceType));
