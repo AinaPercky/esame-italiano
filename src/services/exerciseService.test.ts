@@ -12,7 +12,9 @@ const validDocument = {
   questions: [{
     id: 'q1', type: 'qcm', question: 'Scegli.',
     options: ['sono', 'sei'], correct_answer: 'sono',
-    points: 1, time_limit_seconds: 15
+    points: 1, time_limit_seconds: 15,
+    competency: 'Identifier la forme verbale correcte',
+    skill_code: 'PRESENT_INDICATIVE_FORMS'
   }]
 };
 
@@ -20,6 +22,8 @@ test('parseExerciseJson validates the versioned exercise format and mandatory ti
   const parsed = parseExerciseJson(JSON.stringify(validDocument));
   assert.equal(parsed.metadata.title, 'I verbi');
   assert.equal(parsed.questions[0].time_limit_seconds, 15);
+  assert.equal(parsed.questions[0].competency, 'Identifier la forme verbale correcte');
+  assert.equal(parsed.questions[0].skill_code, 'PRESENT_INDICATIVE_FORMS');
   assert.throws(() => parseExerciseJson(JSON.stringify({
     ...validDocument,
     questions: [{ ...validDocument.questions[0], time_limit_seconds: 0 }]
