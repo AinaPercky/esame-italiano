@@ -140,17 +140,17 @@ BEGIN
     RAISE EXCEPTION 'Invalid pedagogical code segment' USING ERRCODE = '22023';
   END IF;
 
-  INSERT INTO public.pedagogical_resource_code_counters
+  INSERT INTO public.pedagogical_resource_code_counters AS counters
     (language_code, domain_code, topic_code, cefr_segment, last_value)
   VALUES
     (lower(p_language_code), upper(p_domain_code), upper(p_topic_code), v_segment, 1)
   ON CONFLICT (language_code, domain_code, topic_code, cefr_segment)
-  DO UPDATE SET last_value = public.pedagogical_resource_code_counters.last_value + 1
+  DO UPDATE SET last_value = counters.last_value + 1
   RETURNING last_value INTO v_number;
 
   RETURN upper(p_language_code) || '-' || upper(p_domain_code) || '-' ||
          upper(p_topic_code) || '-' || v_segment || '-' ||
-         lpad(v_number::text, 3, '0');
+         CASE WHEN length(v_number::text) < 3 THEN lpad(v_number::text, 3, '0') ELSE v_number::text END;
 END;
 $function$;
 
