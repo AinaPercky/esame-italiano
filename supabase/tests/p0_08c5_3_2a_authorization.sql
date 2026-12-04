@@ -173,7 +173,7 @@ SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
 SELECT set_config('request.jwt.claim.role','authenticated',false);
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000003","email":"teacher-b@example.test","role":"authenticated"}',false);
-DO $
+DO $$
 DECLARE v_count integer;
 BEGIN
  IF private.can_manage_oral_exam('30000000-0000-0000-0000-000000000003') IS NOT TRUE
@@ -183,7 +183,7 @@ BEGIN
  SELECT count(*) INTO v_count FROM public.exams;
  IF v_count <> 1 THEN RAISE EXCEPTION 'Teacher B should see only exam B; saw %',v_count; END IF;
 END;
-$;
+$$;
 RESET ROLE;
 
 -- Student A sees exams A, A+B and global, but only their own evaluations.
