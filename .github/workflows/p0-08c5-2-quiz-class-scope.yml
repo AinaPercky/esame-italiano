@@ -1,0 +1,50 @@
+name: P0-08C.5.2 quiz class authorization
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261204130000_p0_08c5_2_quiz_class_scope.sql'
+      - 'supabase/migrations/20261204110000_p0_08c4_staff_roles_class_assignments.sql'
+      - 'supabase/migrations/20261123000000_prevent_duplicate_quiz_retry_grants.sql'
+      - 'supabase/tests/p0_08c5_2_bootstrap.sql'
+      - 'supabase/tests/p0_08c5_2_authorization.sql'
+      - '.github/workflows/p0-08c5-2-quiz-class-scope.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-quiz-class-authorization:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: perckylingua_p0_08c5_2
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d perckylingua_p0_08c5_2"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: perckylingua_p0_08c5_2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bootstrap disposable auth, classes, students and quiz history
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c5_2_bootstrap.sql
+      - name: Apply server-side staff roles and class grants
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204110000_p0_08c4_staff_roles_class_assignments.sql
+      - name: Apply existing retry lifecycle contract
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261123000000_prevent_duplicate_quiz_retry_grants.sql
+      - name: Apply quiz class-scope authorization
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204130000_p0_08c5_2_quiz_class_scope.sql
+      - name: Verify quiz, attendance, retry and result isolation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c5_2_authorization.sql
