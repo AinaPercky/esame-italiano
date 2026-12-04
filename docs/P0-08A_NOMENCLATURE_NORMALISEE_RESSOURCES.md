@@ -87,12 +87,17 @@ Le code pédagogique est unique au niveau de la famille. Les ressources concrèt
 | `status` | Oui | Cycle de vie de la famille, distinct du statut du quiz/exercice |
 | `created_at`, `updated_at` | Oui | Horodatage |
 
-Difficultés initiales :
-- D1 — Découverte
-- D2 — Initiation
-- D3 — Consolidation
-- D4 — Approfondissement
-- D5 — Maîtrise
+### Référentiel officiel des difficultés
+
+| Code | Difficulté | Description |
+|---|---|---|
+| D1 | Découverte | Reconnaissance élémentaire |
+| D2 | Facile | Application guidée |
+| D3 | Intermédiaire | Distinction et application |
+| D4 | Avancé | Combinaison de plusieurs règles |
+| D5 | Expert | Mobilisation en contexte complexe |
+
+Cette échelle est commune aux quiz, exercices et leçons. Le code de difficulté est une métadonnée indépendante du niveau CECRL : un niveau A1 peut comporter plusieurs difficultés, selon la tâche proposée.
 
 Objectifs initiaux à contrôler : RECOGNIZE (reconnaître), IDENTIFY (identifier), SELECT (choisir), APPLY (appliquer), PRODUCE (produire), ANALYZE (analyser), EVALUATE (évaluer). Les enseignants peuvent proposer une nouvelle valeur ; l'administration la valide dans le référentiel.
 
