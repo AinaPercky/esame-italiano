@@ -94,6 +94,28 @@ AS $function$
             )
           )
       )
+      OR (
+        NOT EXISTS (
+          SELECT 1 FROM public.oral_exam_classes oec
+          WHERE oec.exam_id = p_exam_id
+        )
+        AND EXISTS (
+          SELECT 1
+          FROM public.exams e
+          JOIN public.students s ON s.id = p_student_id
+          WHERE e.id = p_exam_id
+            AND NOT coalesce(e.is_global,false)
+            AND (
+              s.class_id = e.class_id
+              OR EXISTS (
+                SELECT 1 FROM public.class_enrollments ce
+                WHERE ce.student_id = s.id
+                  AND ce.class_id = e.class_id
+                  AND ce.status = 'active'
+              )
+            )
+        )
+      )
     );
 $function$;
 
@@ -474,7 +496,7 @@ BEGIN
         ORDER BY (oec.class_id=s.class_id) DESC,oec.class_id
         LIMIT 1
       ),
-      CASE WHEN e.is_global THEN coalesce(s.class_id,e.class_id) ELSE NULL END
+      CASE WHEN e.is_global THEN coalesce((SELECT ce.class_id FROM public.class_enrollments ce WHERE ce.student_id=s.id AND ce.status='active' ORDER BY (ce.class_id=s.class_id) DESC,ce.class_id LIMIT 1),s.class_id,e.class_id) ELSE NULL END
     ) AS class_id
   ) target ON target.class_id IS NOT NULL
   JOIN public.classes c ON c.id=target.class_id
