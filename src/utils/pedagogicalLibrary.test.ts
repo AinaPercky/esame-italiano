@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Quiz, ExerciseDefinition } from '../types';
 import type { Lesson } from '../types/lessons';
-import { filterAndSortCatalog, fromExercise, fromLesson, fromQuiz, getLibraryTargetTab, normalizeCatalogText, paginateCatalog } from './pedagogicalLibrary';
+import { filterAndSortCatalog, isCatalogItemIncomplete, fromExercise, fromLesson, fromQuiz, getLibraryTargetTab, normalizeCatalogText, paginateCatalog } from './pedagogicalLibrary';
 
 const quiz = (id: string, title: string): Quiz => ({
   id, title, description: 'Révision générale', category: 'Grammaire',
@@ -60,4 +60,18 @@ test('le tri est déterministe et la pagination borne les numéros de page', () 
   assert.deepEqual(filterAndSortCatalog(items, { sort: 'title' }).map(x => x.title), ['Alfa', 'Zeta']);
   assert.deepEqual(paginateCatalog(items, 99, 1), { items: [items[1]], page: 2, pageCount: 2 });
   assert.deepEqual(paginateCatalog(items, 0, 0).items.length, 1);
+});
+
+
+test('la qualité des métadonnées repère les ressources à compléter sans les modifier', () => {
+  const complete = fromExercise(exercise('e-complete', 'Pronomi diretti'));
+  const missingLevel = fromQuiz({ ...quiz('q-missing', 'Verbi'), level: null } as Quiz);
+  const missingCategory = fromLesson({ ...lesson('l-missing'), type: undefined as unknown as Lesson['type'] });
+  assert.equal(isCatalogItemIncomplete(complete), false);
+  assert.equal(isCatalogItemIncomplete(missingLevel), true);
+  assert.equal(isCatalogItemIncomplete(missingCategory), true);
+  const filtered = filterAndSortCatalog([complete, missingLevel, missingCategory], { quality: 'incomplete' });
+  assert.deepEqual(filtered.map(item => item.sourceId).sort(), ['l-missing', 'q-missing']);
+  assert.equal(complete.level, 'A1');
+  assert.equal(complete.category, 'Grammaire');
 });
