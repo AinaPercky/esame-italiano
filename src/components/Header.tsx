@@ -128,7 +128,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Zone 3: Primary actions & User profile */}
           <div className="flex items-center gap-2">
-            <button
+            {currentUser?.role === 'admin' && <button
               type="button"
               onClick={() => onSelectTab('settings')}
               title="Base de données Supabase connectée en temps réel"
@@ -136,7 +136,7 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
               <span className="font-sans">Supabase Cloud</span>
-            </button>
+            </button>}
 
             {/* Connected Examiner Badge */}
             {currentUser && (
