@@ -397,7 +397,7 @@ BEGIN
   WHERE id = p_attempt_id;
 
   IF NOT FOUND OR (
-    v_attempt.student_id <> public.exercise_current_student_id()
+    v_attempt.student_id IS DISTINCT FROM public.exercise_current_student_id()
     AND NOT private.can_manage_exercise(v_attempt.exercise_id)
   ) THEN
     RAISE EXCEPTION 'Tentative introuvable ou accès interdit.' USING ERRCODE = '42501';
@@ -645,5 +645,349 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.save_exercise_definition(uuid, jsonb, jsonb, uuid[]) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.save_exercise_definition(uuid, jsonb, jsonb, uuid[]) TO authenticated;
+
+
+
+-- Students can start an exercise from any active enrollment, not only the legacy
+-- students.class_id pointer. This keeps multi-class enrollment functional.
+CREATE OR REPLACE FUNCTION public.start_exercise_attempt(p_exercise_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_student_id uuid := public.exercise_current_student_id();
+  v_exercise public.exercises%rowtype;
+  v_version public.exercise_versions%rowtype;
+  v_order jsonb;
+  v_option_orders jsonb;
+  v_attempt public.exercise_attempts%rowtype;
+  v_total numeric := 0;
+  v_question jsonb;
+BEGIN
+  IF auth.uid() IS NULL OR v_student_id IS NULL THEN
+    RAISE EXCEPTION 'Profil étudiant validé introuvable.' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT e.*
+  INTO v_exercise
+  FROM public.exercises AS e
+  JOIN public.exercise_class_assignments AS a ON a.exercise_id = e.id
+  JOIN public.class_enrollments AS ce
+    ON ce.class_id = a.class_id
+   AND ce.student_id = v_student_id
+   AND ce.status = 'active'
+  WHERE e.id = p_exercise_id
+    AND e.status = 'published'
+  LIMIT 1;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Cet exercice n’est pas disponible pour votre classe.';
+  END IF;
+
+  SELECT *
+  INTO v_version
+  FROM public.exercise_versions
+  WHERE id = v_exercise.current_version_id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Version de l’exercice introuvable.';
+  END IF;
+  IF jsonb_array_length(v_version.content -> 'questions') = 0 THEN
+    RAISE EXCEPTION 'Cet exercice ne contient aucune question.';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM jsonb_array_elements(v_version.content -> 'questions') AS q(value)
+    WHERE coalesce((q.value ->> 'time_limit_seconds')::integer, 0) <= 0
+  ) THEN
+    RAISE EXCEPTION 'Chaque question doit avoir un temps imparti strictement positif.';
+  END IF;
+
+  SELECT
+    jsonb_agg(q.value ->> 'id' ORDER BY random()),
+    coalesce(sum((q.value ->> 'points')::numeric), 0)
+  INTO v_order, v_total
+  FROM jsonb_array_elements(v_version.content -> 'questions') AS q(value);
+
+  SELECT coalesce(jsonb_object_agg(q.value ->> 'id', shuffled.options), '{}'::jsonb)
+  INTO v_option_orders
+  FROM jsonb_array_elements(v_version.content -> 'questions') AS q(value)
+  CROSS JOIN LATERAL (
+    SELECT jsonb_agg(o.value ORDER BY random()) AS options
+    FROM jsonb_array_elements(coalesce(q.value -> 'options', '[]'::jsonb)) AS o(value)
+  ) AS shuffled
+  WHERE jsonb_typeof(q.value -> 'options') = 'array';
+
+  SELECT q.value
+  INTO v_question
+  FROM jsonb_array_elements(v_version.content -> 'questions') AS q(value)
+  WHERE q.value ->> 'id' = v_order ->> 0;
+
+  INSERT INTO public.exercise_attempts(
+    exercise_id, version_id, student_id, question_order, option_orders,
+    current_question_index, current_question_started_at,
+    current_question_deadline_at, max_score
+  )
+  VALUES (
+    p_exercise_id, v_version.id, v_student_id, v_order, v_option_orders,
+    0, now(),
+    now() + make_interval(secs => (v_question ->> 'time_limit_seconds')::integer),
+    v_total
+  )
+  RETURNING * INTO v_attempt;
+
+  RETURN public.exercise_question_for_student(v_attempt.id);
+END;
+$function$;
+
+-- An exercise attempt can only be answered by its owning student. Staff may
+-- inspect a scoped attempt through the read-only result RPC, never impersonate it.
+CREATE OR REPLACE FUNCTION public.submit_exercise_answer(
+  p_attempt_id uuid,
+  p_answer jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_attempt public.exercise_attempts%rowtype;
+  v_content jsonb;
+  v_question jsonb;
+  v_question_id text;
+  v_grade jsonb;
+  v_existing public.exercise_answers%rowtype;
+  v_timed_out boolean;
+  v_points numeric;
+BEGIN
+  SELECT *
+  INTO v_attempt
+  FROM public.exercise_attempts
+  WHERE id = p_attempt_id
+  FOR UPDATE;
+
+  IF NOT FOUND
+     OR auth.uid() IS NULL
+     OR v_attempt.student_id IS DISTINCT FROM public.exercise_current_student_id() THEN
+    RAISE EXCEPTION 'Tentative introuvable ou accès interdit.' USING ERRCODE = '42501';
+  END IF;
+  IF v_attempt.status <> 'in_progress' THEN
+    RAISE EXCEPTION 'Cette tentative est déjà terminée.';
+  END IF;
+
+  v_question_id := v_attempt.question_order ->> v_attempt.current_question_index;
+  SELECT content INTO v_content
+  FROM public.exercise_versions
+  WHERE id = v_attempt.version_id;
+
+  SELECT q.value INTO v_question
+  FROM jsonb_array_elements(v_content -> 'questions') AS q(value)
+  WHERE q.value ->> 'id' = v_question_id;
+
+  SELECT * INTO v_existing
+  FROM public.exercise_answers
+  WHERE attempt_id = p_attempt_id
+    AND question_id = v_question_id;
+
+  IF FOUND THEN
+    RETURN jsonb_build_object(
+      'correct', v_existing.is_correct,
+      'points', v_existing.points_awarded,
+      'max_points', v_existing.max_points,
+      'expected', coalesce(
+        v_question -> 'answers',
+        v_question -> 'correct_answer',
+        v_question #> '{verbes_trous,phrases}'
+      ),
+      'explanation', v_question -> 'explanation',
+      'timed_out', v_existing.timed_out,
+      'question_id', v_question_id,
+      'student_answer', v_existing.answer
+    );
+  END IF;
+
+  v_timed_out := now() > v_attempt.current_question_deadline_at;
+  v_grade := CASE
+    WHEN v_timed_out THEN jsonb_build_object(
+      'correct', false,
+      'points', 0,
+      'max_points', coalesce((v_question ->> 'points')::numeric, 0),
+      'expected', coalesce(
+        v_question -> 'answers',
+        v_question -> 'correct_answer',
+        v_question #> '{verbes_trous,phrases}'
+      ),
+      'explanation', v_question -> 'explanation'
+    )
+    ELSE public.exercise_grade_question(v_question, coalesce(p_answer, 'null'::jsonb))
+  END;
+  v_points := coalesce((v_grade ->> 'points')::numeric, 0);
+
+  INSERT INTO public.exercise_answers(
+    attempt_id, question_id, answer, is_correct,
+    points_awarded, max_points, timed_out
+  )
+  VALUES (
+    p_attempt_id,
+    v_question_id,
+    p_answer,
+    coalesce((v_grade ->> 'correct')::boolean, false),
+    v_points,
+    coalesce((v_grade ->> 'max_points')::numeric, 0),
+    v_timed_out
+  );
+
+  UPDATE public.exercise_attempts
+  SET answers = answers || jsonb_build_object(v_question_id, p_answer),
+      score = score + v_points,
+      updated_at = now()
+  WHERE id = p_attempt_id;
+
+  RETURN v_grade || jsonb_build_object(
+    'timed_out', v_timed_out,
+    'question_id', v_question_id,
+    'student_answer', p_answer
+  );
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.advance_exercise_attempt(p_attempt_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_attempt public.exercise_attempts%rowtype;
+  v_content jsonb;
+  v_next_id text;
+  v_next_question jsonb;
+BEGIN
+  SELECT *
+  INTO v_attempt
+  FROM public.exercise_attempts
+  WHERE id = p_attempt_id
+  FOR UPDATE;
+
+  IF NOT FOUND
+     OR auth.uid() IS NULL
+     OR v_attempt.student_id IS DISTINCT FROM public.exercise_current_student_id() THEN
+    RAISE EXCEPTION 'Tentative introuvable ou accès interdit.' USING ERRCODE = '42501';
+  END IF;
+  IF v_attempt.status <> 'in_progress' THEN
+    RAISE EXCEPTION 'Cette tentative est déjà terminée.';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.exercise_answers
+    WHERE attempt_id = p_attempt_id
+      AND question_id = v_attempt.question_order ->> v_attempt.current_question_index
+  ) THEN
+    RAISE EXCEPTION 'Validez votre réponse avant de passer à la question suivante.';
+  END IF;
+
+  IF v_attempt.current_question_index + 1 >= jsonb_array_length(v_attempt.question_order) THEN
+    UPDATE public.exercise_attempts
+    SET status = 'completed',
+        completed_at = now(),
+        updated_at = now()
+    WHERE id = p_attempt_id;
+    RETURN jsonb_build_object('completed', true, 'attempt_id', p_attempt_id);
+  END IF;
+
+  SELECT content INTO v_content
+  FROM public.exercise_versions
+  WHERE id = v_attempt.version_id;
+
+  v_next_id := v_attempt.question_order ->> (v_attempt.current_question_index + 1);
+  SELECT q.value INTO v_next_question
+  FROM jsonb_array_elements(v_content -> 'questions') AS q(value)
+  WHERE q.value ->> 'id' = v_next_id;
+
+  UPDATE public.exercise_attempts
+  SET current_question_index = current_question_index + 1,
+      current_question_started_at = now(),
+      current_question_deadline_at = now() + make_interval(
+        secs => (v_next_question ->> 'time_limit_seconds')::integer
+      ),
+      updated_at = now()
+  WHERE id = p_attempt_id;
+
+  RETURN public.exercise_question_for_student(p_attempt_id);
+END;
+$function$;
+
+-- The student exercise catalogue also follows all active class enrollments.
+CREATE OR REPLACE FUNCTION public.list_student_exercises()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_student_id uuid := public.exercise_current_student_id();
+  v_result jsonb;
+BEGIN
+  IF auth.uid() IS NULL OR v_student_id IS NULL THEN
+    RAISE EXCEPTION 'Profil étudiant validé introuvable.' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'id', e.id,
+        'title', e.title,
+        'description', e.description,
+        'category', e.category,
+        'level', e.level,
+        'assigned_at', assigned.assigned_at,
+        'attempt_count', (
+          SELECT count(*)
+          FROM public.exercise_attempts AS at
+          WHERE at.exercise_id = e.id
+            AND at.student_id = v_student_id
+        ),
+        'active_attempt_id', (
+          SELECT at.id
+          FROM public.exercise_attempts AS at
+          WHERE at.exercise_id = e.id
+            AND at.student_id = v_student_id
+            AND at.status = 'in_progress'
+          ORDER BY at.started_at DESC
+          LIMIT 1
+        )
+      )
+      ORDER BY assigned.assigned_at DESC
+    ),
+    '[]'::jsonb
+  )
+  INTO v_result
+  FROM public.exercises AS e
+  JOIN (
+    SELECT a.exercise_id, min(a.assigned_at) AS assigned_at
+    FROM public.exercise_class_assignments AS a
+    JOIN public.class_enrollments AS ce
+      ON ce.class_id = a.class_id
+     AND ce.student_id = v_student_id
+     AND ce.status = 'active'
+    GROUP BY a.exercise_id
+  ) AS assigned ON assigned.exercise_id = e.id
+  WHERE e.status = 'published';
+
+  RETURN v_result;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.start_exercise_attempt(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.submit_exercise_answer(uuid, jsonb) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.advance_exercise_attempt(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.list_student_exercises() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.start_exercise_attempt(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.submit_exercise_answer(uuid, jsonb) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.advance_exercise_attempt(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.list_student_exercises() TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
