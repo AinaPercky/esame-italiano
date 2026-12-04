@@ -96,7 +96,7 @@ SET search_path = ''
 AS $function$
   SELECT private.can_manage_quiz(p_quiz_id)
      AND private.try_uuid(p_class_id) IS NOT NULL
-     AND private.is_teacher_of_class(private.try_uuid(p_class_id))
+     AND (private.is_admin() OR private.is_teacher_of_class(private.try_uuid(p_class_id)))
      AND EXISTS (
        SELECT 1
        FROM public.quizzes AS q
@@ -278,9 +278,7 @@ BEGIN
   IF TG_TABLE_NAME = 'quizzes' THEN
     IF TG_OP = 'INSERT' THEN
       v_new_row := to_jsonb(NEW);
-      IF NOT private.can_manage_quiz_classes(v_new_row ->> 'class_id', ARRAY(
-        SELECT jsonb_array_elements_text(coalesce(v_new_row -> 'class_ids', '[]'::jsonb))
-      )) THEN
+      IF NOT private.can_manage_quiz_classes(NEW.class_id, NEW.class_ids) THEN
         RAISE EXCEPTION 'Vous devez être affecté à toutes les classes du quiz.'
           USING ERRCODE = '42501';
       END IF;
@@ -292,9 +290,7 @@ BEGIN
         RAISE EXCEPTION 'Vous ne gérez pas toutes les classes de ce quiz.'
           USING ERRCODE = '42501';
       END IF;
-      IF NOT private.can_manage_quiz_classes(v_new_row ->> 'class_id', ARRAY(
-        SELECT jsonb_array_elements_text(coalesce(v_new_row -> 'class_ids', '[]'::jsonb))
-      )) THEN
+      IF NOT private.can_manage_quiz_classes(NEW.class_id, NEW.class_ids) THEN
         RAISE EXCEPTION 'Vous devez être affecté à toutes les classes ciblées.'
           USING ERRCODE = '42501';
       END IF;
