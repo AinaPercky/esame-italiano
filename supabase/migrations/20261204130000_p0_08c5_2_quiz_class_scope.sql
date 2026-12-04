@@ -179,6 +179,53 @@ BEGIN
 END;
 $function$;
 
+
+-- RLS-safe student ownership predicates. They short-circuit staff sessions
+-- before calling quiz_current_student_id(), even when PostgreSQL reorders
+-- policy subqueries during planning.
+CREATE OR REPLACE FUNCTION private.student_owns_quiz_row(p_student_id text)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+  IF auth.uid() IS NULL OR private.is_staff() THEN
+    RETURN false;
+  END IF;
+  RETURN p_student_id IS NOT DISTINCT FROM public.quiz_current_student_id();
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION private.student_owns_quiz_launch(p_launch_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_student_id text;
+BEGIN
+  IF auth.uid() IS NULL OR private.is_staff() THEN
+    RETURN false;
+  END IF;
+  v_student_id := public.quiz_current_student_id();
+  RETURN EXISTS (
+    SELECT 1
+    FROM public.quiz_participants AS p
+    WHERE p.launch_id = p_launch_id
+      AND p.student_id = v_student_id
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.student_owns_quiz_row(text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION private.student_owns_quiz_launch(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.student_owns_quiz_row(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.student_owns_quiz_launch(uuid) TO authenticated;
+
 -- The student catalogue contains sanitized questions, but is never a staff bypass.
 CREATE OR REPLACE FUNCTION public.get_student_quiz_catalog()
 RETURNS jsonb
@@ -407,10 +454,8 @@ WITH CHECK (private.can_manage_quiz_classes(class_id, class_ids));
 CREATE POLICY quiz_submission_read_scoped ON public.quiz_submissions
 FOR SELECT TO authenticated
 USING (
-  CASE WHEN private.is_staff()
-    THEN private.can_manage_quiz(quiz_id)
-    ELSE student_id = public.quiz_current_student_id()
-  END
+  private.can_manage_quiz(quiz_id)
+  OR private.student_owns_quiz_row(student_id)
 );
 CREATE POLICY quiz_submission_teacher_insert ON public.quiz_submissions
 FOR INSERT TO authenticated
@@ -442,15 +487,8 @@ USING (
 CREATE POLICY quiz_launches_read_scoped ON public.quiz_launches
 FOR SELECT TO authenticated
 USING (
-  CASE WHEN private.is_staff()
-    THEN private.can_manage_quiz(quiz_id)
-    ELSE EXISTS (
-      SELECT 1
-      FROM public.quiz_participants AS p
-      WHERE p.launch_id = quiz_launches.id
-        AND p.student_id = public.quiz_current_student_id()
-    )
-  END
+  private.can_manage_quiz(quiz_id)
+  OR private.student_owns_quiz_launch(id)
 );
 CREATE POLICY quiz_retry_grants_read_scoped ON public.quiz_retry_grants
 FOR SELECT TO authenticated
