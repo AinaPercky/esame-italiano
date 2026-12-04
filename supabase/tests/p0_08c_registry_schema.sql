@@ -5,6 +5,7 @@ DECLARE
   v_resource uuid;
   v_code_1 text;
   v_code_2 text;
+  v_code_1000 text;
   v_failed boolean := false;
 BEGIN
   IF (SELECT count(*) FROM public.pedagogical_difficulties) <> 5 THEN
@@ -21,6 +22,13 @@ BEGIN
     RAISE EXCEPTION 'Atomic code sequence mismatch: %, %', v_code_1, v_code_2;
   END IF;
 
+  UPDATE public.pedagogical_resource_code_counters SET last_value = 999
+  WHERE language_code='it' AND domain_code='GRAM' AND topic_code='CODCOI' AND cefr_segment='A1';
+  v_code_1000 := public.next_pedagogical_resource_code('it','GRAM','CODCOI','A1');
+  IF v_code_1000 <> 'IT-GRAM-CODCOI-A1-1000' THEN
+    RAISE EXCEPTION 'Code sequence must not truncate values above 999: %', v_code_1000;
+  END IF;
+
   INSERT INTO public.pedagogical_resources
     (resource_code,title,language_code,domain_code,topic_id,cefr_level,difficulty_code,objective_code)
   VALUES
@@ -34,7 +42,9 @@ BEGIN
   BEGIN
     UPDATE public.pedagogical_resources SET resource_code = 'IT-GRAM-CODCOI-A1-999'
     WHERE id = v_resource;
-  EXCEPTION WHEN check_violation THEN
+  EXCEPTION WHEN SQLSTATE '23000' THEN
+    v_failed := true;
+  WHEN check_violation THEN
     v_failed := true;
   WHEN raise_exception THEN
     v_failed := true;
