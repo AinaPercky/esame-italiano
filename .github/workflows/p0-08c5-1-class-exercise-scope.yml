@@ -1,0 +1,53 @@
+name: P0-08C.5.1 class and exercise authorization
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261204120000_p0_08c5_1_class_exercise_scope.sql'
+      - 'supabase/tests/p0_08c5_1_bootstrap.sql'
+      - 'supabase/tests/p0_08c5_1_authorization.sql'
+      - '.github/workflows/p0-08c5-1-class-exercise-scope.yml'
+      - 'supabase/migrations/20261113000000_exercises_module.sql'
+      - 'supabase/migrations/20261113130000_multi_class_enrollments.sql'
+      - 'supabase/migrations/20261204110000_p0_08c4_staff_roles_class_assignments.sql'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-class-exercise-authorization:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: perckylingua_p0_08c5_1
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d perckylingua_p0_08c5_1"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: perckylingua_p0_08c5_1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bootstrap disposable auth, classes and students
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c5_1_bootstrap.sql
+      - name: Apply exercise module
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261113000000_exercises_module.sql
+      - name: Apply multi-class enrollments
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261113130000_multi_class_enrollments.sql
+      - name: Apply server-side staff roles
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204110000_p0_08c4_staff_roles_class_assignments.sql
+      - name: Apply class and exercise scope migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204120000_p0_08c5_1_class_exercise_scope.sql
+      - name: Verify class and exercise authorization
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c5_1_authorization.sql
