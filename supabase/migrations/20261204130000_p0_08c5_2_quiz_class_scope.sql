@@ -471,18 +471,14 @@ USING (private.can_manage_quiz(quiz_id));
 CREATE POLICY quiz_attempts_read_scoped ON public.quiz_attempts
 FOR SELECT TO authenticated
 USING (
-  CASE WHEN private.is_staff()
-    THEN private.can_manage_quiz(quiz_id)
-    ELSE student_id = public.quiz_current_student_id()
-  END
+  private.can_manage_quiz(quiz_id)
+  OR private.student_owns_quiz_row(student_id)
 );
 CREATE POLICY quiz_participants_read_scoped ON public.quiz_participants
 FOR SELECT TO authenticated
 USING (
-  CASE WHEN private.is_staff()
-    THEN private.can_manage_quiz(quiz_id)
-    ELSE student_id = public.quiz_current_student_id()
-  END
+  private.can_manage_quiz(quiz_id)
+  OR private.student_owns_quiz_row(student_id)
 );
 CREATE POLICY quiz_launches_read_scoped ON public.quiz_launches
 FOR SELECT TO authenticated
@@ -493,10 +489,8 @@ USING (
 CREATE POLICY quiz_retry_grants_read_scoped ON public.quiz_retry_grants
 FOR SELECT TO authenticated
 USING (
-  CASE WHEN private.is_staff()
-    THEN private.can_manage_quiz(quiz_id)
-    ELSE student_id = public.quiz_current_student_id()
-  END
+  private.can_manage_quiz(quiz_id)
+  OR private.student_owns_quiz_row(student_id)
 );
 
 -- Row-level write guards run even inside SECURITY DEFINER RPCs.
