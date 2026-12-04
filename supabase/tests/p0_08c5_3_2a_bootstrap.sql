@@ -14,6 +14,12 @@ CREATE OR REPLACE FUNCTION auth.role()
 RETURNS text LANGUAGE sql STABLE
 AS $$ SELECT nullif(current_setting('request.jwt.claim.role',true),'') $$;
 CREATE TABLE auth.users(id uuid PRIMARY KEY,email text UNIQUE);
+INSERT INTO auth.users(id,email) VALUES
+ ('00000000-0000-0000-0000-000000000001','ainapercky@gmail.com'),
+ ('00000000-0000-0000-0000-000000000002','teacher-a@example.test'),
+ ('00000000-0000-0000-0000-000000000003','teacher-b@example.test'),
+ ('00000000-0000-0000-0000-000000000004','student-a@example.test'),
+ ('00000000-0000-0000-0000-000000000005','student-b@example.test');
 GRANT USAGE ON SCHEMA auth TO anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION auth.uid(),auth.jwt(),auth.role() TO anon,authenticated,service_role;
 
