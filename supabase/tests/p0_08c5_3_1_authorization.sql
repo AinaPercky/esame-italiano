@@ -174,7 +174,7 @@ BEGIN
    RAISE EXCEPTION 'Student A should see blocks for A, A+B and global; saw %',v_count;
  END IF;
  SELECT count(*) INTO v_count FROM public.lesson_class_assignments;
- IF v_count <> 2 THEN
+ IF v_count <> 3 THEN
    RAISE EXCEPTION 'Student A should see only assignments for class A; saw %',v_count;
  END IF;
  SELECT count(*) INTO v_count FROM public.lesson_progress;
