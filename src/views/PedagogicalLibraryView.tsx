@@ -5,6 +5,16 @@ import { exerciseService } from '../services/exerciseService';
 import { lessonsService } from '../services/lessonsService';
 import { filterAndSortCatalog, fromExercise, fromLesson, fromQuiz, paginateCatalog, type AssetFormat, type CatalogItem } from '../utils/pedagogicalLibrary';
 
+type LoadState = 'loading' | 'ready' | 'partial' | 'error';
+
+const statusLabel: Record<string, string> = {
+  draft: 'Brouillon',
+  launched: 'Lancé',
+  closed: 'Clôturé',
+  published: 'Publié',
+  archived: 'Archivé'
+};
+
 const formatLabels: Record<AssetFormat, string> = {
   quiz: 'Quiz', exercise: 'Exercice', lesson: 'Leçon'
 };
