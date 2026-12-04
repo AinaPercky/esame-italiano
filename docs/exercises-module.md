@@ -40,6 +40,8 @@ The exercise feature is separate from graded quizzes and written exams. It reuse
       "options": ["io sono", "io sei", "io è"],
       "correct_answer": "io sono",
       "points": 1,
+      "competency": "Reconnaître et employer les formes du présent de l’indicatif",
+      "skill_code": "PRESENT_INDICATIVE_FORMS",
       "time_limit_seconds": 20,
       "explanation": "La prima persona singolare è sono."
     }
@@ -111,3 +113,36 @@ Le module Exercices prend également en charge le type `mots_trous` (glisser-dé
 - `banque` contient au moins autant de mots que de phrases, sans doublon ; chaque `mot` attendu est unique et appartient à `banque`.
 - Côté élève, `exercise_sanitize_question_for_batch` et `exercise_question_for_student` suppriment le champ `mot` de chaque phrase avant envoi. La correction et le score sont calculés côté PostgreSQL par `exercise_grade_question` (voir `docs/mots-trous.md`).
 
+
+
+## Métadonnées de compétence (quiz et exercices)
+
+Chaque question peut documenter sa cible pédagogique avec deux champs facultatifs, compatibles avec les anciens JSON :
+
+- `competency` : formulation lisible par l’enseignant de la compétence précise travaillée (verbe d’action + notion/contexte). Exemple : `Remplacer un complément d’objet direct par le pronom COD adapté`.
+- `skill_code` : identifiant stable, en majuscules `SNAKE_CASE`, sans accent ni espace, réutilisé pour regrouper les résultats dans les diagnostics. Exemple : `OBJECT_PRONOUNS_DIRECT`.
+
+Exemple de question :
+
+```json
+{
+  "id": "q_cod_01",
+  "type": "qcm",
+  "question": "Scegli il pronome corretto: Vedo Maria. ___ vedo.",
+  "options": ["La", "Le", "Li"],
+  "correct_answer": "La",
+  "points": 1,
+  "time_limit_seconds": 20,
+  "competency": "Remplacer un complément d’objet direct féminin singulier par le pronom COD adapté",
+  "skill_code": "OBJECT_PRONOUNS_DIRECT"
+}
+```
+
+Règles :
+
+1. Ces champs sont facultatifs : leur absence ne bloque ni l’import, ni la lecture, ni la correction des anciens quiz/exercices.
+2. Renseigner les deux champs lorsque la compétence est connue. Ne pas inventer une compétence à partir du seul titre ou du niveau CECRL.
+3. Garder le même `skill_code` pour une compétence identique dans les quiz et les exercices ; créer un nouveau code seulement si la compétence évaluée est réellement distincte.
+4. `competency` décrit l’objectif mesurable de la question, pas la réponse attendue ni la catégorie générale (ex. « Grammaire »).
+5. `error_categories` et `error_category_map` restent facultatifs et réservés à une définition validée par l’enseignant ; ne pas les générer automatiquement.
+6. Lors d’une conversion quiz ↔ exercice, conserver ces métadonnées sans modifier les contenus, notes ou tentatives d’origine.
