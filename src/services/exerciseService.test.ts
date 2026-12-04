@@ -58,13 +58,17 @@ test('convertQuizToExercise preserves questions and supplies the existing quiz t
     status: 'draft',
     questions: [{
       id: 'q1', type: 'qcm', question: 'Scegli.',
-      options: ['sono', 'sei'], correct_answer: 'sono', points: 1
+      options: ['sono', 'sei'], correct_answer: 'sono', points: 1,
+      competency: 'Identifier la forme verbale correcte',
+      skill_code: 'PRESENT_INDICATIVE_FORMS'
     }],
     total_points: 1
   } as Quiz;
   const converted = convertQuizToExercise(quiz);
   assert.equal(converted.metadata.title, 'Presente');
   assert.equal(converted.questions[0].correct_answer, 'sono');
+  assert.equal(converted.questions[0].competency, 'Identifier la forme verbale correcte');
+  assert.equal(converted.questions[0].skill_code, 'PRESENT_INDICATIVE_FORMS');
   assert.ok(Number(converted.questions[0].time_limit_seconds) > 0);
 });
 
@@ -126,4 +130,15 @@ test('batch exercise timer starts a fresh server deadline for each question', ()
   assert.ok(view.includes('exerciseService.advanceAttemptBatch('));
   assert.ok(view.includes('resumedBatch.current_question_index'));
   assert.ok(view.includes('withBatchQuestionTiming(batchBundle, nextIndex, transition)'));
+});
+
+
+test('legacy exercise JSON remains valid without competency metadata', () => {
+  const legacy = {
+    ...validDocument,
+    questions: [{ ...validDocument.questions[0], competency: undefined, skill_code: undefined }]
+  };
+  const parsed = parseExerciseJson(JSON.stringify(legacy));
+  assert.equal(parsed.questions[0].competency, undefined);
+  assert.equal(parsed.questions[0].skill_code, undefined);
 });
