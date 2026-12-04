@@ -3,12 +3,13 @@ import { normalizeFirstName, normalizeLastName } from '../utils/personName';
 import { ClassRoom, Student } from '../types';
 import type { Session } from '@supabase/supabase-js';
 import { supabaseService } from './supabaseService';
+import type { StaffContext } from './supabaseService';
 import { dataService } from './dataService';
 
 /**
- * Service d'authentification et de contrôle d'accès multi-rôles pour Esame :
- * 1. Professeur : compte Supabase Auth associé à l'adresse administrateur.
- * 2. Étudiants : Inscription autonome, connexion, espace personnel de quiz et notes.
+ * Service d'authentification et de contrôle d'accès multi-rôles pour PerckyLingua :
+ * 1. Administrateur et professeurs : rôle et périmètre de classes résolus côté serveur.
+ * 2. Étudiants : inscription, connexion et espace personnel selon leur fiche Supabase.
  */
 
 const ENC_EMAIL = 'YWluYXBlcmNreUBnbWFpbC5jb20=';
@@ -23,7 +24,9 @@ export interface AuthUser {
   email: string;
   name: string;
   gender?: 'homme' | 'femme';
-  role: 'admin' | 'student';
+  role: 'admin' | 'teacher' | 'student';
+  managed_classes?: StaffContext['classes'];
+  managed_class_ids?: string[];
   student_id?: string;
   student_number?: string | null;
   class_id?: string;
@@ -34,7 +37,7 @@ export interface AuthUser {
 
 /** Point d'extension unique pour séparer ultérieurement Admin et Professeur. */
 export function canManageLessons(user: Pick<AuthUser, 'role'> | null | undefined): boolean {
-  return user?.role === 'admin' || (user?.role as string) === 'teacher';
+  return user?.role === 'admin' || user?.role === 'teacher';
 }
 
 const MAX_FAILED_ATTEMPTS = 5;
@@ -138,12 +141,32 @@ export const authService = {
     if (!email) throw new Error('La session Supabase ne contient aucune adresse e-mail.');
 
     let user: AuthUser;
-    if (email === ADMIN_EMAIL.toLowerCase()) {
+    const staffContext = await supabaseService.getCurrentStaffContext();
+    if (staffContext) {
+      const profileAvatar = session.user.user_metadata?.avatar_url || session.user.user_metadata?.picture;
+      const metadataName = session.user.user_metadata?.full_name || session.user.user_metadata?.name;
+      const staffName = staffContext.role === 'admin'
+        ? `${ADMIN_NAME} (Administrateur)`
+        : (typeof metadataName === 'string' && metadataName.trim()
+          ? metadataName.trim()
+          : email.split('@')[0]);
+      user = {
+        id: session.user.id,
+        email,
+        name: staffName,
+        role: staffContext.role,
+        managed_classes: staffContext.classes,
+        managed_class_ids: staffContext.classes.map(classroom => classroom.id),
+        avatar: typeof profileAvatar === 'string' ? profileAvatar : undefined,
+        loginAt: session.user.last_sign_in_at || new Date().toISOString()
+      };
+    } else if (email === ADMIN_EMAIL.toLowerCase()) {
+      // Temporary compatibility while the staff-context migration is not deployed.
       const profileAvatar = session.user.user_metadata?.avatar_url || session.user.user_metadata?.picture;
       user = {
         id: session.user.id,
         email,
-        name: `${ADMIN_NAME} (Professeur)`,
+        name: `${ADMIN_NAME} (Administrateur)`,
         role: 'admin',
         avatar: typeof profileAvatar === 'string' ? profileAvatar : undefined,
         loginAt: session.user.last_sign_in_at || new Date().toISOString()
@@ -186,6 +209,11 @@ export const authService = {
     return user?.role === 'admin';
   },
 
+  isTeacher(): boolean {
+    const user = this.getCurrentUser();
+    return user?.role === 'teacher';
+  },
+
   isStudent(): boolean {
     const user = this.getCurrentUser();
     return user?.role === 'student';
@@ -194,7 +222,7 @@ export const authService = {
   /**
    * Connexion unifiée :
    * L'utilisateur saisit son adresse email et son mot de passe.
-   * Le système identifie automatiquement s'il s'agit de l'enseignant (Admin) ou d'un étudiant.
+   * Le système identifie le personnel via la RPC serveur, sinon vérifie le profil étudiant.
    */
   async login(identifier: string, passwordOrCode: string): Promise<{ success: boolean; error?: string; user?: AuthUser }> {
     const cleanId = normalizeEmail(identifier || '');
@@ -217,8 +245,25 @@ export const authService = {
     }
 
     try {
-      const student = await supabaseService.authenticateStudent(cleanId, passwordOrCode);
+      const account = await supabaseService.authenticateUser(cleanId, passwordOrCode);
+      if (account.kind === 'staff') {
+        const metadataName = account.context.role === 'admin' ? ADMIN_NAME : account.email.split('@')[0];
+        const user: AuthUser = {
+          id: account.id,
+          email: account.email,
+          name: account.context.role === 'admin' ? `${metadataName} (Administrateur)` : metadataName,
+          role: account.context.role,
+          managed_classes: account.context.classes,
+          managed_class_ids: account.context.classes.map(classroom => classroom.id),
+          avatar: account.avatar,
+          loginAt: new Date().toISOString()
+        };
+        currentUser = user;
+        notifyAuthChange();
+        return { success: true, user };
+      }
 
+      const student = account.student;
       // Statut de validation contrôlé directement depuis Supabase online (sans local storage)
       const valStatus = student.validation_status || 'approved';
       if (valStatus === 'pending') {
@@ -233,7 +278,7 @@ export const authService = {
         await supabaseService.signOutStudent().catch(() => {});
         return {
           success: false,
-          error: 'Votre inscription a été refusée par le professeur dans la base de données. Veuillez contacter l’enseignant pour plus d’informations.'
+          error: 'Votre inscription a été refusée par le professeur dans la base de données. Veuillez contacter votre enseignant pour plus d’informations.'
         };
       }
 
@@ -293,6 +338,8 @@ export const authService = {
         email: authUser.email,
         name: `${ADMIN_NAME} (Professeur)`,
         role: 'admin',
+        managed_classes: authUser.context?.classes || [],
+        managed_class_ids: authUser.context?.classes.map(classroom => classroom.id) || [],
         avatar: authUser.avatar,
         loginAt: new Date().toISOString()
       };

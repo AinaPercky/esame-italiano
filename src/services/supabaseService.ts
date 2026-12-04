@@ -60,6 +60,21 @@ export interface SupabaseConfig {
   anonKey: string;
 }
 
+export interface StaffContextClass {
+  id: string;
+  name: string;
+}
+
+export interface StaffContext {
+  user_id: string;
+  role: 'admin' | 'teacher';
+  classes: StaffContextClass[];
+}
+
+export type AuthenticatedAccount =
+  | { kind: 'staff'; id: string; email: string; avatar?: string; context: StaffContext }
+  | { kind: 'student'; student: Student };
+
 export interface ConnectionTestResult {
   success: boolean;
   message: string;
@@ -278,12 +293,52 @@ class SupabaseService {
     return this.client;
   }
 
-  public async authenticateStudent(email: string, password: string): Promise<Student> {
+  public async getCurrentStaffContext(): Promise<StaffContext | null> {
     const client = this.getClient();
     if (!client) throw new Error('La connexion Supabase est indisponible.');
+    const { data, error } = await client.rpc('get_current_staff_context');
+    if (error) {
+      if (isSupabaseMissingRpcError(error, 'get_current_staff_context')) return null;
+      throw new Error(`Contexte du personnel indisponible : ${error.message}`);
+    }
+    if (data === null) return null;
+    if (typeof data !== 'object' || Array.isArray(data)) {
+      throw new Error('Le contexte du personnel retourné par Supabase est invalide.');
+    }
+    const candidate = data as Record<string, unknown>;
+    if (
+      (candidate.role !== 'admin' && candidate.role !== 'teacher') ||
+      typeof candidate.user_id !== 'string' ||
+      !Array.isArray(candidate.classes)
+    ) {
+      throw new Error('Le contexte du personnel ne respecte pas le contrat attendu.');
+    }
+    const classes = candidate.classes.map(value => {
+      if (
+        !value ||
+        typeof value !== 'object' ||
+        Array.isArray(value) ||
+        typeof (value as Record<string, unknown>).id !== 'string' ||
+        typeof (value as Record<string, unknown>).name !== 'string'
+      ) {
+        throw new Error('La liste des classes autorisées est invalide.');
+      }
+      const classroom = value as Record<string, string>;
+      return { id: classroom.id, name: classroom.name };
+    });
+    return {
+      user_id: candidate.user_id,
+      role: candidate.role,
+      classes
+    };
+  }
 
+  public async authenticateUser(email: string, password: string): Promise<AuthenticatedAccount> {
+    const client = this.getClient();
+    if (!client) throw new Error('La connexion Supabase est indisponible.');
+    const normalizedEmail = email.trim().toLowerCase();
     const { data, error } = await client.auth.signInWithPassword({
-      email: email.trim().toLowerCase(),
+      email: normalizedEmail,
       password
     });
     if (error) {
@@ -292,16 +347,40 @@ class SupabaseService {
         throw new Error('Cette adresse e-mail n’a pas encore été confirmée. Consultez le message envoyé par Supabase.');
       }
       if (details.includes('invalid login credentials')) {
-        throw new Error('Compte Supabase Auth introuvable ou mot de passe incorrect. Une fiche dans public.students ne crée pas automatiquement un compte de connexion.');
+        throw new Error('Compte Supabase Auth introuvable ou mot de passe incorrect.');
       }
       throw new Error(`Échec de connexion Supabase Auth : ${error.message}`);
     }
-    if (!data.user) throw new Error('Supabase n’a retourné aucun compte étudiant.');
-
-    return this.loadStudentByEmail(email, client);
+    if (!data.user || !data.session) throw new Error('Supabase n’a retourné aucun compte authentifié.');
+    try {
+      const context = await this.getCurrentStaffContext();
+      if (context) {
+        const profileAvatar = data.user.user_metadata?.avatar_url || data.user.user_metadata?.picture;
+        return {
+          kind: 'staff',
+          id: data.user.id,
+          email: data.user.email || normalizedEmail,
+          avatar: typeof profileAvatar === 'string' ? profileAvatar : undefined,
+          context
+        };
+      }
+      return { kind: 'student', student: await this.loadStudentByEmail(normalizedEmail, client) };
+    } catch (error) {
+      await client.auth.signOut().catch(() => undefined);
+      throw error;
+    }
   }
 
-  public async authenticateAdmin(email: string, password: string): Promise<{ id: string; email: string; avatar?: string }> {
+  public async authenticateStudent(email: string, password: string): Promise<Student> {
+    const account = await this.authenticateUser(email, password);
+    if (account.kind !== 'student') {
+      await this.signOutStudent();
+      throw new Error('Ce compte appartient au personnel. Utilisez votre adresse e-mail professionnelle.');
+    }
+    return account.student;
+  }
+
+  public async authenticateAdmin(email: string, password: string): Promise<{ id: string; email: string; avatar?: string; context: StaffContext | null }> {
     const client = this.getClient();
     if (!client) throw new Error('Supabase n’est pas configuré. Le compte professeur doit être créé dans Supabase Auth.');
 
@@ -321,11 +400,23 @@ class SupabaseService {
       await client.auth.signOut();
       throw new Error('L’adresse du compte Supabase Auth ne correspond pas au compte professeur attendu.');
     }
+    let context: StaffContext | null;
+    try {
+      context = await this.getCurrentStaffContext();
+    } catch (contextError) {
+      await client.auth.signOut().catch(() => undefined);
+      throw contextError;
+    }
+    if (context && context.role !== 'admin') {
+      await client.auth.signOut();
+      throw new Error('Ce compte ne possède pas le rôle administrateur.');
+    }
     const profileAvatar = data.user.user_metadata?.avatar_url || data.user.user_metadata?.picture;
     return {
       id: data.user.id,
       email: data.user.email || normalizedEmail,
-      avatar: typeof profileAvatar === 'string' ? profileAvatar : undefined
+      avatar: typeof profileAvatar === 'string' ? profileAvatar : undefined,
+      context
     };
   }
 
