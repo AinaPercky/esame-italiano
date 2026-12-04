@@ -145,6 +145,7 @@ export const LessonsAdminView: React.FC<{ currentUser: AuthUser; initialLessonId
   const [availableClasses, setAvailableClasses] = useState<Array<{ id: string; name: string }>>([]);
   const [assignmentLesson, setAssignmentLesson] = useState<Lesson | null>(null);
   const [assignmentClassIds, setAssignmentClassIds] = useState<string[]>([]);
+  const [editingClassIds, setEditingClassIds] = useState<string[]>([]);
   const [savingAssignments, setSavingAssignments] = useState(false);
   
   // Mobile search & filters
@@ -209,6 +210,7 @@ export const LessonsAdminView: React.FC<{ currentUser: AuthUser; initialLessonId
   const start = (draft: LessonDraft, id?: string) => {
     setEditing(draft);
     setEditingId(id);
+    setEditingClassIds(id ? [...(lessons.find(lesson => lesson.id === id)?.class_ids || [])] : []);
     setMindMapFile(null);
     setMindMapUrl(draft.mind_map_url || null);
     setMindMapRemoved(false);
@@ -231,6 +233,7 @@ export const LessonsAdminView: React.FC<{ currentUser: AuthUser; initialLessonId
       const draft = JSON.parse(nextJson) as LessonDraft;
       setEditing(draft);
       setEditingId(undefined);
+      setEditingClassIds([]);
       setJson(nextJson);
       setDialogueUndoStack([]);
       setDialogueRangeStart(null);
@@ -279,7 +282,7 @@ export const LessonsAdminView: React.FC<{ currentUser: AuthUser; initialLessonId
       const parsed = JSON.parse(json);
       const valid = validateLessonDraft(parsed);
       if (!valid.valid || !valid.value) throw new Error(valid.errors.join('\n'));
-      const saved = await lessonsService.save(valid.value, editingId, currentUser.id);
+      const saved = await lessonsService.save(valid.value, editingId, currentUser.id, editingClassIds);
       if (mindMapFile) { const url = await lessonsService.uploadMindMap(saved.id, mindMapFile); saved.mind_map_url = url; }
       else if (mindMapRemoved && saved.mind_map_url) { await lessonsService.removeMindMap(saved.id); saved.mind_map_url = null; }
       setMessage(saved.slug === valid.value.slug ? 'Leçon enregistrée avec succès.' : `Leçon enregistrée avec le slug « ${saved.slug} » car « ${valid.value.slug} » était déjà utilisé.`);
@@ -740,7 +743,7 @@ export const LessonsAdminView: React.FC<{ currentUser: AuthUser; initialLessonId
             </div>
             <button 
               type="button" 
-              onClick={() => setEditing(null)}
+              onClick={() => { setEditing(null); setEditingClassIds([]); }}
               className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600"
               aria-label="Fermer l'éditeur"
             >
@@ -1084,6 +1087,36 @@ export const LessonsAdminView: React.FC<{ currentUser: AuthUser; initialLessonId
               </section>
             );
           })()}
+
+          <section className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <div className="mb-3">
+              <h3 className="text-sm font-bold text-slate-900">Classes de destination</h3>
+              <p className="mt-1 text-xs text-slate-600">
+                Sélectionnez toutes les classes auxquelles cette leçon sera affectée. Un professeur ne peut choisir que ses classes attribuées. Une leçon sans classe reste réservée à l’administration.
+              </p>
+            </div>
+            {availableClasses.length ? (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {availableClasses.map(cls => (
+                  <label key={cls.id} className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={editingClassIds.includes(cls.id)}
+                      onChange={event => setEditingClassIds(current =>
+                        event.target.checked
+                          ? [...new Set([...current, cls.id])]
+                          : current.filter(id => id !== cls.id)
+                      )}
+                      className="h-4 w-4 rounded border-slate-300 text-[#0b3c5d] focus:ring-[#0b3c5d]"
+                    />
+                    <span>{cls.name}</span>
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-amber-700">Aucune classe active disponible.</p>
+            )}
+          </section>
 
           <LessonVisualEditor
             draft={visualDraft}

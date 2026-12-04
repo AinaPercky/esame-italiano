@@ -1,0 +1,55 @@
+name: P0-08C.5.3.1 lesson class authorization
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261204140000_p0_08c5_3_1_lesson_class_scope.sql'
+      - 'supabase/migrations/20261204110000_p0_08c4_staff_roles_class_assignments.sql'
+      - 'supabase/migrations/20261202110000_lesson_class_assignments_multi_class.sql'
+      - 'supabase/migrations/20261202120000_lesson_class_assignments_atomic_rpc.sql'
+      - 'supabase/tests/p0_08c5_3_1_bootstrap.sql'
+      - 'supabase/tests/p0_08c5_3_1_authorization.sql'
+      - 'src/services/lessonsService.ts'
+      - 'src/views/LessonsAdminView.tsx'
+      - '.github/workflows/p0-08c5-3-1-lesson-class-scope.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-lesson-class-authorization:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: perckylingua_p0_08c5_3_1
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d perckylingua_p0_08c5_3_1"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: perckylingua_p0_08c5_3_1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bootstrap disposable auth, classes and lesson tables
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c5_3_1_bootstrap.sql
+      - name: Apply server-side staff roles and class grants
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204110000_p0_08c4_staff_roles_class_assignments.sql
+      - name: Apply multi-class lesson assignments
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202110000_lesson_class_assignments_multi_class.sql
+      - name: Apply atomic lesson assignment RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202120000_lesson_class_assignments_atomic_rpc.sql
+      - name: Apply scoped lesson authorization
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204140000_p0_08c5_3_1_lesson_class_scope.sql
+      - name: Verify teacher, student, public and admin lesson access
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c5_3_1_authorization.sql
