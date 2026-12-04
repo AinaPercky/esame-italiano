@@ -167,6 +167,24 @@ END;
 $$;
 RESET ROLE;
 
+-- Teacher B manages only class B and cannot manage the multi-class A+B exam.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+SELECT set_config('request.jwt.claim.role','authenticated',false);
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000003","email":"teacher-b@example.test","role":"authenticated"}',false);
+DO $
+DECLARE v_count integer;
+BEGIN
+ IF private.can_manage_oral_exam('30000000-0000-0000-0000-000000000003') IS NOT TRUE
+    OR private.can_manage_oral_exam('30000000-0000-0000-0000-000000000002') THEN
+  RAISE EXCEPTION 'Teacher B scope must be limited to class B only.';
+ END IF;
+ SELECT count(*) INTO v_count FROM public.exams;
+ IF v_count <> 1 THEN RAISE EXCEPTION 'Teacher B should see only exam B; saw %',v_count; END IF;
+END;
+$;
+RESET ROLE;
+
 -- Student A sees exams A, A+B and global, but only their own evaluations.
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
@@ -176,7 +194,7 @@ DO $$
 DECLARE v_count integer; v_sessions jsonb;
 BEGIN
  SELECT count(*) INTO v_count FROM public.exams;
- IF v_count <> 3 THEN RAISE EXCEPTION 'Student A should see A, A+B and global exams; saw %',v_count; END IF;
+ IF v_count <> 4 THEN RAISE EXCEPTION 'Student A should see A, A+B, global and the new class A exam; saw %',v_count; END IF;
  SELECT count(*) INTO v_count FROM public.evaluations;
  IF v_count <> 3 THEN RAISE EXCEPTION 'Student A should see only their three evaluations; saw %',v_count; END IF;
  SELECT count(*) INTO v_count FROM public.evaluation_details;
