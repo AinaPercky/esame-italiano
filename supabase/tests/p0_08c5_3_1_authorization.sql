@@ -201,7 +201,9 @@ RESET ROLE;
 
 -- Anonymous users retain only globally published lessons; assigned lessons stay private.
 SET ROLE anon;
+SELECT set_config('request.jwt.claim.sub','',false);
 SELECT set_config('request.jwt.claim.role','anon',false);
+SELECT set_config('request.jwt.claims','{"role":"anon"}',false);
 DO $$
 DECLARE v_count integer;
 BEGIN
