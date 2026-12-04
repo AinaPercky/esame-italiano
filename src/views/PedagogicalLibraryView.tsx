@@ -6,7 +6,7 @@ import { lessonsService } from '../services/lessonsService';
 import type { Quiz, ExerciseDefinition } from '../types';
 import type { Lesson } from '../types/lessons';
 
-import { filterAndSortCatalog, fromExercise, fromLesson, fromQuiz, paginateCatalog, type AssetFormat, type CatalogItem } from '../utils/pedagogicalLibrary';
+import { filterAndSortCatalog, fromExercise, fromLesson, fromQuiz, isCatalogItemIncomplete, paginateCatalog, type AssetFormat, type CatalogItem } from '../utils/pedagogicalLibrary';
 
 type LoadState = 'loading' | 'ready' | 'partial' | 'error';
 
@@ -33,6 +33,7 @@ export const PedagogicalLibraryView: React.FC<{ onOpenResource: (item: Pick<Cata
   const [level, setLevel] = useState('all');
   const [status, setStatus] = useState('all');
   const [category, setCategory] = useState('all');
+  const [quality, setQuality] = useState<'all' | 'incomplete'>('all');
   const [sort, setSort] = useState<'updated' | 'title'>('updated');
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [errors, setErrors] = useState<string[]>([]);
@@ -40,7 +41,7 @@ export const PedagogicalLibraryView: React.FC<{ onOpenResource: (item: Pick<Cata
   const [page, setPage] = useState(1);
   const pageSize = 12;
 
-  useEffect(() => { setPage(1); }, [query, format, level, status, category, sort]);
+  useEffect(() => { setPage(1); }, [query, format, level, status, category, quality, sort]);
 
   useEffect(() => {
     let active = true;
@@ -76,16 +77,17 @@ export const PedagogicalLibraryView: React.FC<{ onOpenResource: (item: Pick<Cata
       .map(item => item.category).filter((value): value is string => Boolean(value))
   )).sort((a, b) => a.localeCompare(b, 'fr')), [items, format]);
 
-  const filtered = useMemo(() => filterAndSortCatalog(items, { query, format, level, status, category, sort }), [items, query, format, level, status, category, sort]);
+  const filtered = useMemo(() => filterAndSortCatalog(items, { query, format, level, status, category, quality, sort }), [items, query, format, level, status, category, sort]);
 
   const availableLevels = useMemo(() => Array.from(new Set(items.map(item => item.level).filter((value): value is string => Boolean(value)))).sort(), [items]);
   const paginated = paginateCatalog(filtered, page, pageSize);
   const pageCount = paginated.pageCount;
   const visibleItems = paginated.items;
   const availableStatuses = useMemo(() => Array.from(new Set(items.map(item => item.status))).sort(), [items]);
+  const incompleteCount = useMemo(() => items.filter(isCatalogItemIncomplete).length, [items]);
 
   const resetFilters = () => {
-    setQuery(''); setFormat('all'); setLevel('all'); setStatus('all'); setCategory('all'); setPage(1);
+    setQuery(''); setFormat('all'); setLevel('all'); setStatus('all'); setCategory('all'); setQuality('all'); setPage(1);
   };
 
   return (
@@ -129,7 +131,7 @@ export const PedagogicalLibraryView: React.FC<{ onOpenResource: (item: Pick<Cata
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Rechercher un titre, un objectif, une catégorie…" className="min-h-11 w-full rounded-xl border border-[#d8e6ee] bg-[#fbfdfe] pl-10 pr-3 text-sm text-[#072a3f] outline-none focus:border-[#0b3c5d] focus:ring-2 focus:ring-[#0b3c5d]/10" />
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-4">
+        <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-5">
           <select aria-label="Format" value={format} onChange={event => { setFormat(event.target.value as 'all' | AssetFormat); setCategory('all'); }} className="min-h-10 rounded-lg border border-[#d8e6ee] bg-white px-2 text-sm">
             <option value="all">Tous les formats</option><option value="quiz">Quiz</option><option value="exercise">Exercices</option><option value="lesson">Leçons</option>
           </select>
@@ -139,6 +141,7 @@ export const PedagogicalLibraryView: React.FC<{ onOpenResource: (item: Pick<Cata
           <select aria-label="Statut" value={status} onChange={event => setStatus(event.target.value)} className="min-h-10 rounded-lg border border-[#d8e6ee] bg-white px-2 text-sm">
             <option value="all">Tous les statuts</option>{availableStatuses.map(value => <option key={value} value={value}>{statusLabel[value] || value}</option>)}
           </select>
+          <select aria-label="Qualité des métadonnées" value={quality} onChange={event => setQuality(event.target.value as 'all' | 'incomplete')} className="min-h-10 rounded-lg border border-[#d8e6ee] bg-white px-2 text-sm"><option value="all">Toutes les métadonnées</option><option value="incomplete">À compléter ({incompleteCount})</option></select>
           <select aria-label="Catégorie" value={category} onChange={event => setCategory(event.target.value)} className="min-h-10 rounded-lg border border-[#d8e6ee] bg-white px-2 text-sm">
             <option value="all">Toutes les catégories</option>{categories.map(value => <option key={value} value={value}>{value}</option>)}
           </select>
@@ -176,8 +179,8 @@ export const PedagogicalLibraryView: React.FC<{ onOpenResource: (item: Pick<Cata
               <span className="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-600">{statusLabel[item.status] || item.status}</span>
             </div>
             <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-slate-600">
-              {item.level && <span className="rounded-md bg-[#e6f0f7] px-2 py-1 font-semibold text-[#0b3c5d]">{item.level}</span>}
-              {item.category && <span className="rounded-md bg-slate-100 px-2 py-1">{item.category}</span>}
+              {item.level ? <span className="rounded-md bg-[#e6f0f7] px-2 py-1 font-semibold text-[#0b3c5d]">{item.level}</span> : <span className="rounded-md bg-amber-50 px-2 py-1 font-medium text-amber-800">Niveau non renseigné</span>}
+              {item.category ? <span className="rounded-md bg-slate-100 px-2 py-1">{item.category}</span> : <span className="rounded-md bg-amber-50 px-2 py-1 font-medium text-amber-800">Catégorie non renseignée</span>}
             </div>
             <div className="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center sm:justify-between">
               <span className="font-mono text-[10px] text-slate-400" title="Identifiant source conservé">{item.sourceId.slice(0, 12)}{item.sourceId.length > 12 ? '…' : ''}</span>
