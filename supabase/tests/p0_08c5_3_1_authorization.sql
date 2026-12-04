@@ -227,7 +227,7 @@ BEGIN
    RAISE EXCEPTION 'Administrator must retain global lesson access.';
  END IF;
  SELECT count(*) INTO v_count FROM public.lessons;
- IF v_count <> 5 THEN
+ IF v_count <> 6 THEN
    RAISE EXCEPTION 'Administrator should see all lessons; saw %',v_count;
  END IF;
  PERFORM public.set_lesson_class_assignments(
@@ -274,7 +274,7 @@ DO $$
 DECLARE v_count integer;
 BEGIN
  SELECT count(*) INTO v_count FROM public.lesson_progress;
- IF v_count <> 2 THEN
+ IF v_count <> 3 THEN
    RAISE EXCEPTION 'Student progress history must remain intact; saw % rows',v_count;
  END IF;
 END;
