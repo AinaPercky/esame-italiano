@@ -432,9 +432,10 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                 <ClassAssignmentPicker
                   classes={classes}
                   selectedClassIds={detailClassIds}
-                  isGlobal={detailExamGlobal}
+                  isGlobal={isAdmin && detailExamGlobal}
+                  allowGlobal={isAdmin}
                   onSelectedClassIdsChange={setDetailClassIds}
-                  onGlobalChange={setDetailExamGlobal}
+                  onGlobalChange={value => setDetailExamGlobal(isAdmin && value)}
                   compact
                 />
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
