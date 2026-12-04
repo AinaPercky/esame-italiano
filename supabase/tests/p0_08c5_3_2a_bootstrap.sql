@@ -139,14 +139,14 @@ CREATE POLICY students_teacher_manage ON public.students FOR ALL TO authenticate
 CREATE POLICY students_self_read ON public.students FOR SELECT TO authenticated USING(lower(email)=lower(coalesce(auth.jwt()->>'email','')));
 CREATE POLICY exams_teacher_manage ON public.exams FOR ALL TO authenticated USING(public.class_enrollment_is_teacher()) WITH CHECK(public.class_enrollment_is_teacher());
 CREATE POLICY exams_student_read_enrolled ON public.exams FOR SELECT TO authenticated USING(
- is_global OR EXISTS(
+ public.class_enrollment_current_student_id() IS NOT NULL AND (is_global OR EXISTS(
   SELECT 1 FROM public.oral_exam_classes oec
   WHERE oec.exam_id=exams.id AND (
    EXISTS(SELECT 1 FROM public.class_enrollments ce WHERE ce.student_id=public.class_enrollment_current_student_id() AND ce.class_id=oec.class_id AND ce.status='active')
    OR EXISTS(SELECT 1 FROM public.students s WHERE s.id=public.class_enrollment_current_student_id() AND s.class_id=oec.class_id)
   )
  )
-);
+));
 CREATE POLICY oral_exam_classes_teacher_manage ON public.oral_exam_classes FOR ALL TO authenticated USING(public.class_enrollment_is_teacher()) WITH CHECK(public.class_enrollment_is_teacher());
 CREATE POLICY oral_exam_classes_student_read ON public.oral_exam_classes FOR SELECT TO authenticated USING(
  EXISTS(SELECT 1 FROM public.class_enrollments ce WHERE ce.student_id=public.class_enrollment_current_student_id() AND ce.class_id=oral_exam_classes.class_id AND ce.status='active')
