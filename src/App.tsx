@@ -97,6 +97,12 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (currentUser?.role === 'teacher' && currentTab === 'settings') {
+      setCurrentTab('dashboard');
+    }
+  }, [currentUser?.role, currentTab]);
+
+  useEffect(() => {
     // L'interface ne doit jamais démarrer sur des seeds ou un cache local.
     const unsubscribe = dataService.subscribe(() => {
       reloadData();
