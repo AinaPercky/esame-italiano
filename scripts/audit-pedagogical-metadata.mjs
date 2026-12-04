@@ -117,7 +117,7 @@ export function renderMarkdown(report) {
     '',
     `Généré le : ${report.generated_at}`,
     '',
-    '> Audit d’un export JSON local. Aucune connexion ni écriture Supabase.`,
+    `> Audit d’un export JSON local. Aucune connexion ni écriture Supabase.`,
     '',
     '## Volumétrie',
     '',
