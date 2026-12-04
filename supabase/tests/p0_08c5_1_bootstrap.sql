@@ -19,9 +19,13 @@ $$;
 CREATE OR REPLACE FUNCTION auth.jwt()
 RETURNS jsonb
 LANGUAGE sql STABLE
-AS $$
+AS $
   SELECT coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb);
-$$;
+$;
+
+GRANT USAGE ON SCHEMA auth TO authenticated, anon;
+GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated, anon;
+GRANT EXECUTE ON FUNCTION auth.jwt() TO authenticated, anon;
 
 CREATE TABLE public.classes (
   id uuid PRIMARY KEY,
