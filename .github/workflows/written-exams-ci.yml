@@ -125,6 +125,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204160000_p0_08c5_3_2b1_written_exam_read_scope.sql
       - name: Apply class-scoped written-exam definition and publication RPCs
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204170000_p0_08c5_3_2b2_written_exam_scoped_write_rpcs.sql
+      - name: Apply class-scoped written-exam grading and attempt RPCs
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204180000_p0_08c5_3_2b3_written_exam_grading_scope.sql
       - name: Verify schema and RLS
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/written_exam_schema_smoke.sql
       - name: Test complete exam lifecycle and student isolation
@@ -139,3 +141,5 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/exercises_module.sql
       - name: Test class-scoped written-exam definition and publication RPCs
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/written_exam_class_scope_rpcs.sql
+      - name: Test class-scoped written-exam grading and attempt administration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/written_exam_grading_class_scope.sql
