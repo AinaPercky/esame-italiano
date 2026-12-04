@@ -63,18 +63,7 @@ export const PedagogicalLibraryView: React.FC<{ onOpenModule: (tab: string) => v
       .map(item => item.category).filter((value): value is string => Boolean(value))
   )).sort((a, b) => a.localeCompare(b, 'fr')), [items, format]);
 
-  const filtered = useMemo(() => {
-    const result = items.filter(item =>
-      (!normalizedQuery || item.searchText.includes(normalizedQuery)) &&
-      (format === 'all' || item.sourceType === format) &&
-      (level === 'all' || item.level === level) &&
-      (status === 'all' || item.status === status) &&
-      (category === 'all' || item.category === category)
-    );
-    return result.sort((a, b) => sort === 'title'
-      ? a.title.localeCompare(b.title, 'fr')
-      : (b.updatedAt || '').localeCompare(a.updatedAt || '') || a.title.localeCompare(b.title, 'fr'));
-  }, [items, query, format, level, status, category, sort]);
+  const filtered = useMemo(() => filterAndSortCatalog(items, { query, format, level, status, category, sort }), [items, query, format, level, status, category, sort]);
 
   const availableLevels = useMemo(() => Array.from(new Set(items.map(item => item.level).filter((value): value is string => Boolean(value)))).sort(), [items]);
   const paginated = paginateCatalog(filtered, page, pageSize);
