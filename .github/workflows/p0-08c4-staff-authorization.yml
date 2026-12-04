@@ -1,0 +1,44 @@
+name: P0-08C.4 staff roles and class assignments
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261204110000_p0_08c4_staff_roles_class_assignments.sql'
+      - 'supabase/tests/p0_08c4_auth_bootstrap.sql'
+      - 'supabase/tests/p0_08c4_authorization.sql'
+      - '.github/workflows/p0-08c4-staff-authorization.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-authorization-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: perckylingua_p0_08c4
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d perckylingua_p0_08c4"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: perckylingua_p0_08c4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bootstrap disposable auth and class fixtures
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c4_auth_bootstrap.sql
+      - name: Apply staff authorization migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204110000_p0_08c4_staff_roles_class_assignments.sql
+      - name: Verify role and class-scoped authorization contract
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c4_authorization.sql
