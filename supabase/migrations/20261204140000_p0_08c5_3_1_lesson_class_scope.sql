@@ -153,13 +153,18 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION private.is_lesson_staff() FROM PUBLIC, anon;\nREVOKE ALL ON FUNCTION private.can_manage_lesson_classes(uuid[]) FROM PUBLIC, anon;\nREVOKE ALL ON FUNCTION private.lesson_id_from_storage_path(text) FROM PUBLIC, anon;\nREVOKE ALL ON FUNCTION private.can_manage_lesson(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION private.is_lesson_staff() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION private.can_manage_lesson_classes(uuid[]) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION private.lesson_id_from_storage_path(text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION private.can_manage_lesson(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION private.student_has_lesson_class(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION private.lesson_is_available_to_current_user(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION private.is_lesson_staff() TO authenticated;\nGRANT EXECUTE ON FUNCTION private.can_manage_lesson_classes(uuid[]) TO authenticated;\nGRANT EXECUTE ON FUNCTION private.lesson_id_from_storage_path(text) TO authenticated;\nGRANT EXECUTE ON FUNCTION private.can_manage_lesson(uuid) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION private.is_lesson_staff() TO authenticated;
+GRANT EXECUTE ON FUNCTION private.can_manage_lesson_classes(uuid[]) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.lesson_id_from_storage_path(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.can_manage_lesson(uuid) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION private.student_has_lesson_class(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION private.lesson_is_available_to_current_user(uuid) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION private.try_uuid(text) TO authenticated;
 
 ALTER TABLE public.lessons ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.lesson_blocks ENABLE ROW LEVEL SECURITY;
