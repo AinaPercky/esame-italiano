@@ -409,7 +409,7 @@ export const ExercisesAdminView: React.FC<Props> = ({ classes, initialExerciseId
     if (!targetExercise) return;
     initialExerciseHandled.current = initialExerciseId;
     populateEditorFromItem(targetExercise);
-  }, [items, initialExerciseId]);
+  }, [items, initialExerciseId, populateEditorFromItem]);
 
   const resetEditor = () => {
     setSelectedId('');
