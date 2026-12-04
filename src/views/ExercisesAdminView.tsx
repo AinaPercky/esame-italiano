@@ -214,6 +214,21 @@ export const ExercisesAdminView: React.FC<Props> = ({ classes, initialExerciseId
 
   const parsed = jsonValidation.doc;
 
+  const updateQuestionPedagogicalMetadata = (questionIndex: number, field: 'competency' | 'skill_code', value: string) => {
+    try {
+      const document = JSON.parse(json);
+      if (!Array.isArray(document.questions) || !document.questions[questionIndex]) return;
+      const question = { ...document.questions[questionIndex] };
+      const normalizedValue = field === 'skill_code' ? value.trim().toUpperCase().replace(/[^A-Z0-9_]+/g, '_') : value;
+      if (normalizedValue.trim()) question[field] = normalizedValue;
+      else delete question[field];
+      document.questions[questionIndex] = question;
+      setJson(JSON.stringify(document, null, 2));
+    } catch {
+      // Le panneau n'est disponible que lorsque le JSON est valide.
+    }
+  };
+
   const classMap = useMemo(() => new Map(classes.map(c => [c.id, c.name])), [classes]);
 
   const distinctCategories = useMemo(() => {
@@ -1501,6 +1516,38 @@ export const ExercisesAdminView: React.FC<Props> = ({ classes, initialExerciseId
                   <p className="text-xs text-[#607f93]">
                     Toutes les questions sont valides et disposent d’un chronomètre strictement positif.
                   </p>
+                )}
+
+                {parsed && (
+                  <div className="space-y-3 rounded-xl border border-[#d8e6ee] bg-[#f5f9fc] p-3">
+                    <div>
+                      <h4 className="text-xs font-extrabold text-[#0b3c5d]">Compétences par question</h4>
+                      <p className="mt-1 text-[11px] text-[#607f93]">Facultatif. Ces informations alimentent les diagnostics pédagogiques. Les anciens exercices restent compatibles.</p>
+                    </div>
+                    {parsed.questions.map((question, index) => (
+                      <div key={question.id || index} className="grid grid-cols-1 gap-2 rounded-lg border border-[#d8e6ee] bg-white p-3 sm:grid-cols-2">
+                        <p className="text-[11px] font-bold text-[#315267] sm:col-span-2">Question {index + 1} · {question.type}</p>
+                        <label className="space-y-1 text-[11px] font-semibold text-[#315267]">
+                          <span>Compétence ciblée</span>
+                          <input
+                            value={question.competency || ''}
+                            onChange={event => updateQuestionPedagogicalMetadata(index, 'competency', event.target.value)}
+                            placeholder="Ex. Employer le pronom COD adapté"
+                            className="min-h-9 w-full rounded-lg border border-[#cfe1ec] px-2.5 py-2 text-xs font-normal text-[#072a3f]"
+                          />
+                        </label>
+                        <label className="space-y-1 text-[11px] font-semibold text-[#315267]">
+                          <span>Code de compétence</span>
+                          <input
+                            value={question.skill_code || ''}
+                            onChange={event => updateQuestionPedagogicalMetadata(index, 'skill_code', event.target.value)}
+                            placeholder="OBJECT_PRONOUNS_DIRECT"
+                            className="min-h-9 w-full rounded-lg border border-[#cfe1ec] px-2.5 py-2 font-mono text-xs font-normal text-[#072a3f]"
+                          />
+                        </label>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
 
