@@ -29,6 +29,7 @@ interface ExamsViewProps {
   onRefresh: () => void;
   onSelectExamForEvaluation: (examId: string) => void;
   onSelectExamForPassOrder?: (examId: string) => void;
+  isAdmin?: boolean;
 }
 
 export const ExamsView: React.FC<ExamsViewProps> = ({
@@ -36,7 +37,8 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
   classes,
   onRefresh,
   onSelectExamForEvaluation,
-  onSelectExamForPassOrder
+  onSelectExamForPassOrder,
+  isAdmin = true
 }) => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [selectedExamForDetails, setSelectedExamForDetails] = useState<Exam | null>(null);
@@ -86,10 +88,11 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
 
   const handleCreateExam = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle.trim() || (!newExamGlobal && newClassIds.length === 0)) return;
+    const isGlobalExam = isAdmin && newExamGlobal;
+    if (!newTitle.trim() || (!isGlobalExam && newClassIds.length === 0)) return;
 
     try {
-      await dataService.createExam(newTitle.trim(), newClassId || newClassIds[0] || classes[0]?.id || '', newDescription.trim(), newExamDate, false, newExamLevel || null, newDurationSeconds, newClassIds, newExamGlobal);
+      await dataService.createExam(newTitle.trim(), newClassId || newClassIds[0] || classes[0]?.id || '', newDescription.trim(), newExamDate, false, newExamLevel || null, newDurationSeconds, newClassIds, isGlobalExam);
       setIsCreateModalOpen(false);
       setNewTitle('');
       setNewDescription('');
@@ -303,9 +306,10 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
         <ClassAssignmentPicker
                   classes={classes}
                   selectedClassIds={newClassIds}
-                  isGlobal={newExamGlobal}
+                  isGlobal={isAdmin && newExamGlobal}
+                  allowGlobal={isAdmin}
                   onSelectedClassIdsChange={setNewClassIds}
-                  onGlobalChange={setNewExamGlobal}
+                  onGlobalChange={value => setNewExamGlobal(isAdmin && value)}
 />
                 </div>
                 <div>
