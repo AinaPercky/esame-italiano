@@ -63,6 +63,17 @@ export default function App() {
   const [activeExamId, setActiveExamId] = useState<string | undefined>(undefined);
   const [activeStudentId, setActiveStudentId] = useState<string | undefined>(undefined);
   const [selectedClassIdForStudents, setSelectedClassIdForStudents] = useState<string | undefined>(undefined);
+  const [librarySelection, setLibrarySelection] = useState<{ sourceType: 'quiz' | 'exercise' | 'lesson'; sourceId: string } | null>(null);
+
+  const handleTopLevelTabSelect = (tab: string) => {
+    setLibrarySelection(null);
+    setCurrentTab(tab);
+  };
+
+  const handleOpenLibraryResource = (selection: { sourceType: 'quiz' | 'exercise' | 'lesson'; sourceId: string }) => {
+    setLibrarySelection(selection);
+    setCurrentTab(selection.sourceType === 'quiz' ? 'quizzes' : selection.sourceType === 'exercise' ? 'exercises' : 'lessons');
+  };
 
   const reloadData = () => {
     const loadedClasses = dataService.getClasses();
@@ -348,7 +359,7 @@ export default function App() {
       {/* Top Bar Contract (3 zones) */}
       <Header
         currentTab={currentTab}
-        onSelectTab={setCurrentTab}
+        onSelectTab={handleTopLevelTabSelect}
         onQuickEvaluate={() => handleQuickEvaluate(activeExamId || exams[0]?.id)}
         currentUser={currentUser}
         onLogout={handleLogout}
@@ -360,6 +371,7 @@ export default function App() {
         <Sidebar
           currentTab={currentTab}
           onSelectTab={(tab) => {
+            setLibrarySelection(null);
             setCurrentTab(tab);
             if (tab !== 'results') setActiveStudentId(undefined);
           }}
@@ -388,20 +400,21 @@ export default function App() {
             />
           )}
 
-          {currentTab === 'library' && <PedagogicalLibraryView onOpenModule={setCurrentTab} />}
+          {currentTab === 'library' && <PedagogicalLibraryView onOpenResource={handleOpenLibraryResource} />}
 
           {currentTab === 'quizzes' && (
             <QuizzesAdminView
               classes={classes}
               students={students}
               onRefresh={reloadData}
+              initialQuizId={librarySelection?.sourceType === 'quiz' ? librarySelection.sourceId : null}
             />
           )}
 
-          {currentTab === 'exercises' && <ExercisesAdminView classes={classes} />}
+          {currentTab === 'exercises' && <ExercisesAdminView classes={classes} initialExerciseId={librarySelection?.sourceType === 'exercise' ? librarySelection.sourceId : null} />}
 
           {currentTab === 'lessons' && (
-            <LessonsAdminView currentUser={currentUser} />
+            <LessonsAdminView currentUser={currentUser} initialLessonId={librarySelection?.sourceType === 'lesson' ? librarySelection.sourceId : null} />
           )}
 
           {currentTab === 'classes' && (
@@ -509,7 +522,7 @@ export default function App() {
       </div>
 
       {/* Mobile Bottom Navigation Bar (Section Touch & Responsive) */}
-      <MobileBottomNav currentTab={currentTab} onSelectTab={setCurrentTab} />
+      <MobileBottomNav currentTab={currentTab} onSelectTab={handleTopLevelTabSelect} />
     </div>
   );
 }

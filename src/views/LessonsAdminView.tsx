@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   applyDialogueEmphasisRange,
   buildDialogueSegments,
@@ -121,7 +121,8 @@ const TYPE_COLORS: Record<string, { bg: string; text: string }> = {
   prononciation: { bg: 'bg-purple-100', text: 'text-purple-800' }
 };
 
-export const LessonsAdminView: React.FC<{ currentUser: AuthUser }> = ({ currentUser }) => {
+export const LessonsAdminView: React.FC<{ currentUser: AuthUser; initialLessonId?: string | null }> = ({ currentUser, initialLessonId }) => {
+  const initialLessonHandled = useRef<string | null>(null);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [editing, setEditing] = useState<LessonDraft | null>(null);
   const [editingId, setEditingId] = useState<string | undefined>();
@@ -176,6 +177,15 @@ export const LessonsAdminView: React.FC<{ currentUser: AuthUser }> = ({ currentU
   useEffect(() => {
     void load();
   }, []);
+
+  useEffect(() => {
+    if (!initialLessonId || initialLessonHandled.current === initialLessonId) return;
+    const targetLesson = lessons.find(item => item.id === initialLessonId);
+    if (!targetLesson) return;
+    initialLessonHandled.current = initialLessonId;
+    setPreviewTab('student');
+    setPreview(targetLesson);
+  }, [lessons, initialLessonId]);
 
   const start = (draft: LessonDraft, id?: string) => {
     setEditing(draft);

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import {
   BookOpen,
@@ -66,6 +66,7 @@ interface QuizzesAdminViewProps {
   classes: ClassRoom[];
   students: Student[];
   onRefresh?: () => void;
+  initialQuizId?: string | null;
 }
 
 const normalizeQuizSearchText = (value: string): string =>
@@ -74,8 +75,10 @@ const normalizeQuizSearchText = (value: string): string =>
 export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
   classes,
   students,
-  onRefresh
+  onRefresh,
+  initialQuizId
 }) => {
+  const initialQuizHandled = useRef<string | null>(null);
   const [selectedClassId, setSelectedClassId] = useState<string>(classes[0]?.id || '');
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [submissions, setSubmissions] = useState<QuizSubmission[]>([]);
@@ -618,6 +621,14 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
     setQuestions(normalizedQuestions);
     setIsEditorOpen(true);
   };
+
+  useEffect(() => {
+    if (!initialQuizId || initialQuizHandled.current === initialQuizId) return;
+    const targetQuiz = dataService.getQuizById(initialQuizId);
+    if (!targetQuiz) return;
+    initialQuizHandled.current = initialQuizId;
+    handleOpenEdit(targetQuiz);
+  }, [initialQuizId, handleOpenEdit]);
 
   const handleAddQuestion = (type: 'qcm' | 'text' | 'reorder' | 'verbes_trous' | 'mots_trous') => {
     const newQ: QuizQuestion = {

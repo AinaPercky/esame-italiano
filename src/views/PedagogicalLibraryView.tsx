@@ -26,7 +26,7 @@ const formatIcons: Record<AssetFormat, React.ComponentType<{ className?: string 
   quiz: ClipboardList, exercise: BookOpen, lesson: GraduationCap
 };
 
-export const PedagogicalLibraryView: React.FC<{ onOpenModule: (tab: string) => void }> = ({ onOpenModule }) => {
+export const PedagogicalLibraryView: React.FC<{ onOpenResource: (item: Pick<CatalogItem, 'sourceType' | 'sourceId'>) => void }> = ({ onOpenResource }) => {
   const [items, setItems] = useState<CatalogItem[]>([]);
   const [query, setQuery] = useState('');
   const [format, setFormat] = useState<'all' | AssetFormat>('all');
@@ -109,7 +109,7 @@ export const PedagogicalLibraryView: React.FC<{ onOpenModule: (tab: string) => v
             const Icon = formatIcons[type];
             const count = items.filter(item => item.sourceType === type).length;
             return <button key={type} type="button" onClick={() => { setFormat(format === type ? 'all' : type); setCategory('all'); }} className={`rounded-xl border p-3 text-left transition-colors ${format === type ? 'border-[#0b3c5d] bg-[#e6f0f7]' : 'border-[#e2edf3] bg-[#f8fbfd] hover:bg-[#f1f7fa]'}`}>
-              <Icon className="mb-2 h-4 w-4 text-[#2fa36b]" />
+              <Icon className="mb-2 h-6 w-6 shrink-0 text-[#2fa36b]" />
               <div className="text-lg font-bold tabular-nums text-[#072a3f]">{count}</div>
               <div className="text-xs font-medium text-slate-600">{formatLabels[type]}{count > 1 ? 's' : ''}</div>
             </button>;
@@ -166,7 +166,7 @@ export const PedagogicalLibraryView: React.FC<{ onOpenModule: (tab: string) => v
           return <article key={item.sourceType + ':' + item.sourceId} className="rounded-2xl border border-[#d8e6ee] bg-white p-4 shadow-sm">
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 items-start gap-3">
-                <div className="rounded-lg bg-[#f1f7fa] p-2 text-[#0b3c5d]"><Icon className="h-5 w-5" /></div>
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#f1f7fa] text-[#0b3c5d]"><Icon className="h-6 w-6" /></div>
                 <div className="min-w-0">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-[#2fa36b]">{formatLabels[item.sourceType]}</span>
                   <h2 className="mt-0.5 break-words font-semibold text-[#072a3f]">{item.title}</h2>
@@ -181,8 +181,8 @@ export const PedagogicalLibraryView: React.FC<{ onOpenModule: (tab: string) => v
             </div>
             <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
               <span className="font-mono text-[10px] text-slate-400" title="Identifiant source conservé">{item.sourceId.slice(0, 12)}{item.sourceId.length > 12 ? '…' : ''}</span>
-              <button type="button" onClick={() => onOpenModule(item.sourceType === 'quiz' ? 'quizzes' : item.sourceType === 'exercise' ? 'exercises' : 'lessons')} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#072a3f] px-3 text-xs font-semibold text-white hover:bg-[#0b3c5d]">
-                Ouvrir le module <ExternalLink className="h-3.5 w-3.5" />
+              <button type="button" onClick={() => onOpenResource({ sourceType: item.sourceType, sourceId: item.sourceId })} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#072a3f] px-3 text-xs font-semibold text-white hover:bg-[#0b3c5d]">
+                Ouvrir la ressource <ExternalLink className="h-4 w-4" />
               </button>
             </div>
           </article>;

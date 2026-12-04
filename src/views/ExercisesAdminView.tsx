@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   ArrowLeft,
@@ -78,6 +78,7 @@ import {
 
 interface Props {
   classes: ClassRoom[];
+  initialExerciseId?: string | null;
 }
 
 type WorkspaceMode = 'catalog' | 'editor' | 'converter' | 'attempts';
@@ -140,7 +141,8 @@ function getExerciseStatusBadge(status: ExerciseStatus) {
   return <StatusBadge tone="warning">Brouillon</StatusBadge>;
 }
 
-export const ExercisesAdminView: React.FC<Props> = ({ classes }) => {
+export const ExercisesAdminView: React.FC<Props> = ({ classes, initialExerciseId }) => {
+  const initialExerciseHandled = useRef<string | null>(null);
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>('catalog');
   const [items, setItems] = useState<ExerciseDefinition[]>([]);
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
@@ -400,6 +402,14 @@ export const ExercisesAdminView: React.FC<Props> = ({ classes }) => {
     setMessage('');
     setWorkspaceMode('editor');
   };
+
+  useEffect(() => {
+    if (!initialExerciseId || initialExerciseHandled.current === initialExerciseId) return;
+    const targetExercise = items.find(item => item.id === initialExerciseId);
+    if (!targetExercise) return;
+    initialExerciseHandled.current = initialExerciseId;
+    populateEditorFromItem(targetExercise);
+  }, [items, initialExerciseId, populateEditorFromItem]);
 
   const resetEditor = () => {
     setSelectedId('');
