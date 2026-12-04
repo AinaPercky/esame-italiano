@@ -66,7 +66,7 @@ test('le tri est déterministe et la pagination borne les numéros de page', () 
 test('la qualité des métadonnées repère les ressources à compléter sans les modifier', () => {
   const complete = fromExercise(exercise('e-complete', 'Pronomi diretti'));
   const missingLevel = fromQuiz({ ...quiz('q-missing', 'Verbi'), level: null } as Quiz);
-  const missingCategory = fromLesson({ ...lesson('l-missing'), type: '' } as Lesson);
+  const missingCategory = fromLesson({ ...lesson('l-missing'), type: undefined as unknown as Lesson['type'] });
   assert.equal(isCatalogItemIncomplete(complete), false);
   assert.equal(isCatalogItemIncomplete(missingLevel), true);
   assert.equal(isCatalogItemIncomplete(missingCategory), true);
