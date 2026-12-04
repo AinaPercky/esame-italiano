@@ -2,6 +2,15 @@ import type { Quiz, ExerciseDefinition } from '../types';
 import type { Lesson } from '../types/lessons';
 
 export type AssetFormat = 'quiz' | 'exercise' | 'lesson';
+export type LibraryTargetTab = 'quizzes' | 'exercises' | 'lessons';
+
+export function getLibraryTargetTab(sourceType: AssetFormat): LibraryTargetTab {
+  switch (sourceType) {
+    case 'quiz': return 'quizzes';
+    case 'exercise': return 'exercises';
+    case 'lesson': return 'lessons';
+  }
+}
 export type CatalogItem = {
   sourceType: AssetFormat;
   sourceId: string;

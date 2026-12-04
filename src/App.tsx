@@ -26,6 +26,7 @@ import { PublicQuizView } from './views/PublicQuizView';
 import { StudentSpaceView } from './views/StudentSpaceView';
 import { LessonsAdminView } from './views/LessonsAdminView';
 import { PedagogicalLibraryView } from './views/PedagogicalLibraryView';
+import { getLibraryTargetTab } from './utils/pedagogicalLibrary';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { dataService } from './services/dataService';
 import { authService, AuthUser } from './services/authService';
@@ -72,7 +73,7 @@ export default function App() {
 
   const handleOpenLibraryResource = (selection: { sourceType: 'quiz' | 'exercise' | 'lesson'; sourceId: string }) => {
     setLibrarySelection(selection);
-    setCurrentTab(selection.sourceType === 'quiz' ? 'quizzes' : selection.sourceType === 'exercise' ? 'exercises' : 'lessons');
+    setCurrentTab(getLibraryTargetTab(selection.sourceType));
   };
 
   const reloadData = () => {
