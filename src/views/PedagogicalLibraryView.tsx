@@ -5,8 +5,6 @@ import { exerciseService } from '../services/exerciseService';
 import { lessonsService } from '../services/lessonsService';
 import type { Quiz, ExerciseDefinition } from '../types';
 import type { Lesson } from '../types/lessons';
-import type { Quiz, ExerciseDefinition } from '../types';
-import type { Lesson } from '../types/lessons';
 
 import { filterAndSortCatalog, fromExercise, fromLesson, fromQuiz, paginateCatalog, type AssetFormat, type CatalogItem } from '../utils/pedagogicalLibrary';
 
