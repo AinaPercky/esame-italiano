@@ -51,10 +51,12 @@ async function firstResource(prefix, label) {
 }
 async function testQuiz() {
   const title = await firstResource('Quiz', 'quiz');
-  await visible(By.xpath("//h2[normalize-space(.)='Modifier le Quiz']"), 'Ouverture de l’éditeur du quiz sélectionné');
-  const input = await visible(By.xpath("//label[contains(.,'Titre du Quiz')]/input"), 'Champ du titre du quiz');
-  assert.equal(await input.getAttribute('value'), title, 'L’éditeur doit charger le quiz exact sélectionné dans la bibliothèque.');
-  console.log('OK — quiz : ouverture de l’éditeur et vérification de son titre exact.');
+  const card = await visible(By.css(`[data-library-resource-id]`), 'Carte du quiz sélectionné');
+  assert.equal(await card.getAttribute('data-library-resource-id') !== '', true);
+  assert.ok((await card.getText()).includes(title), 'La carte affichée doit être celle du quiz sélectionné.');
+  assert.equal((await driver.findElements(By.xpath("//h2[normalize-space(.)='Modifier le Quiz']"))).length, 0,
+    'Le clic bibliothèque doit afficher la carte, sans ouvrir automatiquement l’éditeur.');
+  console.log('OK — quiz : carte exacte affichée et mise en évidence.');
 }
 async function testExercise() {
   await driver.navigate().refresh();
