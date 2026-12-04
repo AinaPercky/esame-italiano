@@ -1,0 +1,44 @@
+name: P0-08C pedagogical registry schema
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/tests/p0_08c_registry_bootstrap.sql'
+      - 'supabase/tests/p0_08c_registry_schema.sql'
+      - '.github/workflows/p0-08c-registry-schema.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-schema-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: perckylingua_p0_08c
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d perckylingua_p0_08c"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: perckylingua_p0_08c
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bootstrap disposable legacy resource tables
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c_registry_bootstrap.sql
+      - name: Apply P0-08C schema migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204100000_p0_08c_pedagogical_registry.sql
+      - name: Verify schema, code generation, immutability and isolation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c_registry_schema.sql
