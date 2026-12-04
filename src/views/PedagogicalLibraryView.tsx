@@ -3,76 +3,7 @@ import { Search, LibraryBig, BookOpen, ClipboardList, GraduationCap, RefreshCw, 
 import { dataService } from '../services/dataService';
 import { exerciseService } from '../services/exerciseService';
 import { lessonsService } from '../services/lessonsService';
-import type { Quiz, ExerciseDefinition } from '../types';
-import type { Lesson } from '../types/lessons';
-
-type AssetFormat = 'quiz' | 'exercise' | 'lesson';
-type CatalogItem = {
-  sourceType: AssetFormat;
-  sourceId: string;
-  title: string;
-  description: string;
-  level: string | null;
-  category: string | null;
-  status: string;
-  updatedAt: string | null;
-  searchText: string;
-};
-
-type LoadState = 'loading' | 'ready' | 'partial' | 'error';
-
-const normalize = (value: unknown) => String(value ?? '')
-  .normalize('NFD')
-  .replace(/[\u0300-\u036f]/g, '')
-  .toLocaleLowerCase('fr')
-  .trim();
-
-const statusLabel: Record<string, string> = {
-  draft: 'Brouillon',
-  launched: 'Lancé',
-  closed: 'Clôturé',
-  published: 'Publié',
-  archived: 'Archivé'
-};
-
-function fromQuiz(item: Quiz): CatalogItem {
-  const title = item.title || 'Quiz sans titre';
-  const description = item.description || '';
-  const category = item.category || null;
-  const status = item.status || 'unknown';
-  return {
-    sourceType: 'quiz', sourceId: String(item.id), title, description,
-    level: item.level || null, category, status,
-    updatedAt: item.launched_at || item.created_at || null,
-    searchText: normalize([title, description, category, item.level, status, 'quiz'].join(' '))
-  };
-}
-
-function fromExercise(item: ExerciseDefinition): CatalogItem {
-  const title = item.title || 'Exercice sans titre';
-  const description = item.description || '';
-  const category = item.category || null;
-  const status = item.status || 'unknown';
-  return {
-    sourceType: 'exercise', sourceId: String(item.id), title, description,
-    level: item.level || null, category, status,
-    updatedAt: item.updated_at || item.created_at || null,
-    searchText: normalize([title, description, category, item.level, status, 'exercice'].join(' '))
-  };
-}
-
-function fromLesson(item: Lesson): CatalogItem {
-  const title = item.title_fr || item.title_it || 'Leçon sans titre';
-  const description = item.objective || '';
-  const category = item.type || null;
-  const status = item.status || 'unknown';
-  return {
-    sourceType: 'lesson', sourceId: String(item.id), title, description,
-    level: item.level || null, category, status,
-    updatedAt: item.updated_at || item.created_at || null,
-    searchText: normalize([title, item.title_it, description, category, item.level, status, 'lecon'].join(' '))
-  };
-}
+import { filterAndSortCatalog, fromExercise, fromLesson, fromQuiz, paginateCatalog, type AssetFormat, type CatalogItem } from '../utils/pedagogicalLibrary';
 
 const formatLabels: Record<AssetFormat, string> = {
   quiz: 'Quiz', exercise: 'Exercice', lesson: 'Leçon'
@@ -133,7 +64,6 @@ export const PedagogicalLibraryView: React.FC<{ onOpenModule: (tab: string) => v
   )).sort((a, b) => a.localeCompare(b, 'fr')), [items, format]);
 
   const filtered = useMemo(() => {
-    const normalizedQuery = normalize(query);
     const result = items.filter(item =>
       (!normalizedQuery || item.searchText.includes(normalizedQuery)) &&
       (format === 'all' || item.sourceType === format) &&
@@ -147,8 +77,9 @@ export const PedagogicalLibraryView: React.FC<{ onOpenModule: (tab: string) => v
   }, [items, query, format, level, status, category, sort]);
 
   const availableLevels = useMemo(() => Array.from(new Set(items.map(item => item.level).filter((value): value is string => Boolean(value)))).sort(), [items]);
-  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const visibleItems = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const paginated = paginateCatalog(filtered, page, pageSize);
+  const pageCount = paginated.pageCount;
+  const visibleItems = paginated.items;
   const availableStatuses = useMemo(() => Array.from(new Set(items.map(item => item.status))).sort(), [items]);
 
   const resetFilters = () => {
