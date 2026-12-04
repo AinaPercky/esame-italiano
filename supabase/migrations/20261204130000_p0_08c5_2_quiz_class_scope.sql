@@ -544,7 +544,7 @@ DECLARE
   v_class_id TEXT;
 BEGIN
   IF NOT private.can_manage_quiz(p_quiz_id) THEN
-    RAISE EXCEPTION 'Autorisation professeur requise.';
+    RAISE EXCEPTION 'Autorisation professeur requise.' USING ERRCODE = '42501';
   END IF;
   IF btrim(coalesce(p_reason, '')) = '' THEN
     RAISE EXCEPTION 'Le motif est obligatoire.';
@@ -703,7 +703,7 @@ DECLARE
   v_skipped INTEGER := 0;
 BEGIN
   IF NOT private.can_manage_quiz_class(p_quiz_id, p_class_id) THEN
-    RAISE EXCEPTION 'Seul le professeur peut accorder une seconde chance.';
+    RAISE EXCEPTION 'Seul le professeur peut accorder une seconde chance.' USING ERRCODE = '42501';
   END IF;
   IF btrim(coalesce(p_reason, '')) = '' THEN
     RAISE EXCEPTION 'Le motif est obligatoire.';
@@ -759,7 +759,7 @@ DECLARE
   v_skipped INTEGER := 0;
 BEGIN
   IF NOT private.can_manage_quiz(p_quiz_id) THEN
-    RAISE EXCEPTION 'Seul le professeur peut accorder une seconde chance.';
+    RAISE EXCEPTION 'Seul le professeur peut accorder une seconde chance.' USING ERRCODE = '42501';
   END IF;
   IF btrim(coalesce(p_reason, '')) = '' THEN
     RAISE EXCEPTION 'Le motif est obligatoire.';
