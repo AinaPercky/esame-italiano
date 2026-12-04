@@ -93,13 +93,15 @@ export const PedagogicalLibraryView: React.FC<{ onOpenModule: (tab: string) => v
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [errors, setErrors] = useState<string[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [page, setPage] = useState(1);
+  const pageSize = 12;
 
   useEffect(() => {
     let active = true;
     setLoadState('loading');
     setErrors([]);
     Promise.allSettled([
-      Promise.resolve(dataService.getQuizzes()),
+      Promise.resolve().then(() => dataService.getQuizzes()),
       exerciseService.listTeacherExercises(),
       lessonsService.list()
     ]).then(results => {
@@ -142,11 +144,13 @@ export const PedagogicalLibraryView: React.FC<{ onOpenModule: (tab: string) => v
       : (b.updatedAt || '').localeCompare(a.updatedAt || '') || a.title.localeCompare(b.title, 'fr'));
   }, [items, query, format, level, status, category, sort]);
 
-  const availableLevels = useMemo(() => Array.from(new Set(items.map(item => item.level).filter(Boolean))).sort(), [items]);
+  const availableLevels = useMemo(() => Array.from(new Set(items.map(item => item.level).filter((value): value is string => Boolean(value)))).sort(), [items]);
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const visibleItems = filtered.slice((page - 1) * pageSize, page * pageSize);
   const availableStatuses = useMemo(() => Array.from(new Set(items.map(item => item.status))).sort(), [items]);
 
   const resetFilters = () => {
-    setQuery(''); setFormat('all'); setLevel('all'); setStatus('all'); setCategory('all');
+    setQuery(''); setFormat('all'); setLevel('all'); setStatus('all'); setCategory('all'); setPage(1);
   };
 
   return (
@@ -222,7 +226,7 @@ export const PedagogicalLibraryView: React.FC<{ onOpenModule: (tab: string) => v
       </div>}
 
       <div className="grid gap-3 md:grid-cols-2">
-        {filtered.map(item => {
+        {visibleItems.map(item => {
           const Icon = formatIcons[item.sourceType];
           return <article key={item.sourceType + ':' + item.sourceId} className="rounded-2xl border border-[#d8e6ee] bg-white p-4 shadow-sm">
             <div className="flex items-start justify-between gap-3">
@@ -249,6 +253,13 @@ export const PedagogicalLibraryView: React.FC<{ onOpenModule: (tab: string) => v
           </article>;
         })}
       </div>
+      {filtered.length > pageSize && <div className="flex items-center justify-between rounded-xl border border-[#d8e6ee] bg-white px-4 py-3">
+        <span className="text-xs text-slate-500">Page {page} sur {pageCount}</span>
+        <div className="flex gap-2">
+          <button type="button" disabled={page <= 1} onClick={() => setPage(value => Math.max(1, value - 1))} className="min-h-9 rounded-lg border border-[#d8e6ee] px-3 text-xs font-semibold disabled:opacity-40">Précédent</button>
+          <button type="button" disabled={page >= pageCount} onClick={() => setPage(value => Math.min(pageCount, value + 1))} className="min-h-9 rounded-lg border border-[#d8e6ee] px-3 text-xs font-semibold disabled:opacity-40">Suivant</button>
+        </div>
+      </div>}
     </section>
   );
 };
