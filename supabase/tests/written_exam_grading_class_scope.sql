@@ -270,7 +270,7 @@ BEGIN
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM public.written_exam_attempts
-    WHERE id=v_attempt_a2 AND results_published=true AND status='timed_out' AND expression_writing_score=7
+    WHERE id=v_attempt_a2 AND results_published=true AND status='graded' AND deadline_at<now() AND submitted_at IS NOT NULL AND expression_writing_score=7
   ) THEN
     RAISE EXCEPTION 'Teacher-submitted expired attempt and expression mark must remain intact.';
   END IF;
