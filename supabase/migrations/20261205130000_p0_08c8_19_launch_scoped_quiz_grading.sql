@@ -131,7 +131,7 @@ BEGIN
   WHERE id = v_launch.quiz_id;
   IF NOT FOUND OR v_quiz.status <> 'launched'
      OR v_quiz.is_public IS TRUE THEN
-    RAISE EXCEPTION 'Quiz privé avec présence stricte requis.';
+    RAISE EXCEPTION 'Quiz privé avec lancement et présence requis.';
   END IF;
 
   SELECT * INTO v_participant
@@ -248,9 +248,8 @@ BEGIN
   WHERE id = v_launch.quiz_id
   FOR UPDATE;
   IF NOT FOUND OR v_quiz.status <> 'launched'
-     OR v_quiz.is_public IS TRUE
-     OR v_quiz.attendance_mode <> 'strict_presence' THEN
-    RAISE EXCEPTION 'Quiz privé avec présence stricte requis.';
+     OR v_quiz.is_public IS TRUE THEN
+    RAISE EXCEPTION 'Quiz privé avec lancement et présence requis.';
   END IF;
 
   SELECT * INTO v_participant
