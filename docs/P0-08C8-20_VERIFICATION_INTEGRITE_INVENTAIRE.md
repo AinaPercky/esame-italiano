@@ -72,3 +72,51 @@ Les deux quiz de cuisine sont associés à des classes différentes et portent d
 Les deux quiz COD/COI sont des brouillons associés à la même classe, sans tentative, soumission ou lancement enregistré au moment du contrôle. Ils constituent les meilleurs candidats à une revue humaine de doublon, mais leur fusion ou suppression n'est pas autorisée par cet audit. Le maintien de deux IDs indépendants reste la règle jusqu'à décision explicite.
 
 **Précaution :** l'absence de lignes dans les tables de tentatives, soumissions et lancements vérifiées ne prouve pas à elle seule l'absence de toute référence applicative ou historique externe. Aucune opération destructive ne doit en découler.
+
+
+## 6. Cas « Come descrivere una persona » — comparaison leçon / quiz
+
+### Identifiants et métadonnées
+
+| Élément | Leçon | Quiz |
+|---|---|---|
+| ID | `ca10fddd-8e69-4125-bd32-ba7b282d7fbf` | `7e89553d-0c46-44ac-9f4d-f39131b4d3fc` |
+| Titre | Come descrivere una persona | Come descrivere una persona |
+| Niveau | A1 | Champ `level` NULL ; description mentionne A1 |
+| Statut | draft | closed |
+| Objectif | Décrire taille, corpulence, cheveux, yeux, lunettes et caractère | Description : taille, corpulence, cheveux, yeux, peau, lunettes, vêtements et caractère |
+| Durée | 20 min | 8 min |
+| Référence croisée | `quiz_ref` NULL | — |
+
+### Compatibilité pédagogique
+
+La leçon comporte 20 blocs : dialogue, cartes de vocabulaire, exemples, 12 étapes de découverte, règles, modules thématiques, formules et récapitulatif.
+
+Les 20 questions du quiz couvrent les éléments centraux travaillés dans la leçon : taille et corpulence, verbes essere/avere/portare, cheveux, yeux, peau, vêtements, lunettes, caractère et accords adjectivaux. Le quiz est donc **pédagogiquement cohérent comme évaluation associée** à cette leçon.
+
+La couverture est toutefois partielle : la leçon contient aussi des contenus plus étendus (présentation/âge, relations familiales, loisirs, humeur, comportement, vêtements et descriptions détaillées) qui ne sont pas tous évalués par ce quiz. Cela ne remet pas en cause l'association ; le quiz fonctionne comme une évaluation courte des acquis essentiels, pas comme un contrôle exhaustif de chaque bloc.
+
+### Dépendances et activité historique — vérification importante
+
+| Dépendance | État observé |
+|---|---:|
+| Blocs de la leçon | 20 |
+| Progressions de la leçon | 2, toutes au statut `started` |
+| Affectations via `lesson_class_assignments` | 0 |
+| Référence `lessons.quiz_ref` | NULL |
+| Lien au registre pédagogique | 0 |
+| Soumissions du quiz | 2, toutes `completed` et comptabilisées |
+| Tentatives du quiz | 0 |
+| Lancements dans `quiz_launches` | 0 |
+
+Les deux soumissions du quiz sont datées du 3 novembre 2026 et associées à la classe **Vianova academy**. Les données étudiantes nominatives n'ont pas été extraites dans ce rapport.
+
+### Conclusion de revue
+
+- **Association pédagogique recommandée : oui**, le quiz évalue les acquis centraux de la leçon.
+- **Fusion des ressources : non** : une leçon et un quiz sont deux objets pédagogiques distincts.
+- **Rattachement au registre : candidat pertinent**, mais à effectuer uniquement après validation humaine de la classification.
+- **Ne pas modifier** `quiz_ref`, les affectations, les statuts, les soumissions ou les progressions dans le cadre de cet audit. Les deux soumissions complétées sont des traces historiques à préserver.
+- Le fait que la leçon ait deux progressions démarrées mais aucune affectation enregistrée mérite un audit technique séparé des règles d'accès et de progression ; ce constat n'autorise pas à corriger les lignes directement.
+
+Le rapport reste strictement documentaire : toutes les vérifications de cette section ont été faites en lecture seule.
