@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Archive, BookOpen, CheckCircle2, ClipboardList, Edit3, GraduationCap, Loader2, Plus, RefreshCw, Search, Tags, X } from 'lucide-react';
+import { BookOpen, CheckCircle2, ClipboardList, Edit3, GraduationCap, Loader2, Plus, RefreshCw, Search, Tags, X } from 'lucide-react';
 import { dataService } from '../services/dataService';
 import { exerciseService } from '../services/exerciseService';
 import { lessonsService } from '../services/lessonsService';
@@ -134,11 +134,6 @@ export const PedagogicalRegistryView: React.FC = () => {
     topic.language_code === form?.languageCode && topic.domain_code === form?.domainCode
   ), [options, form?.languageCode, form?.domainCode]);
 
-  const sourceMaps = useMemo(() => ({
-    quiz: new Map(sources.quizzes.map(item => [item.id, item.title])),
-    exercise: new Map(sources.exercises.map(item => [item.id, item.title])),
-    lesson: new Map(sources.lessons.map(item => [item.id, item.title]))
-  }), [sources]);
 
   const startCreate = () => {
     if (!options) return;
