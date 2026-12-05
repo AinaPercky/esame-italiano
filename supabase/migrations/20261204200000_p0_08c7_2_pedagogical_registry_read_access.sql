@@ -224,7 +224,27 @@ BEGIN
       AND (nullif(v_filters->>'topic','') IS NULL OR topic.topic_code=v_filters->>'topic')
       AND (v_is_staff OR r.status='active')
       AND (v_is_staff OR nullif(v_filters->>'status','') IS NULL OR r.status='active')
-      AND (v_is_staff OR nullif(v_filters->>'class_id','') IS NULL OR false)
+      AND (
+        nullif(v_filters->>'class_id','') IS NULL
+        OR (v_is_staff AND (
+          EXISTS (
+            SELECT 1 FROM public.pedagogical_resource_quizzes x
+            JOIN public.quizzes q ON q.id=x.quiz_id
+            WHERE x.resource_id=r.id
+              AND v_filters->>'class_id'=ANY(coalesce(nullif(q.class_ids,ARRAY[]::text[]),ARRAY[q.class_id]))
+          )
+          OR EXISTS (
+            SELECT 1 FROM public.pedagogical_resource_exercises x
+            JOIN public.exercise_class_assignments a ON a.exercise_id=x.exercise_id
+            WHERE x.resource_id=r.id AND a.class_id::text=v_filters->>'class_id'
+          )
+          OR EXISTS (
+            SELECT 1 FROM public.pedagogical_resource_lessons x
+            JOIN public.lesson_class_assignments a ON a.lesson_id=x.lesson_id
+            WHERE x.resource_id=r.id AND a.class_id::text=v_filters->>'class_id'
+          )
+        ))
+      )
       AND (nullif(v_filters->>'tag','') IS NULL OR EXISTS (
         SELECT 1 FROM public.pedagogical_resource_tags rt
         JOIN public.pedagogical_tags tag ON tag.id=rt.tag_id
@@ -272,7 +292,27 @@ BEGIN
       AND (nullif(v_filters->>'topic','') IS NULL OR topic.topic_code=v_filters->>'topic')
       AND (v_is_staff OR r.status='active')
       AND (v_is_staff OR nullif(v_filters->>'status','') IS NULL OR r.status='active')
-      AND (v_is_staff OR nullif(v_filters->>'class_id','') IS NULL OR false)
+      AND (
+        nullif(v_filters->>'class_id','') IS NULL
+        OR (v_is_staff AND (
+          EXISTS (
+            SELECT 1 FROM public.pedagogical_resource_quizzes x
+            JOIN public.quizzes q ON q.id=x.quiz_id
+            WHERE x.resource_id=r.id
+              AND v_filters->>'class_id'=ANY(coalesce(nullif(q.class_ids,ARRAY[]::text[]),ARRAY[q.class_id]))
+          )
+          OR EXISTS (
+            SELECT 1 FROM public.pedagogical_resource_exercises x
+            JOIN public.exercise_class_assignments a ON a.exercise_id=x.exercise_id
+            WHERE x.resource_id=r.id AND a.class_id::text=v_filters->>'class_id'
+          )
+          OR EXISTS (
+            SELECT 1 FROM public.pedagogical_resource_lessons x
+            JOIN public.lesson_class_assignments a ON a.lesson_id=x.lesson_id
+            WHERE x.resource_id=r.id AND a.class_id::text=v_filters->>'class_id'
+          )
+        ))
+      )
       AND (nullif(v_filters->>'tag','') IS NULL OR EXISTS (
         SELECT 1 FROM public.pedagogical_resource_tags rt
         JOIN public.pedagogical_tags tag ON tag.id=rt.tag_id
