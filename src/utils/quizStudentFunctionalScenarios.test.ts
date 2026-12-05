@@ -161,7 +161,7 @@ describe('Parcours étudiant — réponses, correction et persistance', () => {
     assert.ok(launchScopedMigration.includes('total_points_snapshot'));
     assert.ok(launchScopedMigration.includes('submit_quiz_presence_submission_for_launch'));
     assert.ok(launchScopedMigration.includes('Cette participation a été déplacée vers un autre lancement.'));
-    assert.ok(!launchScopedMigration.includes('ORDER BY launched_at DESC\\n  LIMIT 1\\n  FOR UPDATE'));
+    assert.ok(!launchScopedMigration.includes("WHERE quiz_id = v_quiz.id AND status = 'launched'"));
   });
 
   it('affiche les quatre types de questions dans le parcours étudiant', () => {
