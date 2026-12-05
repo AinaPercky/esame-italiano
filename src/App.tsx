@@ -27,6 +27,7 @@ import { PublicQuizView } from './views/PublicQuizView';
 import { StudentSpaceView } from './views/StudentSpaceView';
 import { LessonsAdminView } from './views/LessonsAdminView';
 import { PedagogicalLibraryView } from './views/PedagogicalLibraryView';
+import { PedagogicalRegistryView } from './views/PedagogicalRegistryView';
 import { getLibraryTargetTab } from './utils/pedagogicalLibrary';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { dataService } from './services/dataService';
@@ -448,6 +449,7 @@ export default function App() {
           )}
 
           {currentTab === 'library' && <PedagogicalLibraryView onOpenResource={handleOpenLibraryResource} />}
+          {currentTab === 'registry' && <PedagogicalRegistryView classes={scopedClasses} />}
 
           {currentTab === 'quizzes' && (
             <QuizzesAdminView

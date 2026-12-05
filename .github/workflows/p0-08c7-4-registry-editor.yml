@@ -1,0 +1,56 @@
+name: P0-08C.7.4 pedagogical registry editor
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261204220000_p0_08c7_4_pedagogical_registry_editor_options.sql'
+      - 'supabase/tests/p0_08c7_2_registry_access_bootstrap.sql'
+      - 'supabase/tests/p0_08c7_2_registry_access.sql'
+      - 'supabase/tests/p0_08c7_3_registry_write.sql'
+      - 'supabase/tests/p0_08c7_4_registry_options.sql'
+      - '.github/workflows/p0-08c7-4-registry-editor.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-registry-editor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: perckylingua_p0_08c7_4
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d perckylingua_p0_08c7_4"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: perckylingua_p0_08c7_4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bootstrap disposable auth and module fixtures
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c7_2_registry_access_bootstrap.sql
+      - name: Apply registry schema
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204100000_p0_08c_pedagogical_registry.sql
+      - name: Apply registry read access
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204200000_p0_08c7_2_pedagogical_registry_read_access.sql
+      - name: Verify registry read boundaries
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c7_2_registry_access.sql
+      - name: Apply registry write RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204210000_p0_08c7_3_pedagogical_registry_write_rpcs.sql
+      - name: Verify registry writes
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c7_3_registry_write.sql
+      - name: Apply registry editor options RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204220000_p0_08c7_4_pedagogical_registry_editor_options.sql
+      - name: Verify editor options and role restrictions
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c7_4_registry_options.sql
