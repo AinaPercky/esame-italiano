@@ -1,0 +1,46 @@
+name: P0-08C.7.2 pedagogical registry access
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261204200000_p0_08c7_2_pedagogical_registry_read_access.sql'
+      - 'supabase/tests/p0_08c7_2_registry_access_bootstrap.sql'
+      - 'supabase/tests/p0_08c7_2_registry_access.sql'
+      - '.github/workflows/p0-08c7-2-registry-access.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-registry-access:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: perckylingua_p0_08c7_2
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d perckylingua_p0_08c7_2"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: perckylingua_p0_08c7_2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bootstrap disposable auth and module fixtures
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c7_2_registry_access_bootstrap.sql
+      - name: Apply registry schema migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204100000_p0_08c_pedagogical_registry.sql
+      - name: Apply registry access migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204200000_p0_08c7_2_pedagogical_registry_read_access.sql
+      - name: Verify staff, student and admin visibility boundaries
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c7_2_registry_access.sql
