@@ -261,6 +261,28 @@ END;
 $launch_two$;
 RESET ROLE;
 
+DO $immutability$
+DECLARE rejected boolean := false;
+BEGIN
+  BEGIN
+    UPDATE public.quiz_launches
+    SET total_points_snapshot = 999
+    WHERE id = current_setting('test.launch2')::uuid;
+  EXCEPTION WHEN OTHERS THEN rejected := true;
+  END;
+  IF NOT rejected THEN RAISE EXCEPTION 'A populated launch denominator was mutable'; END IF;
+
+  rejected := false;
+  BEGIN
+    UPDATE public.quiz_launches
+    SET questions_snapshot = '[{"id":"q1","correct_answer":"tampered"}]'::jsonb
+    WHERE id = current_setting('test.launch2')::uuid;
+  EXCEPTION WHEN OTHERS THEN rejected := true;
+  END;
+  IF NOT rejected THEN RAISE EXCEPTION 'A populated launch question snapshot was mutable'; END IF;
+END;
+$immutability$;
+
 DO $assertions$
 BEGIN
   IF (SELECT questions_snapshot FROM public.quiz_launches
