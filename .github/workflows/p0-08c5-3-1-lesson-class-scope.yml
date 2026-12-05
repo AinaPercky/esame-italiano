@@ -4,6 +4,7 @@ on:
     paths:
       - 'supabase/migrations/20261204140000_p0_08c5_3_1_lesson_class_scope.sql'
       - 'supabase/migrations/20261205160000_p0_08c5_3_2_published_lesson_progress_guard.sql'
+      - 'supabase/migrations/20261205170000_p0_08c5_3_3_lesson_class_assignment_required.sql'
       - 'supabase/migrations/20261204110000_p0_08c4_staff_roles_class_assignments.sql'
       - 'supabase/migrations/20261202110000_lesson_class_assignments_multi_class.sql'
       - 'supabase/migrations/20261202120000_lesson_class_assignments_atomic_rpc.sql'
@@ -54,5 +55,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204140000_p0_08c5_3_1_lesson_class_scope.sql
       - name: Apply published lesson progress guard
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205160000_p0_08c5_3_2_published_lesson_progress_guard.sql
+      - name: Require explicit class assignment for student lesson access
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205170000_p0_08c5_3_3_lesson_class_assignment_required.sql
       - name: Verify teacher, student, public and admin lesson access
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c5_3_1_authorization.sql
