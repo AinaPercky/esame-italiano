@@ -449,7 +449,7 @@ export default function App() {
           )}
 
           {currentTab === 'library' && <PedagogicalLibraryView onOpenResource={handleOpenLibraryResource} />}
-          {currentTab === 'registry' && <PedagogicalRegistryView />}
+          {currentTab === 'registry' && <PedagogicalRegistryView classes={scopedClasses} />}
 
           {currentTab === 'quizzes' && (
             <QuizzesAdminView
