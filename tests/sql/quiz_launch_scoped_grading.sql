@@ -261,6 +261,36 @@ END;
 $launch_two$;
 RESET ROLE;
 
+-- A second chance may be issued within the same launch. Its answers must use
+-- the next global attempt number and must not collide with that launch's first attempt.
+INSERT INTO public.quiz_retry_grants(quiz_id,student_id,launch_id,max_attempts,used_attempts)
+VALUES ('quiz-snapshot','00000000-0000-0000-0000-000000000001',current_setting('test.launch2')::uuid,1,0);
+UPDATE public.quiz_participants
+SET presence_status='retry_authorized',
+    presence_confirmed_at=now()-interval '1 minute',
+    presence_deadline_at=now()-interval '30 seconds'
+WHERE quiz_id='quiz-snapshot'
+  AND student_id='00000000-0000-0000-0000-000000000001';
+
+SET LOCAL ROLE authenticated;
+DO $same_launch_retry$
+DECLARE
+  l2 uuid := current_setting('test.launch2')::uuid;
+  result jsonb;
+BEGIN
+  result := public.evaluate_quiz_launch_question(l2,'q1','B');
+  IF result->>'correct' <> 'true' THEN RAISE EXCEPTION 'Same-launch retry evaluation failed: %', result; END IF;
+  result := public.submit_quiz_presence_submission_for_launch(jsonb_build_object(
+    'quiz_id','quiz-snapshot','launch_id',l2,'student_name','Student','class_id','class-1',
+    'started_at',now()-interval '1 minute','status','completed'
+  ));
+  IF (result->>'attempt_number')::integer <> 3 THEN
+    RAISE EXCEPTION 'Same-launch retry did not use global attempt 3: %', result;
+  END IF;
+END;
+$same_launch_retry$;
+RESET ROLE;
+
 DO $immutability$
 DECLARE rejected boolean := false;
 BEGIN
@@ -297,11 +327,11 @@ BEGIN
     RAISE EXCEPTION 'Historical submission NULL snapshot was modified';
   END IF;
   IF (SELECT count(*) FROM public.quiz_launch_question_evaluations
-      WHERE quiz_id='quiz-snapshot' AND student_id='00000000-0000-0000-0000-000000000001') <> 2 THEN
+      WHERE quiz_id='quiz-snapshot' AND student_id='00000000-0000-0000-0000-000000000001') <> 3 THEN
     RAISE EXCEPTION 'Per-launch evaluations were not isolated';
   END IF;
   IF (SELECT count(*) FROM public.quiz_attempts
-      WHERE quiz_id='quiz-snapshot' AND student_id='00000000-0000-0000-0000-000000000001') <> 2 THEN
+      WHERE quiz_id='quiz-snapshot' AND student_id='00000000-0000-0000-0000-000000000001') <> 3 THEN
     RAISE EXCEPTION 'Expected two preserved attempts across L1 and L2';
   END IF;
   IF has_table_privilege('authenticated','public.quiz_launch_question_evaluations','SELECT') THEN
