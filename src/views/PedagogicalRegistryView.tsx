@@ -34,8 +34,8 @@ type FormState = {
 };
 
 const emptyForm: FormState = {
-  resourceId: null, title: '', languageCode: 'it', domainCode: 'GRAM', topicId: '',
-  cefrLevel: 'A1', difficultyCode: 'D1', objectiveCode: 'RECOGNIZE',
+  resourceId: null, title: '', languageCode: '', domainCode: '', topicId: '',
+  cefrLevel: '', difficultyCode: '', objectiveCode: '',
   status: 'draft', quizIds: [], exerciseIds: [], lessonIds: [], tagSlugs: []
 };
 
@@ -58,7 +58,7 @@ function selectedValues(event: React.ChangeEvent<HTMLSelectElement>): string[] {
   return Array.from(event.target.selectedOptions).map(option => option.value);
 }
 
-export const PedagogicalRegistryView: React.FC<{ classes: ClassRoom[] }> = ({ classes }) => {
+export const PedagogicalRegistryView: React.FC<{ classes: ClassRoom[]; isAdmin: boolean }> = ({ classes, isAdmin }) => {
   const [catalog, setCatalog] = useState<RegistryCatalogResponse | null>(null);
   const [options, setOptions] = useState<RegistryEditorOptions | null>(null);
   const [sources, setSources] = useState<{ quizzes: SourceOption[]; exercises: SourceOption[]; lessons: SourceOption[] }>({
@@ -84,6 +84,11 @@ export const PedagogicalRegistryView: React.FC<{ classes: ClassRoom[] }> = ({ cl
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
   const [form, setForm] = useState<FormState | null>(null);
+  const [topicManagerOpen, setTopicManagerOpen] = useState(false);
+  const [topicSaving, setTopicSaving] = useState(false);
+  const [topicDraft, setTopicDraft] = useState({ topicId: '', languageCode: 'it', domainCode: 'GRAM', topicCode: '', label: '' });
+  const [topicError, setTopicError] = useState('');
+  const [topicMessage, setTopicMessage] = useState('');
   const pageSize = 12;
 
   useEffect(() => {
@@ -187,6 +192,46 @@ export const PedagogicalRegistryView: React.FC<{ classes: ClassRoom[] }> = ({ cl
     setForm(current => current ? { ...current, [key]: value } : current);
   };
 
+  const editTopic = (topic: RegistryEditorOptions['topics'][number]) => {
+    setTopicDraft({
+      topicId: topic.id,
+      languageCode: topic.language_code,
+      domainCode: topic.domain_code,
+      topicCode: topic.code,
+      label: topic.label
+    });
+    setTopicError('');
+    setTopicMessage('');
+  };
+
+  const handleTopicSave = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setTopicSaving(true);
+    setTopicError('');
+    setTopicMessage('');
+    try {
+      const topicId = await pedagogicalRegistryService.saveTopic({
+        topicId: topicDraft.topicId || null,
+        languageCode: topicDraft.languageCode,
+        domainCode: topicDraft.domainCode,
+        topicCode: topicDraft.topicCode.trim().toUpperCase(),
+        label: topicDraft.label.trim()
+      });
+      const nextOptions = await pedagogicalRegistryService.getEditorOptions();
+      setOptions(nextOptions);
+      setForm(current => current && (
+        current.topicId === topicDraft.topicId ||
+        (!topicDraft.topicId && !current.topicId && current.languageCode === topicDraft.languageCode && current.domainCode === topicDraft.domainCode)
+      ) ? { ...current, topicId } : current);
+      setTopicDraft(current => ({ ...current, topicId, topicCode: current.topicCode.trim().toUpperCase() }));
+      setTopicMessage(topicDraft.topicId ? 'Libellé du thème mis à jour.' : 'Thème ajouté au référentiel.');
+    } catch (cause) {
+      setTopicError(cause instanceof Error ? cause.message : 'Enregistrement du thème impossible.');
+    } finally {
+      setTopicSaving(false);
+    }
+  };
+
   const handleSave = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!form) return;
@@ -237,7 +282,10 @@ export const PedagogicalRegistryView: React.FC<{ classes: ClassRoom[] }> = ({ cl
           <button type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#d8e6ee] px-3 text-sm font-semibold text-[#0b3c5d] disabled:opacity-50">
             <RefreshCw className="h-4 w-4" /> Actualiser
           </button>
-          <button type="button" onClick={startCreate} disabled={!options} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#072a3f] px-4 text-sm font-bold text-white hover:bg-[#0b3c5d] disabled:opacity-50">
+          {isAdmin && <button type="button" onClick={() => { setTopicError(''); setTopicMessage(''); setTopicDraft({ topicId: '', languageCode: 'it', domainCode: 'GRAM', topicCode: '', label: '' }); setTopicManagerOpen(true); }} disabled={!options} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#d8e6ee] px-3 text-sm font-semibold text-[#0b3c5d] disabled:opacity-50">
+            <Tags className="h-4 w-4" /> Gérer les thèmes
+          </button>}
+          <button type="button" onClick={startCreate} disabled={!options || options.topics.length === 0} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#072a3f] px-4 text-sm font-bold text-white hover:bg-[#0b3c5d] disabled:opacity-50">
             <Plus className="h-4 w-4" /> Nouvelle famille
           </button>
         </div>
@@ -334,6 +382,68 @@ export const PedagogicalRegistryView: React.FC<{ classes: ClassRoom[] }> = ({ cl
           <button type="button" disabled={page >= totalPages || loading} onClick={() => setPage(value => Math.min(totalPages, value + 1))} className="min-h-10 rounded-lg border border-[#d8e6ee] px-3 text-sm font-semibold disabled:opacity-40">Suivant</button>
         </div>
       </div>}
+
+      {topicManagerOpen && options && isAdmin && (
+        <div className="fixed inset-0 z-[85] flex items-end justify-center bg-slate-950/45 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="registry-topics-title">
+          <section className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
+            <header className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-5">
+              <div>
+                <h2 id="registry-topics-title" className="font-bold text-[#072a3f]">Référentiel des thèmes</h2>
+                <p className="text-[11px] text-slate-500">Les codes et rattachements sont immuables ; seul le libellé peut être corrigé.</p>
+              </div>
+              <button type="button" onClick={() => setTopicManagerOpen(false)} aria-label="Fermer la gestion des thèmes" className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+            </header>
+            <div className="min-h-0 space-y-4 overflow-y-auto p-4 sm:p-5">
+              {topicError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{topicError}</p>}
+              {topicMessage && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">{topicMessage}</p>}
+              <form onSubmit={handleTopicSave} className="space-y-3 rounded-xl border border-[#d8e6ee] p-3">
+                <h3 className="text-sm font-bold text-[#072a3f]">{topicDraft.topicId ? 'Corriger un libellé' : 'Ajouter un thème'}</h3>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-semibold text-slate-700">Langue</span>
+                    <select required disabled={Boolean(topicDraft.topicId)} value={topicDraft.languageCode} onChange={event => setTopicDraft(current => ({ ...current, languageCode: event.target.value }))} className="min-h-11 w-full rounded-xl border border-[#d8e6ee] bg-white px-2 text-sm">
+                      <option value="">Choisir</option>{options.languages.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-semibold text-slate-700">Domaine</span>
+                    <select required disabled={Boolean(topicDraft.topicId)} value={topicDraft.domainCode} onChange={event => setTopicDraft(current => ({ ...current, domainCode: event.target.value }))} className="min-h-11 w-full rounded-xl border border-[#d8e6ee] bg-white px-2 text-sm">
+                      <option value="">Choisir</option>{options.domains.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-semibold text-slate-700">Code du thème</span>
+                    <input required disabled={Boolean(topicDraft.topicId)} minLength={2} maxLength={16} pattern="[A-Za-z0-9]{2,16}" value={topicDraft.topicCode} onChange={event => setTopicDraft(current => ({ ...current, topicCode: event.target.value.toUpperCase() }))} placeholder="CODCOI" className="min-h-11 w-full rounded-xl border border-[#d8e6ee] px-3 text-sm uppercase" />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-semibold text-slate-700">Libellé du thème</span>
+                    <input required maxLength={120} value={topicDraft.label} onChange={event => setTopicDraft(current => ({ ...current, label: event.target.value }))} placeholder="Pronoms COD et COI" className="min-h-11 w-full rounded-xl border border-[#d8e6ee] px-3 text-sm" />
+                  </label>
+                </div>
+                <div className="flex flex-wrap justify-end gap-2">
+                  {topicDraft.topicId && <button type="button" onClick={() => setTopicDraft(current => ({ ...current, topicId: '', topicCode: '', label: '' }))} className="min-h-10 rounded-lg border border-[#d8e6ee] px-3 text-xs font-semibold text-[#0b3c5d]">Nouveau thème</button>}
+                  <button type="submit" disabled={topicSaving} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#072a3f] px-4 text-xs font-bold text-white disabled:opacity-50">
+                    {topicSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                    {topicDraft.topicId ? 'Enregistrer le libellé' : 'Ajouter le thème'}
+                  </button>
+                </div>
+              </form>
+              <div className="space-y-2">
+                <h3 className="text-sm font-bold text-[#072a3f]">Thèmes enregistrés ({options.topics.length})</h3>
+                {options.topics.length === 0 ? <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500">Aucun thème n’est encore défini. Ajoutez uniquement des thèmes validés pédagogiquement.</p> : options.topics.map(topic => (
+                  <div key={topic.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-[#072a3f]">{topic.label}</p>
+                      <p className="text-[10px] text-slate-500">{topic.code} · {topic.language_code.toUpperCase()} · {topic.domain_code}</p>
+                    </div>
+                    <button type="button" onClick={() => editTopic(topic)} className="min-h-9 shrink-0 rounded-lg border border-[#d8e6ee] px-3 text-[11px] font-semibold text-[#0b3c5d]">Modifier</button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
 
       {form && options && (
         <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/45 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="registry-editor-title">

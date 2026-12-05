@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'supabase/migrations/20261204220000_p0_08c7_4_pedagogical_registry_editor_options.sql'
+      - 'supabase/migrations/20261205100000_p0_08c8_1_admin_pedagogical_topics.sql'
+      - 'supabase/tests/p0_08c8_1_admin_pedagogical_topics.sql'
       - 'supabase/tests/p0_08c7_2_registry_access_bootstrap.sql'
       - 'supabase/tests/p0_08c7_2_registry_access.sql'
       - 'supabase/tests/p0_08c7_3_registry_write.sql'
@@ -54,3 +56,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204220000_p0_08c7_4_pedagogical_registry_editor_options.sql
       - name: Verify editor options and role restrictions
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c7_4_registry_options.sql
+      - name: Apply administrator topic management
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205100000_p0_08c8_1_admin_pedagogical_topics.sql
+      - name: Verify topic management permissions and immutability
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c8_1_admin_pedagogical_topics.sql
