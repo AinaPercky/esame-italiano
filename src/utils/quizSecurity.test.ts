@@ -451,4 +451,23 @@ describe('non-régression des parcours de quiz publics et authentifiés', () => 
     assert.match(rpcTests, /Anonymous users can submit quiz results using a caller-supplied student ID/);
     assert.match(rpcTests, /has_function_privilege\('anon', 'public\.submit_quiz_submission\(jsonb\)', 'EXECUTE'\)/);
   });
+
+  it('sépare la lecture anonyme des classes des fonctions privées réservées aux comptes authentifiés', () => {
+    const fixMigrationPath = path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261205140000_fix_anon_classes_rls.sql'
+    );
+    const fixMigration = fs.readFileSync(fixMigrationPath, 'utf8');
+    assert.ok(fixMigration.includes('CREATE POLICY classes_read_available_anon'));
+    assert.ok(fixMigration.includes('ON public.classes FOR SELECT TO anon'));
+    assert.ok(fixMigration.includes('USING (archived_at IS NULL)'));
+    assert.ok(fixMigration.includes('CREATE POLICY classes_read_available\nON public.classes FOR SELECT TO authenticated'));
+
+    const importSectionStart = serviceSource.indexOf('public async importFromSupabase()');
+    const importSection = serviceSource.slice(importSectionStart);
+    assert.ok(importSection.includes('isAnonClassesPermissionError'));
+    assert.ok(importSection.includes('!isAuthenticated'));
+    assert.ok(importSection.includes("throw new Error(`Classes: ${errC.message}`)"));
+  });
 });
+

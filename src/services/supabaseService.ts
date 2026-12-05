@@ -2097,7 +2097,7 @@ class SupabaseService {
       this.quizSecurityWarning = null;
       this.antiCheatMigrationWarning = null;
       const { data: authData } = await client.auth.getUser();
-      this.lastImportedAuthKey = authData.user?.id || 'anon';
+      const targetAuthKey = authData.user?.id || 'anon';
       const isAuthenticated = Boolean(authData.user);
       let isTeacher = false;
       let missingQuizSecurityRpc = false;
@@ -2197,7 +2197,18 @@ class SupabaseService {
         appSettingsRequest
       ]);
 
-      if (errC) throw new Error(`Classes: ${errC.message}`);
+      let safeClassesData = classesData;
+      if (errC) {
+        const isAnonClassesPermissionError =
+          !isAuthenticated &&
+          (errC.code === '42501' || /permission denied/i.test(errC.message || ''));
+        if (isAnonClassesPermissionError) {
+          console.warn('[Supabase] Liste publique des classes indisponible avant connexion :', errC.message);
+          safeClassesData = [];
+        } else {
+          throw new Error(`Classes: ${errC.message}`);
+        }
+      }
       if (errS) throw new Error(`Students: ${errS.message}`);
       if (errE) throw new Error(`Exams: ${errE.message}`);
       if (errOEC) throw new Error(`Affectations des examens oraux: ${errOEC.message}`);
@@ -2241,7 +2252,7 @@ class SupabaseService {
       if (errQS) throw new Error(`Résultats des quiz (migration requise si la table est absente) : ${errQS.message}`);
       if (errEnrollments) throw new Error(`Inscriptions aux classes : ${errEnrollments.message}`);
 
-      const classes: ClassRoom[] = (classesData || []).map(c => ({
+      const classes: ClassRoom[] = (safeClassesData || []).map(c => ({
         id: c.id,
         name: c.name,
         enrollment_mode: c.enrollment_mode || 'approval',
@@ -2446,6 +2457,7 @@ class SupabaseService {
           : { ...DEFAULT_ANTI_CHEAT_SETTINGS };
       }
 
+      this.lastImportedAuthKey = targetAuthKey;
       return {
         success: true,
         message: `Import Supabase réussi : ${classes.length} classes, ${students.length} profils visibles, ${exams.length} examens, ${quizzes.length} quiz et ${quizSubmissions.length} résultats récupérés.${isTeacher ? '' : isAuthenticated ? ' Les données élèves sont limitées au profil et aux classes autorisées.' : ' Aucune donnée scolaire privée n’a été chargée.'}`,
