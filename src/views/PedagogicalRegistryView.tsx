@@ -219,9 +219,10 @@ export const PedagogicalRegistryView: React.FC<{ classes: ClassRoom[]; isAdmin: 
       });
       const nextOptions = await pedagogicalRegistryService.getEditorOptions();
       setOptions(nextOptions);
-      setForm(current => current && current.languageCode === topicDraft.languageCode && current.domainCode === topicDraft.domainCode
-        ? { ...current, topicId }
-        : current);
+      setForm(current => current && (
+        current.topicId === topicDraft.topicId ||
+        (!topicDraft.topicId && !current.topicId && current.languageCode === topicDraft.languageCode && current.domainCode === topicDraft.domainCode)
+      ) ? { ...current, topicId } : current);
       setTopicDraft(current => ({ ...current, topicId, topicCode: current.topicCode.trim().toUpperCase() }));
       setTopicMessage(topicDraft.topicId ? 'Libellé du thème mis à jour.' : 'Thème ajouté au référentiel.');
     } catch (cause) {
