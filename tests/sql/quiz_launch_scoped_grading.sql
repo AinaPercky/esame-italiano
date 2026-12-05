@@ -332,7 +332,7 @@ BEGIN
   END IF;
   IF (SELECT count(*) FROM public.quiz_attempts
       WHERE quiz_id='quiz-snapshot' AND student_id='00000000-0000-0000-0000-000000000001') <> 3 THEN
-    RAISE EXCEPTION 'Expected two preserved attempts across L1 and L2';
+    RAISE EXCEPTION 'Expected three attempts across L1, L2 and same-launch retry';
   END IF;
   IF has_table_privilege('authenticated','public.quiz_launch_question_evaluations','SELECT') THEN
     RAISE EXCEPTION 'Students can read the private launch evaluation table';
