@@ -156,8 +156,8 @@ END;
 $$;
 RESET ROLE;
 
--- Students retain published access through any active enrollment, while global
--- published lessons without class assignments remain available to everyone.
+-- Students can access published lessons only through an active class enrollment
+-- matching at least one explicit lesson_class_assignments row.
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
 SELECT set_config('request.jwt.claim.role','authenticated',false);
@@ -167,12 +167,12 @@ DO $$
 DECLARE v_count integer;
 BEGIN
  SELECT count(*) INTO v_count FROM public.lessons;
- IF v_count <> 3 THEN
-   RAISE EXCEPTION 'Student A should see lesson A, A+B and global; saw %',v_count;
+ IF v_count <> 2 THEN
+   RAISE EXCEPTION 'Student A should see only lessons A and A+B; saw %',v_count;
  END IF;
  SELECT count(*) INTO v_count FROM public.lesson_blocks;
- IF v_count <> 3 THEN
-   RAISE EXCEPTION 'Student A should see blocks for A, A+B and global; saw %',v_count;
+ IF v_count <> 2 THEN
+   RAISE EXCEPTION 'Student A should see blocks only for lessons A and A+B; saw %',v_count;
  END IF;
  SELECT count(*) INTO v_count FROM public.lesson_class_assignments;
  IF v_count <> 3 THEN
@@ -182,12 +182,18 @@ BEGIN
  IF v_count <> 1 THEN
    RAISE EXCEPTION 'Student A should read only their own progress; saw %',v_count;
  END IF;
- IF NOT private.lesson_is_available_to_current_user('30000000-0000-0000-0000-000000000004') THEN
-   RAISE EXCEPTION 'Global published lesson must remain available to students.';
+ IF private.lesson_is_available_to_current_user('30000000-0000-0000-0000-000000000004') THEN
+   RAISE EXCEPTION 'Published lesson without a class assignment must not be available to students.';
  END IF;
  IF private.lesson_is_available_to_current_user('30000000-0000-0000-0000-000000000008') THEN
    RAISE EXCEPTION 'Unassigned draft lesson must not be available to students.';
  END IF;
+ BEGIN
+   INSERT INTO public.lesson_progress(user_id,lesson_id,status)
+   VALUES (auth.uid(),'30000000-0000-0000-0000-000000000004','started');
+   RAISE EXCEPTION 'Student unexpectedly wrote progress for a published lesson without a class assignment.';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
  BEGIN
    INSERT INTO public.lesson_progress(user_id,lesson_id,status)
    VALUES (auth.uid(),'30000000-0000-0000-0000-000000000008','started');
@@ -209,7 +215,7 @@ END;
 $$;
 RESET ROLE;
 
--- Anonymous users retain only globally published lessons; assigned lessons stay private.
+-- Anonymous users cannot access lessons: publication alone is not sufficient.
 SET ROLE anon;
 SELECT set_config('request.jwt.claim.sub','',false);
 SELECT set_config('request.jwt.claim.role','anon',false);
@@ -218,8 +224,8 @@ DO $$
 DECLARE v_count integer;
 BEGIN
  SELECT count(*) INTO v_count FROM public.lessons;
- IF v_count <> 1 THEN
-   RAISE EXCEPTION 'Anonymous users should see only the global published lesson; saw %',v_count;
+ IF v_count <> 0 THEN
+   RAISE EXCEPTION 'Anonymous users must not see class-scoped lessons; saw %',v_count;
  END IF;
 END;
 $$;
