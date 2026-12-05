@@ -31,7 +31,7 @@ BEGIN
   INSERT INTO public.pedagogical_resource_quizzes VALUES
     (v_family_mixed,'quiz-class-a'),
     (v_family_quiz_b,'quiz-class-b'),
-    (v_family_draft,'quiz-class-a');
+    (v_family_draft,'quiz-class-a-draft');
   INSERT INTO public.pedagogical_resource_exercises VALUES
     (v_family_mixed,'20000000-0000-0000-0000-000000000001');
   INSERT INTO public.pedagogical_resource_lessons VALUES
