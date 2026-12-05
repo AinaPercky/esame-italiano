@@ -3,7 +3,7 @@ on:
   pull_request:
     paths:
       - 'supabase/migrations/20261204110000_p0_08c4_staff_roles_class_assignments.sql'
-      - 'supabase/migrations/20261204180000_p0_08c6_1_current_staff_context.sql'
+      - 'supabase/migrations/20261204185000_p0_08c6_1_current_staff_context.sql'
       - 'supabase/migrations/20261204190000_p0_08c6_4_admin_staff_management.sql'
       - 'supabase/tests/p0_08c4_auth_bootstrap.sql'
       - 'supabase/tests/p0_08c6_4_staff_management.sql'
@@ -46,7 +46,7 @@ jobs:
       - name: Apply server-authoritative roles and assignments
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204110000_p0_08c4_staff_roles_class_assignments.sql
       - name: Apply staff context RPC
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204180000_p0_08c6_1_current_staff_context.sql
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204185000_p0_08c6_1_current_staff_context.sql
       - name: Apply admin staff management RPCs
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204190000_p0_08c6_4_admin_staff_management.sql
       - name: Verify account lookup, directory, class grants and role revocation
