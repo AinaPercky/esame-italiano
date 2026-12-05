@@ -34,8 +34,8 @@ type FormState = {
 };
 
 const emptyForm: FormState = {
-  resourceId: null, title: '', languageCode: 'it', domainCode: 'GRAM', topicId: '',
-  cefrLevel: 'A1', difficultyCode: 'D1', objectiveCode: 'RECOGNIZE',
+  resourceId: null, title: '', languageCode: '', domainCode: '', topicId: '',
+  cefrLevel: '', difficultyCode: '', objectiveCode: '',
   status: 'draft', quizIds: [], exerciseIds: [], lessonIds: [], tagSlugs: []
 };
 
@@ -58,7 +58,7 @@ function selectedValues(event: React.ChangeEvent<HTMLSelectElement>): string[] {
   return Array.from(event.target.selectedOptions).map(option => option.value);
 }
 
-export const PedagogicalRegistryView: React.FC<{ classes: ClassRoom[] }> = ({ classes }) => {
+export const PedagogicalRegistryView: React.FC<{ classes: ClassRoom[]; isAdmin: boolean }> = ({ classes, isAdmin }) => {
   const [catalog, setCatalog] = useState<RegistryCatalogResponse | null>(null);
   const [options, setOptions] = useState<RegistryEditorOptions | null>(null);
   const [sources, setSources] = useState<{ quizzes: SourceOption[]; exercises: SourceOption[]; lessons: SourceOption[] }>({
@@ -84,6 +84,11 @@ export const PedagogicalRegistryView: React.FC<{ classes: ClassRoom[] }> = ({ cl
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
   const [form, setForm] = useState<FormState | null>(null);
+  const [topicManagerOpen, setTopicManagerOpen] = useState(false);
+  const [topicSaving, setTopicSaving] = useState(false);
+  const [topicDraft, setTopicDraft] = useState({ topicId: '', languageCode: 'it', domainCode: 'GRAM', topicCode: '', label: '' });
+  const [topicError, setTopicError] = useState('');
+  const [topicMessage, setTopicMessage] = useState('');
   const pageSize = 12;
 
   useEffect(() => {
@@ -237,7 +242,10 @@ export const PedagogicalRegistryView: React.FC<{ classes: ClassRoom[] }> = ({ cl
           <button type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#d8e6ee] px-3 text-sm font-semibold text-[#0b3c5d] disabled:opacity-50">
             <RefreshCw className="h-4 w-4" /> Actualiser
           </button>
-          <button type="button" onClick={startCreate} disabled={!options} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#072a3f] px-4 text-sm font-bold text-white hover:bg-[#0b3c5d] disabled:opacity-50">
+          {isAdmin && <button type="button" onClick={() => { setTopicError(''); setTopicMessage(''); setTopicManagerOpen(true); }} disabled={!options} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#d8e6ee] px-3 text-sm font-semibold text-[#0b3c5d] disabled:opacity-50">
+            <Tags className="h-4 w-4" /> Gérer les thèmes
+          </button>}
+          <button type="button" onClick={startCreate} disabled={!options || options.topics.length === 0} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#072a3f] px-4 text-sm font-bold text-white hover:bg-[#0b3c5d] disabled:opacity-50">
             <Plus className="h-4 w-4" /> Nouvelle famille
           </button>
         </div>
