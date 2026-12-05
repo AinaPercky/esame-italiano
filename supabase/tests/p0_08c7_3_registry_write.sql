@@ -20,23 +20,24 @@ SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002'
 SELECT set_config('request.jwt.claim.role','authenticated',false);
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000002","role":"authenticated"}',false);
 DO $$
-DECLARE v_topic uuid; v_id uuid; v_result jsonb;
+DECLARE v_topic uuid; v_id uuid; v_result jsonb; v_item jsonb;
 BEGIN
   v_topic := current_setting('p0_08c7_3.topic_id')::uuid;
   v_id := public.save_pedagogical_resource(
     NULL,'Famille professeur','it','GRAM',v_topic,'A1','D1','RECOGNIZE','draft',
     '{"quiz_ids":["quiz-class-a-second"]}'::jsonb,ARRAY['test-write']
   );
-  IF NOT EXISTS (
-    SELECT 1 FROM public.pedagogical_resource_quizzes
-    WHERE resource_id=v_id AND quiz_id='quiz-class-a-second'
+  v_result := public.get_pedagogical_resource_catalog(1,100,'{"search":"Famille professeur"}'::jsonb);
+  SELECT item INTO v_item FROM jsonb_array_elements(v_result->'items') item;
+  IF v_item IS NULL OR NOT EXISTS (
+    SELECT 1 FROM jsonb_array_elements(v_item->'resource_links') link
+    WHERE link->>'id'='quiz-class-a-second'
   ) THEN
     RAISE EXCEPTION 'Teacher-created family did not retain its quiz link.';
   END IF;
   IF NOT EXISTS (
-    SELECT 1 FROM public.pedagogical_resource_tags rt
-    JOIN public.pedagogical_tags t ON t.id=rt.tag_id
-    WHERE rt.resource_id=v_id AND t.slug='test-write'
+    SELECT 1 FROM jsonb_array_elements(v_item->'tags') tag
+    WHERE tag->>'slug'='test-write'
   ) THEN
     RAISE EXCEPTION 'Teacher-created family did not retain its tag.';
   END IF;
@@ -45,13 +46,14 @@ BEGIN
   PERFORM public.save_pedagogical_resource(
     v_id,'Famille professeur modifiée','it','GRAM',v_topic,'A1','D2','APPLY','active',NULL,NULL
   );
-  IF NOT EXISTS (
-    SELECT 1 FROM public.pedagogical_resource_quizzes
-    WHERE resource_id=v_id AND quiz_id='quiz-class-a-second'
+  v_result := public.get_pedagogical_resource_catalog(1,100,'{"search":"Famille professeur modifiée"}'::jsonb);
+  SELECT item INTO v_item FROM jsonb_array_elements(v_result->'items') item;
+  IF v_item IS NULL OR NOT EXISTS (
+    SELECT 1 FROM jsonb_array_elements(v_item->'resource_links') link
+    WHERE link->>'id'='quiz-class-a-second'
   ) OR NOT EXISTS (
-    SELECT 1 FROM public.pedagogical_resource_tags rt
-    JOIN public.pedagogical_tags t ON t.id=rt.tag_id
-    WHERE rt.resource_id=v_id AND t.slug='test-write'
+    SELECT 1 FROM jsonb_array_elements(v_item->'tags') tag
+    WHERE tag->>'slug'='test-write'
   ) THEN
     RAISE EXCEPTION 'Metadata-only update unexpectedly replaced links or tags.';
   END IF;
@@ -69,7 +71,7 @@ END;
 $$;
 RESET ROLE;
 
--- Student cannot use the staff write RPC even though the RPC is executable by
+-- Student cannot use the staff write RPC even though it is executable by
 -- authenticated users as a group.
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
@@ -97,17 +99,16 @@ SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001'
 SELECT set_config('request.jwt.claim.role','authenticated',false);
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}',false);
 DO $$
-DECLARE v_topic uuid; v_id uuid;
+DECLARE v_topic uuid; v_id uuid; v_result jsonb; v_item jsonb;
 BEGIN
-  SELECT id INTO v_topic FROM public.pedagogical_topics WHERE topic_code='WRITE';
+  v_topic := current_setting('p0_08c7_3.topic_id')::uuid;
   v_id := public.save_pedagogical_resource(
     NULL,'Famille administrateur','it','GRAM',v_topic,NULL,NULL,NULL,'draft',
     '{}'::jsonb,ARRAY[]::text[]
   );
-  IF NOT EXISTS (
-    SELECT 1 FROM public.pedagogical_resources
-    WHERE id=v_id AND resource_code='IT-GRAM-WRITE-NC-001'
-  ) THEN
+  v_result := public.get_pedagogical_resource_catalog(1,100,'{"search":"Famille administrateur"}'::jsonb);
+  SELECT item INTO v_item FROM jsonb_array_elements(v_result->'items') item;
+  IF v_item IS NULL OR v_item->>'resource_code' IS DISTINCT FROM 'IT-GRAM-WRITE-NC-001' THEN
     RAISE EXCEPTION 'Administrator family creation or NC code generation failed.';
   END IF;
 END;
