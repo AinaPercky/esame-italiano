@@ -45,3 +45,30 @@ Ces observations sont des **alertes de revue**, pas des décisions de fusion. Le
 - Aucun thème, niveau, objectif, domaine ou code de famille attribué.
 
 **Conclusion :** l'inventaire de validation reste exploitable comme base de travail : ses 106 références correspondent aux ressources vivantes de production au moment du contrôle. La prochaine étape métier est la revue par un enseignant des trois cas de titres identiques, puis la validation des thèmes et objectifs avant tout rattachement.
+
+
+## 5. Comparaison approfondie des deux paires de quiz au titre identique
+
+Une comparaison SQL des tableaux de questions, dans leur ordre d'origine et après retrait du seul champ technique `id` de chaque question, donne les résultats suivants :
+
+| Paire | Questions par quiz | Contenu identique hors IDs techniques ? | Positions différentes |
+|---|---:|---|---:|
+| La cucina e le ricette | 10 / 10 | Oui | 0 |
+| Pronomi COD/COI (presente) – Esercizio 3 | 30 / 30 | Oui | 0 |
+
+Il s'agit donc de deux paires de contenus de questions identiques au moment du contrôle, et non de simples titres similaires. Les identifiants de quiz et les identifiants internes des questions restent distincts.
+
+### État opérationnel observé
+
+| Ressource | Statut | Tentatives | Soumissions | Lancements enregistrés | Affectation |
+|---|---|---:|---:|---:|---|
+| Cuisine — quiz A | closed | 0 | 0 | 0 | Classe A |
+| Cuisine — quiz B | launched | 0 | 0 | 0 | Classe B |
+| COD/COI — quiz A | draft | 0 | 0 | 0 | Même classe |
+| COD/COI — quiz B | draft | 0 | 0 | 0 | Même classe |
+
+Les deux quiz de cuisine sont associés à des classes différentes et portent des statuts différents. Même si leurs questions sont identiques, il ne faut donc ni supprimer ni remplacer l'un par l'autre sans décision explicite de l'enseignant et vérification des autres dépendances (liens, historiques, publications et éventuelles références externes).
+
+Les deux quiz COD/COI sont des brouillons associés à la même classe, sans tentative, soumission ou lancement enregistré au moment du contrôle. Ils constituent les meilleurs candidats à une revue humaine de doublon, mais leur fusion ou suppression n'est pas autorisée par cet audit. Le maintien de deux IDs indépendants reste la règle jusqu'à décision explicite.
+
+**Précaution :** l'absence de lignes dans les tables de tentatives, soumissions et lancements vérifiées ne prouve pas à elle seule l'absence de toute référence applicative ou historique externe. Aucune opération destructive ne doit en découler.
