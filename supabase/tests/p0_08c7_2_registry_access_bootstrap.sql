@@ -114,7 +114,8 @@ INSERT INTO private.teacher_class_assignments VALUES
 
 INSERT INTO public.quizzes(id,is_public,public_id,status,class_id,class_ids) VALUES
  ('quiz-class-a',false,NULL,'launched','10000000-0000-0000-0000-000000000001',ARRAY['10000000-0000-0000-0000-000000000001']),
- ('quiz-class-b',false,NULL,'launched','10000000-0000-0000-0000-000000000002',ARRAY['10000000-0000-0000-0000-000000000002']);
+ ('quiz-class-b',false,NULL,'launched','10000000-0000-0000-0000-000000000002',ARRAY['10000000-0000-0000-0000-000000000002']),
+ ('quiz-class-a-draft',false,NULL,'launched','10000000-0000-0000-0000-000000000001',ARRAY['10000000-0000-0000-0000-000000000001']);
 INSERT INTO public.exercises(id,status) VALUES
  ('20000000-0000-0000-0000-000000000001','published');
 INSERT INTO public.exercise_class_assignments VALUES
