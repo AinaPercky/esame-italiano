@@ -441,7 +441,8 @@ describe('non-régression des parcours de quiz publics et authentifiés', () => 
 
   it('préserve les soumissions de quiz des élèves authentifiés', () => {
     assert.ok(serviceSource.includes("client.rpc('submit_quiz_submission'"));
-    assert.ok(serviceSource.includes("client.rpc('submit_quiz_presence_submission'"));
+    assert.ok(serviceSource.includes("client.rpc('submit_quiz_presence_submission_for_launch'"));
+    assert.ok(serviceSource.includes("if (!submission.launch_id)"));
     assert.match(rpcTests, /Authenticated students cannot submit standard quiz results/);
     assert.match(rpcTests, /Authenticated students cannot submit attendance-controlled quiz results/);
   });
