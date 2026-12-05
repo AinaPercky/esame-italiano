@@ -63,6 +63,17 @@ BEGIN
     RAISE EXCEPTION 'Thème pédagogique introuvable ou incompatible avec la langue et le domaine.' USING ERRCODE='22023';
   END IF;
 
+  IF NOT EXISTS (SELECT 1 FROM public.pedagogical_languages l WHERE l.code=p_language_code AND l.is_active)
+     OR NOT EXISTS (SELECT 1 FROM public.pedagogical_domains d WHERE d.code=p_domain_code AND d.is_active) THEN
+    RAISE EXCEPTION 'Langue ou domaine inactif.' USING ERRCODE='22023';
+  END IF;
+  IF p_objective_code IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM public.pedagogical_objectives o
+    WHERE o.code=p_objective_code AND o.is_active
+  ) THEN
+    RAISE EXCEPTION 'Objectif pédagogique inconnu ou inactif.' USING ERRCODE='22023';
+  END IF;
+
   IF p_links IS NOT NULL THEN
     IF jsonb_typeof(p_links) <> 'object' THEN
       RAISE EXCEPTION 'Les liaisons doivent être un objet JSON.' USING ERRCODE='22023';
