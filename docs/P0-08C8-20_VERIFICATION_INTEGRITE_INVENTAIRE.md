@@ -120,3 +120,18 @@ Les deux soumissions du quiz sont datées du 3 novembre 2026 et associées à la
 - Le fait que la leçon ait deux progressions démarrées mais aucune affectation enregistrée mérite un audit technique séparé des règles d'accès et de progression ; ce constat n'autorise pas à corriger les lignes directement.
 
 Le rapport reste strictement documentaire : toutes les vérifications de cette section ont été faites en lecture seule.
+
+
+## 7. Vérification de la cohérence des progressions et des accès
+
+Les deux lignes de `lesson_progress` de la leçon ont des dates `updated_at` du 3 novembre 2026. Elles sont antérieures à la migration de périmètre du 4 décembre 2026 ; elles constituent donc des traces historiques et ne prouvent pas un accès indu après cette migration.
+
+La lecture du code et de la politique RLS a néanmoins révélé un défaut de garde : pour les étudiants, `private.lesson_is_available_to_current_user` renvoyait `true` pour toute leçon sans affectation, sans contrôler son statut. Les politiques INSERT/UPDATE de `lesson_progress` réutilisent cette fonction. Une leçon brouillon non affectée pouvait donc être considérée comme disponible par cette vérification, même si la politique de lecture de `lessons` ne permettait pas d'en lire le contenu.
+
+Un correctif ciblé est préparé dans la PR **#277** : les étudiants et visiteurs anonymes ne pourront accéder qu'aux leçons publiées ; les enseignants et administrateurs conservent la gestion des brouillons selon leurs droits ; les leçons publiées sans affectation restent globalement accessibles. Un test PostgreSQL isolé couvre explicitement le brouillon global.
+
+- Aucune progression historique n'est supprimée ou réécrite.
+- La migration corrective n'a pas été appliquée à la production.
+- La PR #277 doit passer les vérifications CI et être revue avant fusion ; l'application de sa migration en production nécessitera une autorisation distincte.
+
+**État du constat :** confirmé dans le code et les politiques existantes ; correction proposée, non encore déployée.
