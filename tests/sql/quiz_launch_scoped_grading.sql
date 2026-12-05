@@ -315,6 +315,24 @@ $immutability$;
 
 DO $assertions$
 BEGIN
+  IF (SELECT questions_snapshot -> 0 ->> 'correct_answer'
+      FROM public.quiz_launches WHERE id=current_setting('test.launch1')::uuid) <> 'A'
+     OR (SELECT total_points_snapshot FROM public.quiz_launches
+         WHERE id=current_setting('test.launch1')::uuid) <> 20 THEN
+    RAISE EXCEPTION 'L1 did not preserve question A and denominator 20';
+  END IF;
+  IF (SELECT questions_snapshot -> 0 ->> 'correct_answer'
+      FROM public.quiz_launches WHERE id=current_setting('test.launch2')::uuid) <> 'B'
+     OR (SELECT total_points_snapshot FROM public.quiz_launches
+         WHERE id=current_setting('test.launch2')::uuid) <> 50 THEN
+    RAISE EXCEPTION 'L2 did not capture question B and denominator 50';
+  END IF;
+  IF (SELECT questions_snapshot -> 0 ->> 'correct_answer'
+      FROM public.quiz_submissions WHERE quiz_id='quiz-snapshot' AND attempt_number=1) <> 'A'
+     OR (SELECT questions_snapshot -> 0 ->> 'correct_answer'
+         FROM public.quiz_submissions WHERE quiz_id='quiz-snapshot' AND attempt_number=2) <> 'B' THEN
+    RAISE EXCEPTION 'Submission snapshots do not match their exact launch versions';
+  END IF;
   IF (SELECT questions_snapshot FROM public.quiz_launches
       WHERE id='00000000-0000-0000-0000-000000000090') IS NOT NULL THEN
     RAISE EXCEPTION 'Historical launch NULL snapshot was modified';
