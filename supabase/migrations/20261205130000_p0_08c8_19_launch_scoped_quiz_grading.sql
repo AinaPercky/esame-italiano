@@ -218,6 +218,7 @@ AS $function$
 DECLARE
   v_student text := public.quiz_current_student_id();
   v_launch_id uuid := nullif(p_submission ->> 'launch_id', '')::uuid;
+  v_quiz_id text;
   v_quiz public.quizzes%ROWTYPE;
   v_participant public.quiz_participants%ROWTYPE;
   v_launch public.quiz_launches%ROWTYPE;
@@ -243,21 +244,30 @@ BEGIN
     RAISE EXCEPTION 'Identifiant de lancement obligatoire.';
   END IF;
 
-  SELECT * INTO v_launch
+  -- Lock order is quiz then launch, matching teacher close/relaunch RPCs.
+  -- This avoids a launch->quiz / quiz->launch deadlock during concurrent closure.
+  SELECT quiz_id INTO v_quiz_id
   FROM public.quiz_launches
-  WHERE id = v_launch_id
-  FOR UPDATE;
-  IF NOT FOUND OR v_launch.status <> 'launched' THEN
-    RAISE EXCEPTION 'Ce lancement est clôturé ou indisponible.';
+  WHERE id = v_launch_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Ce lancement est introuvable.';
   END IF;
 
   SELECT * INTO v_quiz
   FROM public.quizzes
-  WHERE id = v_launch.quiz_id
+  WHERE id = v_quiz_id
   FOR UPDATE;
   IF NOT FOUND OR v_quiz.status <> 'launched'
      OR v_quiz.is_public IS TRUE THEN
     RAISE EXCEPTION 'Quiz privé avec lancement et présence requis.';
+  END IF;
+
+  SELECT * INTO v_launch
+  FROM public.quiz_launches
+  WHERE id = v_launch_id
+  FOR UPDATE;
+  IF NOT FOUND OR v_launch.quiz_id <> v_quiz.id OR v_launch.status <> 'launched' THEN
+    RAISE EXCEPTION 'Ce lancement est clôturé ou indisponible.';
   END IF;
 
   SELECT * INTO v_participant
