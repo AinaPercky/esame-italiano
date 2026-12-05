@@ -1793,6 +1793,18 @@ class SupabaseService {
     return data as { correct: boolean; points: number; maxPoints: number; expected: string; studentAnswer: string };
   }
 
+  public async evaluateQuizLaunchQuestion(launchId: string, questionId: string, answer: string): Promise<{
+    correct: boolean; points: number; maxPoints: number; expected: string; studentAnswer: string; explanation?: string;
+  }> {
+    const client = this.getClient();
+    if (!client) throw new Error('Supabase est requis pour corriger une réponse.');
+    const { data, error } = await client.rpc('evaluate_quiz_launch_question', {
+      p_launch_id: launchId, p_question_id: questionId, p_answer: answer
+    });
+    if (error) throw new Error(`Correction du lancement du quiz : ${error.message}`);
+    return data as { correct: boolean; points: number; maxPoints: number; expected: string; studentAnswer: string; explanation?: string };
+  }
+
   public async evaluatePublicQuizAnswers(publicId: string, answers: Record<string, string>): Promise<{
     rawScore: number;
     maxScore: number;
@@ -1838,9 +1850,10 @@ class SupabaseService {
   public async submitQuizPresenceSubmission(submission: QuizSubmission): Promise<QuizSubmission> {
     const client = this.getClient();
     if (!client) throw new Error('Supabase est requis pour soumettre ce quiz.');
-    const { data, error } = await client.rpc('submit_quiz_presence_submission', {
+    if (!submission.launch_id) throw new Error('Identifiant du lancement manquant pour cette soumission.');
+    const { data, error } = await client.rpc('submit_quiz_presence_submission_for_launch', {
       p_submission: {
-        id: submission.id, quiz_id: submission.quiz_id, student_name: submission.student_name,
+        id: submission.id, quiz_id: submission.quiz_id, launch_id: submission.launch_id, student_name: submission.student_name,
         student_number: submission.student_number || null, class_id: submission.class_id,
         class_name: submission.class_name || null, started_at: submission.started_at,
         answers: submission.answers || {}, status: submission.status

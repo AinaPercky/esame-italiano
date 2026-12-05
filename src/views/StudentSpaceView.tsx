@@ -254,6 +254,8 @@ export const StudentSpaceView: React.FC<StudentSpaceViewProps> = ({
 
   // Quiz en cours de composition - Défilement Question par Question
   const [activeQuiz, setActiveQuiz] = useState<Quiz | null>(null);
+  // Identifies the exact server-side launch that owns this active exam session.
+  const [activeQuizLaunchId, setActiveQuizLaunchId] = useState<string | null>(null);
   const [presenceInitialization, setPresenceInitialization] = useState<PresenceInitializationState | null>(null);
   const [presenceInitSecondsRemaining, setPresenceInitSecondsRemaining] = useState(QUIZ_PRESENCE_INITIALIZATION_SECONDS);
   const [presenceStartError, setPresenceStartError] = useState<string | null>(null);
@@ -400,14 +402,15 @@ export const StudentSpaceView: React.FC<StudentSpaceViewProps> = ({
     quizAnswersRef.current = updatedAnswers;
     setQuizAnswers(updatedAnswers);
     if (activeQuiz && !isPracticeMode) {
-      const draftId = 'student_quiz_draft_' + getStudentQueryInfo().stId + '_' + activeQuiz.id;
+      const draftId = 'student_quiz_draft_' + getStudentQueryInfo().stId + '_' + activeQuiz.id
+        + (activeQuizLaunchId ? '_launch_' + activeQuizLaunchId : '');
       const write = quizDraftQueueRef.current.catch(() => undefined).then(() =>
         saveWrittenExamDraft(draftId, updatedAnswers, currentQuestionIndex)
       );
       quizDraftQueueRef.current = write;
       void write.catch((e) => setQuizSubmissionError(e instanceof Error ? e.message : 'La sauvegarde locale du quiz a échoué.'));
     }
-  }, [activeQuiz, currentQuestionIndex, isPracticeMode, currentUser.id, currentUser.student_id, studentRecord?.id]);
+  }, [activeQuiz, activeQuizLaunchId, currentQuestionIndex, isPracticeMode, currentUser.id, currentUser.student_id, studentRecord?.id]);
 
   const loadData = () => {
     // Synchroniser avec dataService
@@ -695,8 +698,9 @@ export const StudentSpaceView: React.FC<StudentSpaceViewProps> = ({
     return () => clearInterval(fbTimer);
   }, [incorrectFeedback?.isOpen]);
 
-  const startQuizSession = async (quiz: Quiz, practiceMode: boolean, retryAttempt = false) => {
+  const startQuizSession = async (quiz: Quiz, practiceMode: boolean, retryAttempt = false, launchId?: string) => {
     primeTimerAudio();
+    setActiveQuizLaunchId(launchId || null);
     setIsRetryAttempt(retryAttempt);
     quizSubmissionLockRef.current = false;
     setIsSubmitting(false);
@@ -711,7 +715,8 @@ export const StudentSpaceView: React.FC<StudentSpaceViewProps> = ({
     let restoredAnswers: Record<string, string> = {};
     quizDraftQueueRef.current = Promise.resolve();
     if (!practiceMode) {
-      const draftId = 'student_quiz_draft_' + getStudentQueryInfo().stId + '_' + quiz.id;
+      const draftId = 'student_quiz_draft_' + getStudentQueryInfo().stId + '_' + quiz.id
+        + (launchId ? '_launch_' + launchId : '');
       try {
         if (retryAttempt) {
           await deleteWrittenExamDraft(draftId);
@@ -777,7 +782,7 @@ export const StudentSpaceView: React.FC<StudentSpaceViewProps> = ({
         const launchQuiz = active.launch.questions_snapshot?.length
           ? { ...quiz, questions: active.launch.questions_snapshot }
           : quiz;
-        startQuizSession(launchQuiz, false, presenceInitialization.retryAuthorized === true);
+        startQuizSession(launchQuiz, false, presenceInitialization.retryAuthorized === true, launchId);
       } catch (error) {
         setPresenceInitialization(null);
         setPresenceStartError(error instanceof Error ? error.message : 'Impossible de démarrer ce quiz.');
@@ -885,6 +890,7 @@ export const StudentSpaceView: React.FC<StudentSpaceViewProps> = ({
   const handleExitTutorial = () => {
     if (!isPracticeMode) return;
     setActiveQuiz(null);
+    setActiveQuizLaunchId(null);
     setIsPracticeMode(false);
     setCurrentQuestionIndex(0);
     quizAnswersRef.current = {};
@@ -973,7 +979,9 @@ export const StudentSpaceView: React.FC<StudentSpaceViewProps> = ({
     try {
       const feedback = activeQuiz.is_public && activeQuiz.public_id
         ? (await supabaseService.evaluatePublicQuizAnswers(activeQuiz.public_id, { [currentQ.id]: studentAns })).feedback[currentQ.id]
-        : await supabaseService.evaluateQuizQuestion(activeQuiz.id, currentQ.id, studentAns);
+        : activeQuizLaunchId
+          ? await supabaseService.evaluateQuizLaunchQuestion(activeQuizLaunchId, currentQ.id, studentAns)
+          : await supabaseService.evaluateQuizQuestion(activeQuiz.id, currentQ.id, studentAns);
       if (!feedback) throw new Error('Le serveur n’a retourné aucune correction pour cette question.');
       if (feedback.correct) {
         advanceToNextQuestion(updatedAnswers);
@@ -1053,6 +1061,7 @@ export const StudentSpaceView: React.FC<StudentSpaceViewProps> = ({
     setLastSubmissionResult(null);
     setQuizSubmissionError(null);
     setActiveQuiz(null);
+    setActiveQuizLaunchId(null);
     setCurrentQuestionIndex(0);
     setQuestionSecondsRemaining(0);
     setQuizSecondsRemaining(0);
@@ -1091,12 +1100,16 @@ export const StudentSpaceView: React.FC<StudentSpaceViewProps> = ({
         answersToSubmit,
         isAutoTimeout,
         undefined,
-        isRetryAttempt
+        isRetryAttempt,
+        activeQuizLaunchId || undefined
       );
 
-      try { await deleteWrittenExamDraft('student_quiz_draft_' + stId + '_' + activeQuiz.id); } catch { /* la soumission serveur est déjà validée */ }
-      try { localStorage.removeItem('student_quiz_draft_' + stId + '_' + activeQuiz.id); } catch { /* nettoyage des anciens brouillons */ }
+      const submittedDraftId = 'student_quiz_draft_' + stId + '_' + activeQuiz.id
+        + (activeQuizLaunchId ? '_launch_' + activeQuizLaunchId : '');
+      try { await deleteWrittenExamDraft(submittedDraftId); } catch { /* la soumission serveur est déjà validée */ }
+      try { localStorage.removeItem(submittedDraftId); } catch { /* nettoyage des anciens brouillons */ }
       setActiveQuiz(null);
+      setActiveQuizLaunchId(null);
       setCurrentQuestionIndex(0);
       setLastSubmissionResult(result);
       setIsRetryAttempt(false);

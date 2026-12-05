@@ -1610,7 +1610,8 @@ export const dataService = {
     answers: Record<string, string>,
     isTimeout = false,
     retryGrantId?: string,
-    allowAuthorizedRetry = false
+    allowAuthorizedRetry = false,
+    launchId?: string
   ): Promise<QuizSubmission> {
     const quiz = this.getQuizById(quizId);
     if (!quiz) throw new Error('Quiz introuvable');
@@ -1697,6 +1698,7 @@ export const dataService = {
       submitted_at: now,
       answers,
       questions_snapshot: JSON.parse(JSON.stringify(quiz.questions || [])),
+      launch_id: launchId,
       score: finalScore,
       max_score: maxScore,
       score_20: score20,
@@ -1712,7 +1714,11 @@ export const dataService = {
     // En cloud, la remise verrouille la même ligne quiz que la clôture.
     // Une seule des deux opérations gagne la course; une note réelle ne peut
     // pas être remplacée par un résultat manqué.
-    const serverSubmission = ((quiz.attendance_mode === 'strict_presence' && !quiz.is_public) || allowAuthorizedRetry)
+    const usesPresenceSubmission = (quiz.attendance_mode === 'strict_presence' && !quiz.is_public) || allowAuthorizedRetry;
+    if (usesPresenceSubmission && !launchId && supabaseService.isConfigured()) {
+      throw new Error('Le lancement du quiz n’est pas identifié. Rechargez le quiz avant de soumettre.');
+    }
+    const serverSubmission = usesPresenceSubmission
       ? await supabaseService.submitQuizPresenceSubmission(submission)
       : await supabaseService.submitQuizSubmissionAtomically(submission);
     logGradingDiagnostic({

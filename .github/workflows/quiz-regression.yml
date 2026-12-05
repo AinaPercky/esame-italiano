@@ -155,3 +155,13 @@ jobs:
         run: |
           createdb -U postgres quiz_launch_snapshot_contract_test
           PGDATABASE=quiz_launch_snapshot_contract_test psql -v ON_ERROR_STOP=1 -f tests/sql/quiz_launch_snapshot_contract.sql
+
+      - name: Test launch-scoped quiz grading migration in isolated PostgreSQL
+        env:
+          PGHOST: localhost
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: |
+          createdb -U postgres quiz_launch_scoped_grading_test
+          PGDATABASE=quiz_launch_scoped_grading_test psql -v ON_ERROR_STOP=1 -f tests/sql/quiz_launch_scoped_grading.sql
