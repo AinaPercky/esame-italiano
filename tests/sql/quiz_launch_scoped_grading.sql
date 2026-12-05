@@ -114,7 +114,7 @@ CREATE TABLE public.quiz_submissions (
 
 CREATE OR REPLACE FUNCTION public.quiz_current_student_id()
 RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public
-AS $$ SELECT 'student-1'::text $$;
+AS $$ SELECT '00000000-0000-0000-0000-000000000001'::text $$;
 CREATE OR REPLACE FUNCTION public.quiz_is_teacher()
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public
 AS $$ SELECT false $$;
@@ -162,7 +162,7 @@ BEGIN
   INSERT INTO public.quiz_participants(
     quiz_id,student_id,launch_id,class_id,presence_status,presence_confirmed_at,presence_deadline_at
   ) VALUES (
-    'quiz-snapshot','student-1',l1,'class-1','present',now()-interval '1 minute',now()-interval '30 seconds'
+    'quiz-snapshot','00000000-0000-0000-0000-000000000001',l1,'class-1','present',now()-interval '1 minute',now()-interval '30 seconds'
   );
   PERFORM set_config('test.launch1', l1::text, true);
 END;
@@ -204,11 +204,11 @@ BEGIN
   INSERT INTO public.quiz_launches(quiz_id,status)
   VALUES ('quiz-snapshot','launched') RETURNING id INTO l2;
   INSERT INTO public.quiz_retry_grants(quiz_id,student_id,launch_id,max_attempts,used_attempts)
-  VALUES ('quiz-snapshot','student-1',l2,1,0);
+  VALUES ('quiz-snapshot','00000000-0000-0000-0000-000000000001',l2,1,0);
   INSERT INTO public.quiz_participants(
     quiz_id,student_id,launch_id,class_id,presence_status,presence_confirmed_at,presence_deadline_at
   ) VALUES (
-    'quiz-snapshot','student-1',l2,'class-1','retry_authorized',now()-interval '1 minute',now()-interval '30 seconds'
+    'quiz-snapshot','00000000-0000-0000-0000-000000000001',l2,'class-1','retry_authorized',now()-interval '1 minute',now()-interval '30 seconds'
   )
   ON CONFLICT (quiz_id,student_id) DO UPDATE SET
     launch_id=EXCLUDED.launch_id,
@@ -237,6 +237,7 @@ BEGIN
   END;
   IF NOT rejected THEN RAISE EXCEPTION 'Stale L1 immediate grading was accepted'; END IF;
 
+  rejected := false;
   BEGIN
     PERFORM public.submit_quiz_presence_submission_for_launch(jsonb_build_object(
       'quiz_id','quiz-snapshot','launch_id',l1,'student_name','Student','class_id','class-1',
@@ -274,11 +275,11 @@ BEGIN
     RAISE EXCEPTION 'Historical submission NULL snapshot was modified';
   END IF;
   IF (SELECT count(*) FROM public.quiz_launch_question_evaluations
-      WHERE quiz_id='quiz-snapshot' AND student_id='student-1') <> 2 THEN
+      WHERE quiz_id='quiz-snapshot' AND student_id='00000000-0000-0000-0000-000000000001') <> 2 THEN
     RAISE EXCEPTION 'Per-launch evaluations were not isolated';
   END IF;
   IF (SELECT count(*) FROM public.quiz_attempts
-      WHERE quiz_id='quiz-snapshot' AND student_id='student-1') <> 2 THEN
+      WHERE quiz_id='quiz-snapshot' AND student_id='00000000-0000-0000-0000-000000000001') <> 2 THEN
     RAISE EXCEPTION 'Expected two preserved attempts across L1 and L2';
   END IF;
   IF has_table_privilege('authenticated','public.quiz_launch_question_evaluations','SELECT') THEN
