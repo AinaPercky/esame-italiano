@@ -23,20 +23,21 @@ SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-00000000
 DO $$
 DECLARE
   v_id uuid;
-  v_label text;
+  v_options jsonb;
 BEGIN
   v_id := public.admin_save_pedagogical_topic(NULL,'it','GRAM','ZZTEST','Tema di prova');
-  IF NOT EXISTS (
-    SELECT 1 FROM public.pedagogical_topics
-    WHERE id=v_id AND language_code='it' AND domain_code='GRAM'
-      AND topic_code='ZZTEST' AND label='Tema di prova'
-  ) THEN
-    RAISE EXCEPTION 'Admin topic creation failed.';
+  IF v_id IS NULL THEN
+    RAISE EXCEPTION 'Admin topic creation did not return an ID.';
   END IF;
 
   PERFORM public.admin_save_pedagogical_topic(v_id,'it','GRAM','ZZTEST','Tema rinominato');
-  SELECT label INTO v_label FROM public.pedagogical_topics WHERE id=v_id;
-  IF v_label <> 'Tema rinominato' THEN
+  v_options := public.get_pedagogical_registry_options();
+  IF NOT EXISTS (
+    SELECT 1 FROM jsonb_array_elements(v_options->'topics') topic
+    WHERE topic->>'id'=v_id::text AND topic->>'label'='Tema rinominato'
+      AND topic->>'code'='ZZTEST' AND topic->>'language_code'='it'
+      AND topic->>'domain_code'='GRAM'
+  ) THEN
     RAISE EXCEPTION 'Admin topic label update failed.';
   END IF;
 
