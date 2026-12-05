@@ -25,7 +25,8 @@ INSERT INTO public.lessons(
  ('30000000-0000-0000-0000-000000000002','lesson-ab','grammar','A1',10,'Lezione A+B','Leçon A+B','Objectif AB','published','inductive','00000000-0000-0000-0000-000000000002'),
  ('30000000-0000-0000-0000-000000000003','lesson-b','grammar','A1',10,'Lezione B','Leçon B','Objectif B','published','inductive','00000000-0000-0000-0000-000000000003'),
  ('30000000-0000-0000-0000-000000000004','lesson-global','grammar','A1',10,'Lezione globale','Leçon globale','Objectif global','published','inductive','00000000-0000-0000-0000-000000000002'),
- ('30000000-0000-0000-0000-000000000005','lesson-draft-b','grammar','A1',10,'Lezione draft B','Brouillon B','Objectif draft','draft','inductive','00000000-0000-0000-0000-000000000003');
+ ('30000000-0000-0000-0000-000000000005','lesson-draft-b','grammar','A1',10,'Lezione draft B','Brouillon B','Objectif draft','draft','inductive','00000000-0000-0000-0000-000000000003'),
+ ('30000000-0000-0000-0000-000000000008','lesson-global-draft','grammar','A1',10,'Lezione draft globale','Brouillon global','Objectif draft global','draft','inductive','00000000-0000-0000-0000-000000000002');
 
 INSERT INTO public.lesson_class_assignments(lesson_id,class_id,assigned_by) VALUES
  ('30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001'),
@@ -184,6 +185,15 @@ BEGIN
  IF NOT private.lesson_is_available_to_current_user('30000000-0000-0000-0000-000000000004') THEN
    RAISE EXCEPTION 'Global published lesson must remain available to students.';
  END IF;
+ IF private.lesson_is_available_to_current_user('30000000-0000-0000-0000-000000000008') THEN
+   RAISE EXCEPTION 'Unassigned draft lesson must not be available to students.';
+ END IF;
+ BEGIN
+   INSERT INTO public.lesson_progress(user_id,lesson_id,status)
+   VALUES (auth.uid(),'30000000-0000-0000-0000-000000000008','started');
+   RAISE EXCEPTION 'Student unexpectedly wrote progress for an unassigned draft lesson.';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
  IF private.lesson_is_available_to_current_user('30000000-0000-0000-0000-000000000003') THEN
    RAISE EXCEPTION 'Student A must not access B-only lesson.';
  END IF;
@@ -229,7 +239,7 @@ BEGIN
    RAISE EXCEPTION 'Administrator must retain global lesson access.';
  END IF;
  SELECT count(*) INTO v_count FROM public.lessons;
- IF v_count <> 6 THEN
+ IF v_count <> 7 THEN
    RAISE EXCEPTION 'Administrator should see all lessons; saw %',v_count;
  END IF;
  PERFORM public.set_lesson_class_assignments(
