@@ -25,7 +25,7 @@ BEGIN
   v_topic := current_setting('p0_08c7_3.topic_id')::uuid;
   v_id := public.save_pedagogical_resource(
     NULL,'Famille professeur','it','GRAM',v_topic,'A1','D1','RECOGNIZE','draft',
-    '{"quiz_ids":["quiz-class-a"]}'::jsonb,ARRAY['test-write']
+    '{"quiz_ids":["quiz-class-a-second"]}'::jsonb,ARRAY['test-write']
   );
   IF NOT EXISTS (
     SELECT 1 FROM public.pedagogical_resource_quizzes
@@ -78,11 +78,11 @@ SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-00000000
 DO $$
 DECLARE v_topic uuid;
 BEGIN
-  SELECT id INTO v_topic FROM public.pedagogical_topics WHERE topic_code='WRITE';
+  v_topic := current_setting('p0_08c7_3.topic_id')::uuid;
   BEGIN
     PERFORM public.save_pedagogical_resource(
       NULL,'Tentative étudiant','it','GRAM',v_topic,'A1','D1','RECOGNIZE','draft',
-      '{"quiz_ids":["quiz-class-a"]}'::jsonb,ARRAY[]::text[]
+      '{"quiz_ids":["quiz-class-a-second"]}'::jsonb,ARRAY[]::text[]
     );
     RAISE EXCEPTION 'Student unexpectedly wrote to the registry.';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
