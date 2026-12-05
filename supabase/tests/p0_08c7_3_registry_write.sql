@@ -5,6 +5,7 @@ BEGIN
   INSERT INTO public.pedagogical_topics(language_code,domain_code,topic_code,label)
   VALUES ('it','GRAM','WRITE','Write test')
   RETURNING id INTO v_topic;
+  PERFORM set_config('p0_08c7_3.topic_id',v_topic::text,false);
   INSERT INTO public.pedagogical_tags(slug,label) VALUES
     ('test-write','Test write'),('test-second','Second tag');
   INSERT INTO public.quizzes(id,is_public,public_id,status,class_id,class_ids) VALUES
@@ -21,7 +22,7 @@ SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-00000000
 DO $$
 DECLARE v_topic uuid; v_id uuid; v_result jsonb;
 BEGIN
-  SELECT id INTO v_topic FROM public.pedagogical_topics WHERE topic_code='WRITE';
+  v_topic := current_setting('p0_08c7_3.topic_id')::uuid;
   v_id := public.save_pedagogical_resource(
     NULL,'Famille professeur','it','GRAM',v_topic,'A1','D1','RECOGNIZE','draft',
     '{"quiz_ids":["quiz-class-a"]}'::jsonb,ARRAY['test-write']
