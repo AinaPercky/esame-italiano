@@ -14,6 +14,7 @@ const read = (relativePath: string) => readFileSync(new URL(relativePath, import
 const classRetryMigration = read('../../supabase/migrations/20261115190000_unify_quiz_retry_lifecycle.sql');
 const participantMigration = read('../../supabase/migrations/20261117120000_unify_quiz_participant_retry_lifecycle.sql');
 const submissionMigration = read('../../supabase/migrations/20261115080000_quiz_submission_best_score_and_persistence_fix.sql');
+const launchScopedMigration = read('../../supabase/migrations/20261205130000_p0_08c8_19_launch_scoped_quiz_grading.sql');
 const studentView = read('../views/StudentSpaceView.tsx');
 const adminView = read('../views/QuizzesAdminView.tsx');
 
@@ -95,7 +96,7 @@ describe('Parcours étudiant — secondes chances', () => {
     assert.ok(studentView.includes('retryAuthorized'));
     assert.ok(studentView.includes('active.launch.questions_snapshot?.length'));
     assert.ok(studentView.includes('questions: active.launch.questions_snapshot'));
-    assert.ok(studentView.includes('startQuizSession(launchQuiz, false, presenceInitialization.retryAuthorized === true)'));
+    assert.ok(studentView.includes('startQuizSession(launchQuiz, false, presenceInitialization.retryAuthorized === true, launchId)'));
     assert.ok(studentView.includes('isRetryAttempt'));
     assert.ok(studentView.includes('dataService.submitQuiz('));
     assert.ok(studentView.includes('saveWrittenExamDraft(draftId, updatedAnswers, currentQuestionIndex)'));
@@ -148,6 +149,20 @@ describe('Parcours étudiant — réponses, correction et persistance', () => {
     }
   ];
   const quiz = { questions, total_points: 13 } as Pick<Quiz, 'questions' | 'total_points'>;
+
+  it('lie la correction, le brouillon et la soumission au même launch_id explicite', () => {
+    assert.ok(studentView.includes('const [activeQuizLaunchId, setActiveQuizLaunchId]'));
+    assert.ok(studentView.includes('evaluateQuizLaunchQuestion(activeQuizLaunchId, currentQ.id, studentAns)'));
+    assert.ok(studentView.includes('activeQuizLaunchId || undefined'));
+    assert.ok(studentView.includes("'_launch_' + activeQuizLaunchId"));
+    assert.ok(studentView.includes("'_launch_' + launchId"));
+    assert.ok(launchScopedMigration.includes('WHERE id = v_launch_id'));
+    assert.ok(launchScopedMigration.includes('ON CONFLICT (launch_id, student_id, question_id) DO NOTHING'));
+    assert.ok(launchScopedMigration.includes('total_points_snapshot'));
+    assert.ok(launchScopedMigration.includes('submit_quiz_presence_submission_for_launch'));
+    assert.ok(launchScopedMigration.includes('Cette participation a été déplacée vers un autre lancement.'));
+    assert.ok(!launchScopedMigration.includes('ORDER BY launched_at DESC\\n  LIMIT 1\\n  FOR UPDATE'));
+  });
 
   it('affiche les quatre types de questions dans le parcours étudiant', () => {
     assert.ok(studentView.includes("question.type === 'qcm'"));
