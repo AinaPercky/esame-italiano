@@ -35,7 +35,7 @@ BEGIN
     RAISE EXCEPTION 'Authentification requise.' USING ERRCODE='42501';
   END IF;
   v_is_admin := private.is_admin();
-  v_is_teacher := EXISTS (
+  v_is_teacher := NOT v_is_admin AND EXISTS (
     SELECT 1 FROM private.user_roles ur
     WHERE ur.user_id=auth.uid() AND ur.role='teacher'
   );
@@ -46,7 +46,7 @@ BEGIN
   IF nullif(btrim(coalesce(p_title,'')),'') IS NULL THEN
     RAISE EXCEPTION 'Le titre est obligatoire.' USING ERRCODE='22023';
   END IF;
-  IF p_status NOT IN ('draft','active','archived') THEN
+  IF p_status IS NULL OR p_status NOT IN ('draft','active','archived') THEN
     RAISE EXCEPTION 'Statut de famille invalide.' USING ERRCODE='22023';
   END IF;
   IF p_cefr_level IS NOT NULL AND p_cefr_level NOT IN ('A1','A2','B1','B2','C1','C2') THEN
