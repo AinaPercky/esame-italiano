@@ -301,6 +301,8 @@ export interface QuizLaunch {
   closed_at?: string | null;
   /** Questions frozen server-side when the teacher launched this quiz; student-safe projection. */
   questions_snapshot?: QuizQuestion[] | null;
+  /** Frozen denominator; safe to expose in the student launch projection. */
+  total_points_snapshot?: number | null;
   /** Deprecated launch-level field; presence initialization is per participant. */
   presence_deadline_at?: string | null;
   status: 'launched' | 'closed';
