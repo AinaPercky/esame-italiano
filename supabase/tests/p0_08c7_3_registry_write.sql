@@ -28,7 +28,7 @@ BEGIN
   );
   IF NOT EXISTS (
     SELECT 1 FROM public.pedagogical_resource_quizzes
-    WHERE resource_id=v_id AND quiz_id='quiz-class-a'
+    WHERE resource_id=v_id AND quiz_id='quiz-class-a-second'
   ) THEN
     RAISE EXCEPTION 'Teacher-created family did not retain its quiz link.';
   END IF;
@@ -46,7 +46,7 @@ BEGIN
   );
   IF NOT EXISTS (
     SELECT 1 FROM public.pedagogical_resource_quizzes
-    WHERE resource_id=v_id AND quiz_id='quiz-class-a'
+    WHERE resource_id=v_id AND quiz_id='quiz-class-a-second'
   ) OR NOT EXISTS (
     SELECT 1 FROM public.pedagogical_resource_tags rt
     JOIN public.pedagogical_tags t ON t.id=rt.tag_id
@@ -121,7 +121,7 @@ BEGIN
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM public.quizzes
-    WHERE id='quiz-class-a' AND class_id='10000000-0000-0000-0000-000000000001'
+    WHERE id='quiz-class-a-second' AND class_id='10000000-0000-0000-0000-000000000001'
   ) THEN
     RAISE EXCEPTION 'Registry write unexpectedly changed the source quiz.';
   END IF;
