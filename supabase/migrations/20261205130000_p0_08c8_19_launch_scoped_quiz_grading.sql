@@ -53,12 +53,10 @@ LANGUAGE plpgsql
 SET search_path = ''
 AS $$
 BEGIN
-  IF OLD.questions_snapshot IS NOT NULL
-     AND NEW.questions_snapshot IS DISTINCT FROM OLD.questions_snapshot THEN
+  IF NEW.questions_snapshot IS DISTINCT FROM OLD.questions_snapshot THEN
     RAISE EXCEPTION 'Le snapshot des questions du lancement est immuable.';
   END IF;
-  IF OLD.total_points_snapshot IS NOT NULL
-     AND NEW.total_points_snapshot IS DISTINCT FROM OLD.total_points_snapshot THEN
+  IF NEW.total_points_snapshot IS DISTINCT FROM OLD.total_points_snapshot THEN
     RAISE EXCEPTION 'Le barème du lancement est immuable.';
   END IF;
   RETURN NEW;
@@ -75,7 +73,7 @@ EXECUTE FUNCTION public.prevent_quiz_launch_snapshot_rewrite();
 -- UNIQUE (quiz_id, student_id, attempt_number, question_id) constraint.
 CREATE TABLE IF NOT EXISTS public.quiz_launch_question_evaluations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  launch_id uuid NOT NULL REFERENCES public.quiz_launches(id) ON DELETE CASCADE,
+  launch_id uuid NOT NULL REFERENCES public.quiz_launches(id),
   quiz_id text NOT NULL,
   student_id text NOT NULL,
   question_id text NOT NULL,
