@@ -153,7 +153,7 @@ export function parseRegistryCatalog(value: unknown): RegistryCatalogResponse {
   };
 }
 
-function parseOptions<T extends Record<string, unknown>>(value: unknown, required: string[]): T[] {
+function parseOptions<T>(value: unknown, required: string[]): T[] {
   if (!Array.isArray(value)) throw new Error('Les options du registre sont invalides.');
   return value.map(item => {
     if (!isRecord(item) || required.some(key => typeof item[key] !== 'string')) {
