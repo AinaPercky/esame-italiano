@@ -76,15 +76,16 @@ CREATE TABLE IF NOT EXISTS public.quiz_launch_question_evaluations (
   launch_id uuid NOT NULL REFERENCES public.quiz_launches(id),
   quiz_id text NOT NULL,
   student_id text NOT NULL,
+  attempt_number integer NOT NULL,
   question_id text NOT NULL,
   answer text NOT NULL DEFAULT '',
   feedback jsonb NOT NULL,
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  UNIQUE (launch_id, student_id, question_id)
+  UNIQUE (launch_id, student_id, attempt_number, question_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_quiz_launch_question_evaluations_student
-  ON public.quiz_launch_question_evaluations (quiz_id, student_id, launch_id);
+  ON public.quiz_launch_question_evaluations (quiz_id, student_id, launch_id, attempt_number);
 
 ALTER TABLE public.quiz_launch_question_evaluations ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.quiz_launch_question_evaluations FROM PUBLIC, anon, authenticated;
@@ -108,6 +109,7 @@ DECLARE
   v_question jsonb;
   v_feedback jsonb;
   v_class_ids text[];
+  v_attempt_no integer;
 BEGIN
   IF auth.uid() IS NULL OR coalesce(v_student, '') = '' THEN
     RAISE EXCEPTION 'Session étudiant authentifiée requise.';
@@ -173,20 +175,28 @@ BEGIN
     RAISE EXCEPTION 'Question introuvable dans le snapshot de ce lancement.';
   END IF;
 
+  SELECT greatest(
+    coalesce((SELECT max(a.attempt_number) FROM public.quiz_attempts a
+              WHERE a.quiz_id = v_quiz.id AND a.student_id = v_student), 0),
+    coalesce((SELECT max(s.attempt_number) FROM public.quiz_submissions s
+              WHERE s.quiz_id = v_quiz.id AND s.student_id = v_student), 0)
+  ) + 1 INTO v_attempt_no;
+
   v_feedback := public.quiz_grade_question(v_question, p_answer);
 
   INSERT INTO public.quiz_launch_question_evaluations(
-    launch_id, quiz_id, student_id, question_id, answer, feedback
+    launch_id, quiz_id, student_id, attempt_number, question_id, answer, feedback
   )
   VALUES (
-    p_launch_id, v_quiz.id, v_student, p_question_id, coalesce(p_answer, ''), v_feedback
+    p_launch_id, v_quiz.id, v_student, v_attempt_no, p_question_id, coalesce(p_answer, ''), v_feedback
   )
-  ON CONFLICT (launch_id, student_id, question_id) DO NOTHING;
+  ON CONFLICT (launch_id, student_id, attempt_number, question_id) DO NOTHING;
 
   SELECT feedback INTO v_feedback
   FROM public.quiz_launch_question_evaluations
   WHERE launch_id = p_launch_id
     AND student_id = v_student
+    AND attempt_number = v_attempt_no
     AND question_id = p_question_id;
 
   RETURN v_feedback;
@@ -303,12 +313,22 @@ BEGIN
     RAISE EXCEPTION 'Une tentative existe déjà; une autorisation est requise.';
   END IF;
 
+  SELECT greatest(
+    coalesce((SELECT max(a.attempt_number) FROM public.quiz_attempts a
+              WHERE a.quiz_id = v_quiz.id AND a.student_id = v_student), 0),
+    coalesce((SELECT max(s.attempt_number) FROM public.quiz_submissions s
+              WHERE s.quiz_id = v_quiz.id AND s.student_id = v_student), 0)
+  ) + 1 INTO v_attempt_no;
+
   -- The launch-scoped evaluation table is authoritative. Browser answers are
   -- intentionally ignored, as in the existing strict-presence submission RPC.
   SELECT coalesce(jsonb_object_agg(question_id, answer), '{}'::jsonb)
     INTO v_answers
   FROM public.quiz_launch_question_evaluations
-  WHERE launch_id = v_launch_id AND quiz_id = v_quiz.id AND student_id = v_student;
+  WHERE launch_id = v_launch_id
+    AND quiz_id = v_quiz.id
+    AND student_id = v_student
+    AND attempt_number = v_attempt_no;
 
   FOR v_question IN
     SELECT value
@@ -334,13 +354,6 @@ BEGIN
     WHEN v_max > 0 THEN round(((v_raw_score / v_max) * 20)::numeric, 1)
     ELSE 0
   END;
-
-  SELECT greatest(
-    coalesce((SELECT max(a.attempt_number) FROM public.quiz_attempts a
-              WHERE a.quiz_id = v_quiz.id AND a.student_id = v_student), 0),
-    coalesce((SELECT max(s.attempt_number) FROM public.quiz_submissions s
-              WHERE s.quiz_id = v_quiz.id AND s.student_id = v_student), 0)
-  ) + 1 INTO v_attempt_no;
 
   SELECT NOT EXISTS (
     SELECT 1 FROM public.quiz_submissions s
