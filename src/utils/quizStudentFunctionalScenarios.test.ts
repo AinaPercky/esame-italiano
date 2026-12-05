@@ -157,7 +157,7 @@ describe('Parcours étudiant — réponses, correction et persistance', () => {
     assert.ok(studentView.includes("'_launch_' + activeQuizLaunchId"));
     assert.ok(studentView.includes("'_launch_' + launchId"));
     assert.ok(launchScopedMigration.includes('WHERE id = v_launch_id'));
-    assert.ok(launchScopedMigration.includes('ON CONFLICT (launch_id, student_id, question_id) DO NOTHING'));
+    assert.ok(launchScopedMigration.includes('ON CONFLICT (launch_id, student_id, attempt_number, question_id) DO NOTHING'));
     assert.ok(launchScopedMigration.includes('total_points_snapshot'));
     assert.ok(launchScopedMigration.includes('submit_quiz_presence_submission_for_launch'));
     assert.ok(launchScopedMigration.includes('Cette participation a été déplacée vers un autre lancement.'));
