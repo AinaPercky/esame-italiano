@@ -1,5 +1,5 @@
 import React from 'react';
-import { LayoutDashboard, Mic, Award, Users, BookOpen, Sparkles, School, LibraryBig } from 'lucide-react';
+import { LayoutDashboard, Mic, Award, Users, BookOpen, Sparkles, School, LibraryBig, Tags } from 'lucide-react';
 
 interface MobileBottomNavProps {
   currentTab: string;
@@ -13,6 +13,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ currentTab, on
   const items = [
     { id: 'dashboard', label: 'Accueil', icon: LayoutDashboard },
     { id: 'library', label: 'Bibliothèque', icon: LibraryBig },
+    { id: 'registry', label: 'Registre', icon: Tags },
     { id: 'lessons', label: 'Cours', icon: BookOpen },
     { id: 'quizzes', label: 'Quiz', icon: Sparkles },
     { id: 'exercises', label: 'Exercices', icon: BookOpen },
