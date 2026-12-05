@@ -200,6 +200,21 @@ export const pedagogicalRegistryService = {
     return parseRegistryEditorOptions(data);
   },
 
+  async saveTopic(input: { topicId?: string | null; languageCode: string; domainCode: string; topicCode: string; label: string }): Promise<string> {
+    const client = supabaseService.getClient();
+    if (!client) throw new Error('La connexion Supabase est indisponible.');
+    const { data, error } = await client.rpc('admin_save_pedagogical_topic', {
+      p_topic_id: input.topicId ?? null,
+      p_language_code: input.languageCode,
+      p_domain_code: input.domainCode,
+      p_topic_code: input.topicCode,
+      p_label: input.label
+    });
+    if (error) throw new Error('Gestion des thèmes : ' + error.message);
+    if (typeof data !== 'string') throw new Error('Supabase n’a pas retourné l’identifiant du thème.');
+    return data;
+  },
+
   async save(input: SaveRegistryFamilyInput): Promise<string> {
     const client = supabaseService.getClient();
     if (!client) throw new Error('La connexion Supabase est indisponible.');
