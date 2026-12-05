@@ -3,11 +3,12 @@ import { BookOpen, CheckCircle2, ClipboardList, Edit3, GraduationCap, Loader2, P
 import { dataService } from '../services/dataService';
 import { exerciseService } from '../services/exerciseService';
 import { lessonsService } from '../services/lessonsService';
-import type { Quiz, ExerciseDefinition } from '../types';
+import type { Quiz, ExerciseDefinition, ClassRoom } from '../types';
 import type { Lesson } from '../types/lessons';
 import {
   pedagogicalRegistryService,
   type RegistryCatalogResponse,
+  type RegistryCatalogFilters,
   type RegistryEditorOptions,
   type RegistryFamily,
   type RegistryFormat,
@@ -57,7 +58,7 @@ function selectedValues(event: React.ChangeEvent<HTMLSelectElement>): string[] {
   return Array.from(event.target.selectedOptions).map(option => option.value);
 }
 
-export const PedagogicalRegistryView: React.FC = () => {
+export const PedagogicalRegistryView: React.FC<{ classes: ClassRoom[] }> = ({ classes }) => {
   const [catalog, setCatalog] = useState<RegistryCatalogResponse | null>(null);
   const [options, setOptions] = useState<RegistryEditorOptions | null>(null);
   const [sources, setSources] = useState<{ quizzes: SourceOption[]; exercises: SourceOption[]; lessons: SourceOption[] }>({
@@ -72,6 +73,14 @@ export const PedagogicalRegistryView: React.FC = () => {
   const [search, setSearch] = useState('');
   const [format, setFormat] = useState<'all' | RegistryFormat>('all');
   const [status, setStatus] = useState<'all' | RegistryStatus>('all');
+  const [languageFilter, setLanguageFilter] = useState('all');
+  const [domainFilter, setDomainFilter] = useState('all');
+  const [levelFilter, setLevelFilter] = useState('all');
+  const [difficultyFilter, setDifficultyFilter] = useState('all');
+  const [objectiveFilter, setObjectiveFilter] = useState('all');
+  const [topicFilter, setTopicFilter] = useState('all');
+  const [tagFilter, setTagFilter] = useState('all');
+  const [classFilter, setClassFilter] = useState('all');
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
   const [form, setForm] = useState<FormState | null>(null);
@@ -112,12 +121,21 @@ export const PedagogicalRegistryView: React.FC = () => {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    pedagogicalRegistryService.list(page, pageSize, {
+    const filters: RegistryCatalogFilters = {
       ...(search ? { search } : {}),
       ...(format !== 'all' ? { format } : {}),
       ...(status !== 'all' ? { status } : {}),
+      ...(languageFilter !== 'all' ? { language: languageFilter } : {}),
+      ...(domainFilter !== 'all' ? { domain: domainFilter } : {}),
+      ...(levelFilter !== 'all' ? { level: levelFilter } : {}),
+      ...(difficultyFilter !== 'all' ? { difficulty: difficultyFilter } : {}),
+      ...(objectiveFilter !== 'all' ? { objective: objectiveFilter } : {}),
+      ...(topicFilter !== 'all' ? { topic: topicFilter } : {}),
+      ...(tagFilter !== 'all' ? { tag: tagFilter } : {}),
+      ...(classFilter !== 'all' ? { class_id: classFilter } : {}),
       sort: 'updated_desc'
-    }).then(result => {
+    };
+    pedagogicalRegistryService.list(page, pageSize, filters).then(result => {
       if (active) {
         setCatalog(result);
         setError('');
@@ -128,7 +146,7 @@ export const PedagogicalRegistryView: React.FC = () => {
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [page, search, format, status, refreshKey]);
+  }, [page, search, format, status, languageFilter, domainFilter, levelFilter, difficultyFilter, objectiveFilter, topicFilter, tagFilter, classFilter, refreshKey]);
 
   const filteredTopics = useMemo(() => (options?.topics || []).filter(topic =>
     topic.language_code === form?.languageCode && topic.domain_code === form?.domainCode
