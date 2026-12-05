@@ -222,8 +222,8 @@ BEGIN
       AND (nullif(v_filters->>'difficulty','') IS NULL OR r.difficulty_code=v_filters->>'difficulty')
       AND (nullif(v_filters->>'objective','') IS NULL OR r.objective_code=v_filters->>'objective')
       AND (nullif(v_filters->>'topic','') IS NULL OR topic.topic_code=v_filters->>'topic')
-      AND (v_is_staff OR r.status='active')
-      AND (v_is_staff OR nullif(v_filters->>'status','') IS NULL OR r.status='active')
+      AND ((v_is_staff AND (nullif(v_filters->>'status','') IS NULL OR r.status=v_filters->>'status'))
+        OR (NOT v_is_staff AND r.status='active'))
       AND (
         nullif(v_filters->>'class_id','') IS NULL
         OR (v_is_staff AND (
@@ -290,8 +290,8 @@ BEGIN
       AND (nullif(v_filters->>'difficulty','') IS NULL OR r.difficulty_code=v_filters->>'difficulty')
       AND (nullif(v_filters->>'objective','') IS NULL OR r.objective_code=v_filters->>'objective')
       AND (nullif(v_filters->>'topic','') IS NULL OR topic.topic_code=v_filters->>'topic')
-      AND (v_is_staff OR r.status='active')
-      AND (v_is_staff OR nullif(v_filters->>'status','') IS NULL OR r.status='active')
+      AND ((v_is_staff AND (nullif(v_filters->>'status','') IS NULL OR r.status=v_filters->>'status'))
+        OR (NOT v_is_staff AND r.status='active'))
       AND (
         nullif(v_filters->>'class_id','') IS NULL
         OR (v_is_staff AND (
