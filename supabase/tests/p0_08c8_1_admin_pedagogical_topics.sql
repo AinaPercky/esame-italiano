@@ -17,7 +17,7 @@ $$;
 
 BEGIN;
 SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
 SELECT set_config('request.jwt.claim.role','authenticated',true);
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000002","role":"authenticated"}',true);
 DO $$
@@ -43,7 +43,7 @@ BEGIN
   BEGIN
     PERFORM public.admin_save_pedagogical_topic(v_id,'it','GRAM','CHANGED','Tema rinominato');
     RAISE EXCEPTION 'Topic code was unexpectedly mutable.';
-  EXCEPTION WHEN no_data_found THEN NULL;
+  EXCEPTION WHEN SQLSTATE 'P0002' THEN NULL;
   END;
 END;
 $$;
