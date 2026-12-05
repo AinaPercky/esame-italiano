@@ -282,7 +282,7 @@ export const PedagogicalRegistryView: React.FC<{ classes: ClassRoom[]; isAdmin: 
           <button type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#d8e6ee] px-3 text-sm font-semibold text-[#0b3c5d] disabled:opacity-50">
             <RefreshCw className="h-4 w-4" /> Actualiser
           </button>
-          {isAdmin && <button type="button" onClick={() => { setTopicError(''); setTopicMessage(''); setTopicManagerOpen(true); }} disabled={!options} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#d8e6ee] px-3 text-sm font-semibold text-[#0b3c5d] disabled:opacity-50">
+          {isAdmin && <button type="button" onClick={() => { setTopicError(''); setTopicMessage(''); setTopicDraft({ topicId: '', languageCode: 'it', domainCode: 'GRAM', topicCode: '', label: '' }); setTopicManagerOpen(true); }} disabled={!options} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#d8e6ee] px-3 text-sm font-semibold text-[#0b3c5d] disabled:opacity-50">
             <Tags className="h-4 w-4" /> Gérer les thèmes
           </button>}
           <button type="button" onClick={startCreate} disabled={!options || options.topics.length === 0} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#072a3f] px-4 text-sm font-bold text-white hover:bg-[#0b3c5d] disabled:opacity-50">
