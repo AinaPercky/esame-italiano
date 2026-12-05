@@ -247,8 +247,8 @@ export const PedagogicalRegistryView: React.FC<{ classes: ClassRoom[] }> = ({ cl
       {message && <div role="status" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"><CheckCircle2 className="h-4 w-4" />{message}</div>}
       {sourceWarning && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">{sourceWarning}</div>}
 
-      <div className="grid gap-2 rounded-2xl border border-[#d8e6ee] bg-white p-3 sm:grid-cols-[1fr_180px_180px_auto]">
-        <form onSubmit={event => { event.preventDefault(); setPage(1); setSearch(searchDraft.trim()); }} className="flex gap-2">
+      <div className="grid gap-2 rounded-2xl border border-[#d8e6ee] bg-white p-3 sm:grid-cols-2 lg:grid-cols-4">
+        <form onSubmit={event => { event.preventDefault(); setPage(1); setSearch(searchDraft.trim()); }} className="flex gap-2 sm:col-span-2 lg:col-span-4">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input value={searchDraft} onChange={event => setSearchDraft(event.target.value)} placeholder="Code, titre, thème ou tag" aria-label="Recherche du registre" className="min-h-11 w-full rounded-xl border border-[#d8e6ee] pl-9 pr-3 text-sm outline-none focus:border-[#0b3c5d]" />
@@ -260,6 +260,30 @@ export const PedagogicalRegistryView: React.FC<{ classes: ClassRoom[] }> = ({ cl
         </select>
         <select aria-label="Filtrer par statut" value={status} onChange={event => { setStatus(event.target.value as 'all' | RegistryStatus); setPage(1); }} className="min-h-11 rounded-xl border border-[#d8e6ee] bg-white px-2 text-sm">
           <option value="all">Tous les statuts</option><option value="draft">Brouillons</option><option value="active">Actifs</option><option value="archived">Archivés</option>
+        </select>
+        <select aria-label="Filtrer par langue" value={languageFilter} onChange={event => { setLanguageFilter(event.target.value); setPage(1); }} className="min-h-11 rounded-xl border border-[#d8e6ee] bg-white px-2 text-sm">
+          <option value="all">Toutes les langues</option>{(options?.languages || []).map(item => <option key={item.code} value={item.code}>{item.label}</option>)}
+        </select>
+        <select aria-label="Filtrer par domaine" value={domainFilter} onChange={event => { setDomainFilter(event.target.value); setPage(1); }} className="min-h-11 rounded-xl border border-[#d8e6ee] bg-white px-2 text-sm">
+          <option value="all">Tous les domaines</option>{(options?.domains || []).map(item => <option key={item.code} value={item.code}>{item.label}</option>)}
+        </select>
+        <select aria-label="Filtrer par niveau CECRL" value={levelFilter} onChange={event => { setLevelFilter(event.target.value); setPage(1); }} className="min-h-11 rounded-xl border border-[#d8e6ee] bg-white px-2 text-sm">
+          <option value="all">Tous les niveaux</option>{['A1','A2','B1','B2','C1','C2'].map(item => <option key={item}>{item}</option>)}
+        </select>
+        <select aria-label="Filtrer par difficulté" value={difficultyFilter} onChange={event => { setDifficultyFilter(event.target.value); setPage(1); }} className="min-h-11 rounded-xl border border-[#d8e6ee] bg-white px-2 text-sm">
+          <option value="all">Toutes les difficultés</option>{(options?.difficulties || []).map(item => <option key={item.code} value={item.code}>{item.code} · {item.label}</option>)}
+        </select>
+        <select aria-label="Filtrer par objectif" value={objectiveFilter} onChange={event => { setObjectiveFilter(event.target.value); setPage(1); }} className="min-h-11 rounded-xl border border-[#d8e6ee] bg-white px-2 text-sm">
+          <option value="all">Tous les objectifs</option>{(options?.objectives || []).map(item => <option key={item.code} value={item.code}>{item.label}</option>)}
+        </select>
+        <select aria-label="Filtrer par thème" value={topicFilter} onChange={event => { setTopicFilter(event.target.value); setPage(1); }} className="min-h-11 rounded-xl border border-[#d8e6ee] bg-white px-2 text-sm">
+          <option value="all">Tous les thèmes</option>{(options?.topics || []).map(item => <option key={item.code} value={item.code}>{item.label}</option>)}
+        </select>
+        <select aria-label="Filtrer par tag" value={tagFilter} onChange={event => { setTagFilter(event.target.value); setPage(1); }} className="min-h-11 rounded-xl border border-[#d8e6ee] bg-white px-2 text-sm">
+          <option value="all">Tous les tags</option>{(options?.tags || []).map(item => <option key={item.slug} value={item.slug}>{item.label}</option>)}
+        </select>
+        <select aria-label="Filtrer par classe" value={classFilter} onChange={event => { setClassFilter(event.target.value); setPage(1); }} className="min-h-11 rounded-xl border border-[#d8e6ee] bg-white px-2 text-sm">
+          <option value="all">Toutes les classes</option>{classes.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
         <p className="flex items-center justify-center px-2 text-xs text-slate-500">{catalog?.total ?? 0} famille(s)</p>
       </div>
