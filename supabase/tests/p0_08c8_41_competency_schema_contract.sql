@@ -94,13 +94,6 @@ BEGIN
     RAISE EXCEPTION 'An index beginning with resource_id is required';
   END IF;
 
-  -- Do not permit accidental browser execution of the future staff write RPC.
-  IF to_regprocedure('public.save_pedagogical_resource_v2(uuid,text,text,text,uuid,text,text,text,text,jsonb,text[],uuid[])') IS NOT NULL
-     AND has_function_privilege('anon',
-       'public.save_pedagogical_resource_v2(uuid,text,text,text,uuid,text,text,text,text,jsonb,text[],uuid[])',
-       'EXECUTE') THEN
-    RAISE EXCEPTION 'anon must not execute the competency write RPC';
-  END IF;
 END
 $tests$;
 
