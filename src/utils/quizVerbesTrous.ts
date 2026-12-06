@@ -201,14 +201,24 @@ export function gradeVerbesTrousQuestion(
   let verbsPlacedCount = 0;
   let verbsConjugatedCount = 0;
 
+  // A verb selected from the bank can only be used once in the same question.
+  // Match the current verb-bank scorer: a repeated selection earns no points
+  // for the repeated phrase, including conjugation points.
+  const usedVerbs = new Set<string>();
   const phraseResults: VerbesTrousPhraseResult[] = phrases.map((phrase: any, idx: number) => {
     const chosenVerb = choices[idx] || '';
     const writtenText = saisies[idx] || '';
+    const normalizedVerb = normalizeVerbesTrousText(chosenVerb);
 
     if (chosenVerb.trim()) verbsPlacedCount++;
     if (writtenText.trim()) verbsConjugatedCount++;
 
-    const res = gradeVerbesTrousPhrase(phrase, idx, chosenVerb, writtenText, pointsParPhrase);
+    const isRepeatedVerb = Boolean(normalizedVerb && usedVerbs.has(normalizedVerb));
+    if (normalizedVerb && !isRepeatedVerb) usedVerbs.add(normalizedVerb);
+
+    const res = isRepeatedVerb
+      ? gradeVerbesTrousPhrase(phrase, idx, '', '', pointsParPhrase)
+      : gradeVerbesTrousPhrase(phrase, idx, chosenVerb, writtenText, pointsParPhrase);
     awardedPoints += res.totalPoints;
     return res;
   });
