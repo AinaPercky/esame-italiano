@@ -112,3 +112,14 @@ Cette validation est limitée à PostgreSQL 16 jetable dans GitHub Actions. Elle
 - Aucune connexion ni écriture sur la base Supabase hébergée.
 - Aucune branche staging payante créée.
 - PR #307 toujours ouverte en brouillon ; PR #308 reste dépendante et non fusionnée.
+
+
+## Addendum — P0-08C.8.51 : refus des RPC de lecture aux étudiants
+
+Le test d'intégration candidat `supabase/tests/candidates/p0_08c8_46_competency_rpc_v2_integration.sql` vérifie maintenant aussi qu'un compte étudiant authentifié ne peut appeler ni `get_pedagogical_competency_options()`, ni `get_pedagogical_resource_competency_map(uuid[])`. Les appels doivent échouer avec `insufficient_privilege`, au même titre que l'écriture du registre.
+
+Commit de test : `b308f2ca25d01c1342f47c2d4af598defefd36fa`.
+
+À la dernière vérification, les workflows déclenchés pour ce commit incluaient Phase B RLS CI et Student performance RPC CI, encore en cours ; le workflow PostgreSQL 16 ciblé n'était pas encore remonté pour ce commit. Le nouveau contrôle étudiant est donc **ajouté, mais pas encore déclaré validé**. Le précédent état du contrat ACL étendu, avant ce complément, a bien passé le workflow PostgreSQL 16 au run 47668276449.
+
+Aucune fusion ni modification de Supabase hébergé n'a été effectuée.
