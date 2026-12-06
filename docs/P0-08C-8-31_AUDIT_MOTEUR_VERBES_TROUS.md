@@ -6,7 +6,7 @@ Données de production : aucune écriture, aucune migration exécutée.
 
 ## 1. Résultat exécutif
 
-Le barème fonctionnel attendu est bien identifiable : 1 point pour le verbe sélectionné et 2 points pour la conjugaison acceptée, par phrase (3 points). Les réponses alternatives sont gérées par les correcteurs TypeScript. En revanche, les chemins de correction SQL n'appliquent pas tous les mêmes règles de normalisation et de traitement des variantes. Il existe donc un risque de divergence entre quiz/exercices côté client et corrections côté serveur.
+Le barème fonctionnel attendu est bien identifiable : 1 point pour le verbe sélectionné et 2 points pour la conjugaison acceptée, par phrase (3 points). Les réponses alternatives et la normalisation Unicode sont harmonisées dans les correcteurs SQL par la migration `20261129000000_unify_answer_matching_across_modules.sql`. Le risque résiduel constaté lors de l'étape P0-08C.8.32 concerne surtout l'utilitaire TypeScript historique `src/utils/quizVerbesTrous.ts`, qui ne bloquait pas la réutilisation d'un verbe dans une même question.
 
 Le quiz audité « Verbi A2 – Tempi misti Esercizio 1 » contient 3 séries de 5 phrases (15 au total). Les banques candidates proposées à l'étape P0-08C.8.30 sont cohérentes avec les verbes attendus, mais leur validation doit être faite avec les règles de publication et les composants réellement utilisés.
 
@@ -45,31 +45,35 @@ Fichiers : `src/components/verbesTrous/VerbesTrousQuestion.tsx` et `src/componen
 - Le composant historique `QuizVerbesTrous` construit sa banque initiale à partir des verbes attendus dans les phrases, au lieu de lire directement `vt.banque`. Cela peut faire disparaître les verbes pièges configurés dans la banque si ce composant est encore utilisé dans un parcours.
 - La recherche du dépôt n'a pas montré de point d'import explicite de `QuizVerbesTrous` hors de son propre fichier et de ses tests. Son utilisation effective en production n'est donc pas établie par cette recherche.
 
-## 3. Écarts importants entre correction client et SQL
+## 3. État des correcteurs SQL — vérification de l'historique complet
 
-### 3.1 Correction serveur des exercices
+La lecture isolée des migrations anciennes `20261120220000` et `20261109000000` ne suffit pas à décrire l'état final. La migration ultérieure `supabase/migrations/20261129000000_unify_answer_matching_across_modules.sql` remplace les fonctions de correction et harmonise les chemins SQL.
 
-Migration existante : `supabase/migrations/20261120220000_fix_exercise_verbes_trous_grading.sql`
+### 3.1 Exercices
 
-La branche SQL :
-- attribue 1 + 2 points ;
-- empêche la réutilisation du même verbe ;
-- vérifie que le verbe choisi appartient à la banque ;
-- compare les conjugaisons après passage en minuscules et réduction des espaces.
-
-En revanche, elle compare chaque valeur de `reponses` directement à la saisie. Elle ne découpe pas les variantes contenues dans une même chaîne avec `/`, `;` ou `|`. Elle ne reproduit pas non plus la normalisation Unicode NFC, l'unification des apostrophes et la tolérance à la ponctuation terminale du client.
-
-### 3.2 Correction serveur des examens écrits
-
-Migration existante : `supabase/migrations/20261109000000_verbes_trous_written_exams.sql`
-
-La fonction de soumission :
+La fonction finale `public.exercise_grade_question` :
 - applique le barème 1 + 2 ;
-- vérifie la présence du verbe choisi dans la banque ;
-- empêche sa réutilisation ;
-- compare la conjugaison avec les valeurs de `reponses`.
+- bloque la réutilisation d'un même verbe ;
+- compare les réponses avec `public.quiz_norm_answer` ;
+- découpe les variantes `reponses` sur `/`, `;` et `|` ;
+- tolère la ponctuation terminale et la normalisation Unicode prise en charge par `quiz_norm_answer`.
 
-La comparaison SQL est également plus stricte que le correcteur TypeScript : pas de découpage des variantes, pas de normalisation NFC ni de suppression de ponctuation terminale. Les règles de comparaison ne sont donc pas homogènes entre les chemins.
+### 3.2 Examens écrits
+
+La fonction finale `public.written_exam_auto_question_score` applique les mêmes principes pour `verbes_trous` : normalisation commune, variantes séparées, ponctuation terminale et blocage des verbes réutilisés.
+
+### 3.3 Publication d'examen
+
+La fonction `validate_verbes_trous_published_version` contrôle notamment :
+- banque et listes de phrases/corrigés ;
+- banque au moins aussi grande que le nombre de phrases ;
+- unicité des verbes de banque et des verbes attendus ;
+- correspondance exacte des identifiants de phrases et de corrigés ;
+- présence du verbe attendu dans la banque ;
+- au moins une réponse acceptée par phrase ;
+- barème de 3 points par phrase.
+
+Conclusion : aucune nouvelle migration SQL de normalisation n'est justifiée par cet audit. La migration du 29 novembre contient déjà le comportement harmonisé.
 
 ### 3.3 Publication d'examen
 
@@ -100,7 +104,7 @@ Les banques candidates recommandées à l'étape précédente restent :
 
 ## 5. Recommandations
 
-Priorité P1 — harmoniser les comparateurs serveur et client en réutilisant une règle de normalisation équivalente, sans supprimer les accents ni accepter des conjugaisons approximatives.
+Priorité P1 — conserver la migration SQL du 29 novembre comme référence commune et ajouter des tests de non-régression pour empêcher une régression de l'harmonisation déjà en place.
 
 Priorité P1 — ajouter des tests de non-régression communs aux parcours quiz, exercice et examen écrit pour :
 1. formes composées (`hanno messo`, `sono rimasti`) ;
@@ -119,9 +123,10 @@ Priorité P2 — clarifier la phrase A2 mentionnée ci-dessus avant de modifier 
 - Audit statique du code source de `main`, sans exécution locale des tests ni des migrations.
 - Aucun changement de données Supabase.
 - Aucune migration exécutée.
-- Aucune modification du moteur de correction dans cette étape.
+- Le correcteur TypeScript historique a été corrigé dans la PR #290 pour bloquer la réutilisation d'un verbe et aligner la normalisation des caractères invisibles.
+- La PR #290 ajoute les tests historiques à `npm test` et vérifie statiquement la présence des règles SQL unifiées.
 - Ce document est une proposition d'audit, pas une validation de déploiement.
 
 ## 7. Étape suivante proposée
 
-P0-08C.8.32 : préparer une suite de tests de conformité partagée et un correctif minimal pour aligner les comparaisons SQL sur le comportement accepté côté client, puis valider dans un environnement isolé avant toute migration de production.
+P0-08C.8.32 : exécuter la suite de tests sur le correcteur TypeScript historique, vérifier les règles SQL de la migration du 29 novembre et valider la PR #290 par CI. Aucune migration de production n'est nécessaire à ce stade.
