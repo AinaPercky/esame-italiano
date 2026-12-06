@@ -44,7 +44,12 @@ export interface VerbesTrousGradingResult {
  * - Unification des apostrophes
  */
 export function normalizeVerbesTrousText(text: string): string {
-  return normalizeAnswerText(text || '', true);
+  // Match quiz_norm_answer(): discard zero-width formatting characters and
+  // canonicalize non-breaking spaces before the shared NFC normalizer.
+  const cleaned = String(text || '')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/[\u00A0\u202F]/g, ' ');
+  return normalizeAnswerText(cleaned, true);
 }
 
 /**
