@@ -1,0 +1,84 @@
+name: P0-08C.8.45 — PostgreSQL 16 isolated competency schema
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/tests/**"
+      - ".github/workflows/p0-08c8-45-competency-postgres16.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  competency-schema:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: perckylingua_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d perckylingua_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: perckylingua_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Supabase CLI for official migration filename generation
+        uses: supabase/setup-cli@v3
+        with:
+          version: 3.5.0
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Apply disposable bootstrap and existing registry migrations
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c7_2_registry_access_bootstrap.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204100000_p0_08c_pedagogical_registry.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204200000_p0_08c7_2_pedagogical_registry_read_access.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204210000_p0_08c7_3_pedagogical_registry_write_rpcs.sql
+      - name: Generate official-format migration with Supabase CLI
+        id: competency-migration
+        shell: bash
+        run: |
+          set -euo pipefail
+          migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_p0_08c8_48_competencies.sql' -print -quit)"
+          if [[ -z "$migration_file" ]]; then
+            output="$(supabase migration new p0_08c8_48_competencies)"
+            printf '%s\n' "$output"
+            migration_file="$(printf '%s\n' "$output" | sed -n 's/^Created new migration at //p')"
+            test -n "$migration_file"
+            cat supabase/tests/candidates/p0_08c8_44_competency_schema.sql \
+                supabase/tests/candidates/p0_08c8_47_competency_rpc_v2.sql > "$migration_file"
+          fi
+          echo "COMPETENCY_MIGRATION_FILE=$migration_file" >> "$GITHUB_ENV"
+          echo "Generated migration: $migration_file"
+      - name: Apply official-format competency migration to disposable database
+        run: psql -v ON_ERROR_STOP=1 -f "$COMPETENCY_MIGRATION_FILE"
+      - name: Upload generated migration artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: p0-08c8-48-competency-migration
+          path: ${{ env.COMPETENCY_MIGRATION_FILE }}
+          if-no-files-found: error
+      - name: Run existing registry and competency schema contracts
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c_registry_schema.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c8_41_competency_schema_contract.sql
+      - name: Run strengthened competency RPC v2 integration contract
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/candidates/p0_08c8_46_competency_rpc_v2_integration.sql
