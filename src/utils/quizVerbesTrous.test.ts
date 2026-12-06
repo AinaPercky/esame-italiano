@@ -153,6 +153,7 @@ describe('quizVerbesTrous - Système de notation et validation', () => {
       id: 'q_duplicate_verb',
       type: 'verbes_trous',
       question: 'Verbi misti',
+      correct_answer: '',
       points: 6,
       points_par_phrase: 3,
       phrases: [
