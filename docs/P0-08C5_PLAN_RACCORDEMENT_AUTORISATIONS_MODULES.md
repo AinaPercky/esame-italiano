@@ -57,8 +57,8 @@ Migrations : `20261202110000_lesson_class_assignments_multi_class.sql` et `20261
 - `lesson_class_assignments_teacher_manage` utilise le contrôle global `class_enrollment_is_teacher()`.
 - `private.lesson_is_available_to_current_user(uuid)` utilise aussi l'ancien helper pour le chemin professeur.
 - `set_lesson_class_assignments(uuid, uuid[])` autorise le contrôle global et remplace atomiquement les affectations.
-- La politique étudiant des leçons publiées est séparée et doit rester basée sur les inscriptions actives.
-- Les leçons publiées sans affectation ont actuellement une disponibilité globale ; ce comportement de lecture ne doit pas être changé implicitement par le raccordement des droits de gestion.
+- La politique étudiant des leçons publiées est séparée et doit être basée sur les inscriptions actives et une affectation explicite à au moins une classe.
+- Une leçon publiée sans affectation de classe n'est pas accessible aux étudiants ni aux visiteurs anonymes. La publication seule ne constitue jamais une autorisation d'accès.
 
 ### Examens oraux, examens écrits et résultats
 
@@ -88,7 +88,7 @@ Les RPC de résultats publics/QR et les vues étudiants ont des contrats distinc
 ### P0-08C.5.3 — Leçons et examens
 
 - Adapter les politiques et RPC des affectations de leçons.
-- Garder la disponibilité étudiant des leçons publiée et la règle actuelle des leçons sans affectation.
+- Réserver l'accès étudiant aux leçons publiées explicitement affectées à une ou plusieurs classes auxquelles l'étudiant est inscrit ; refuser l'accès aux leçons sans affectation.
 - Adapter les tables et RPC des examens oraux/écrits, rubriques, évaluations, copies et résultats en remontant la classe depuis les relations réelles.
 - Garder les accès étudiants à leurs propres résultats et les rapports publics strictement individuels.
 - Tester les révocations, examens multi-classes et fuites de résultats entre classes.
@@ -105,7 +105,7 @@ Les RPC de résultats publics/QR et les vues étudiants ont des contrats distinc
 
 1. Les helpers d'autorisation sont `SECURITY DEFINER`, avec `search_path = ''`, références entièrement qualifiées et exécution limitée aux rôles nécessaires.
 2. Les décisions sont prises à partir de `auth.uid()`, `private.user_roles` et `private.teacher_class_assignments`, jamais depuis `user_metadata`.
-3. Une ressource sans classe explicite est gérable par l'administrateur seulement, sauf décision métier ultérieure documentée.
+3. Une ressource sans classe explicite est gérable par l'administrateur seulement et n'est jamais accessible à un étudiant ; sa publication ne remplace pas une affectation de classe.
 4. Les opérations de remplacement d'affectations doivent valider l'ancien et le nouvel ensemble avant toute suppression/insertion, dans une transaction atomique.
 5. Les contrôles sur les RPC SECURITY DEFINER doivent être répétés dans la fonction, même si une politique RLS existe.
 6. Les règles étudiants restent séparées et ne doivent pas être élargies par les nouvelles fonctions professeur.
