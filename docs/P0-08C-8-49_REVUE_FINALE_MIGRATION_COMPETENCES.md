@@ -84,3 +84,31 @@ Le test final vérifie que les enregistrements sources quiz, exercices, leçons 
 - Pas de migration appliquée à Supabase hébergé.
 - Pas de fusion des PR #307 et #308.
 - La validation humaine de la politique des compétences inactives reste requise avant fusion.
+
+
+## Addendum — P0-08C.8.50 : renforcement des contrôles ACL
+
+Le contrat SQL `supabase/tests/p0_08c8_41_competency_schema_contract.sql` a été renforcé sur la branche de la PR #307.
+
+Contrôles désormais ajoutés :
+- absence de chacun des privilèges `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `REFERENCES` et `TRIGGER` pour `anon` et `authenticated`, sur les deux tables du référentiel ;
+- présence de ces privilèges pour `service_role`, conformément au `GRANT ALL` de la migration ;
+- absence d'exécution des quatre fonctions de registre pour `anon` et `PUBLIC`, et présence de l'exécution pour `authenticated` ;
+- présence de la contrainte unique `(resource_id, position)` ;
+- vérification des deux clés étrangères exactes vers `pedagogical_resources(id)` et `pedagogical_competencies(id)`, avec `ON DELETE RESTRICT`.
+
+### Exécution CI
+
+Le workflow PostgreSQL 16 a exécuté la migration officielle et les contrats de schéma et d'intégration sur une base jetable :
+- [Run 47668276449 — P0-08C.8.45](https://github.com/AinaPercky/esame-italiano/actions/runs/47668276449) : toutes les étapes de migration, contrats de schéma et test d'intégration sont rapportées `completed/success` dans le job `competency-schema`.
+- [Run 47668276476 — P0-08C pedagogical registry schema](https://github.com/AinaPercky/esame-italiano/actions/runs/47668276476) : job `postgres-schema-contract` terminé avec succès.
+
+Cette validation est limitée à PostgreSQL 16 jetable dans GitHub Actions. Elle ne constitue pas une validation sur Supabase hébergé et n'autorise aucun déploiement.
+
+### État
+
+- Contrat ACL élargi : ajouté et testé en CI PostgreSQL 16.
+- Aucun secret Supabase utilisé par ce test.
+- Aucune connexion ni écriture sur la base Supabase hébergée.
+- Aucune branche staging payante créée.
+- PR #307 toujours ouverte en brouillon ; PR #308 reste dépendante et non fusionnée.
