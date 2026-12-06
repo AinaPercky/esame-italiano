@@ -175,13 +175,13 @@ describe('quizVerbesTrous - Système de notation et validation', () => {
   });
 
   it('normalise les accents Unicode et accepte la ponctuation terminale et les variantes séparées', () => {
-    assert.equal(normalizeVerbesTrousText('  E\\u0300  '), 'è');
+    assert.equal(normalizeVerbesTrousText('  E' + String.fromCharCode(0x0300) + '  '), 'è');
     assert.equal(isConjugationAccepted('  È  ', ['è. / e']), true);
     assert.equal(isConjugationAccepted('beviamo!', ['beviamo | beviate']), true);
   });
 
   it('ignore les caractères invisibles et espaces insécables comme le normaliseur SQL', () => {
-    assert.equal(normalizeVerbesTrousText('\\u200Bbeviamo\\u00A0'), 'beviamo');
+    assert.equal(normalizeVerbesTrousText(String.fromCharCode(0x200B) + 'beviamo' + String.fromCharCode(0x00A0)), 'beviamo');
   });
 
   it('garde les correcteurs SQL des exercices et examens alignés sur les variantes et Unicode', () => {
