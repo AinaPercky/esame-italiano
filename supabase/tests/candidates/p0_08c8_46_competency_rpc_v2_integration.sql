@@ -62,6 +62,102 @@ BEGIN
 END
 $setup$;
 
+-- Test-only SECURITY DEFINER assertions let the authenticated test role inspect
+-- protected rows without granting it direct SELECT on production-style tables.
+CREATE OR REPLACE FUNCTION private.p0_08c8_46_assert_competencies(
+  p_resource_id uuid,
+  p_expected uuid[]
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $assert$
+DECLARE
+  v_actual uuid[];
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authenticated test identity required' USING ERRCODE='42501';
+  END IF;
+  SELECT coalesce(array_agg(x.competency_id ORDER BY x.position),ARRAY[]::uuid[])
+    INTO v_actual
+  FROM public.pedagogical_resource_competencies x
+  WHERE x.resource_id=p_resource_id;
+  IF v_actual IS DISTINCT FROM p_expected THEN
+    RAISE EXCEPTION 'Competency associations mismatch: expected %, got %',p_expected,v_actual;
+  END IF;
+END
+$assert$;
+
+CREATE OR REPLACE FUNCTION private.p0_08c8_46_assert_links(p_resource_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $assert$
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authenticated test identity required' USING ERRCODE='42501';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.pedagogical_resource_quizzes
+    WHERE resource_id=p_resource_id AND quiz_id='quiz-class-a') THEN
+    RAISE EXCEPTION 'Quiz association was changed';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.pedagogical_resource_exercises
+    WHERE resource_id=p_resource_id AND exercise_id='20000000-0000-0000-0000-000000000002') THEN
+    RAISE EXCEPTION 'Exercise association was changed';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.pedagogical_resource_lessons
+    WHERE resource_id=p_resource_id AND lesson_id='30000000-0000-0000-0000-000000000001') THEN
+    RAISE EXCEPTION 'Lesson association was changed';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.pedagogical_resource_tags rt
+    JOIN public.pedagogical_tags t ON t.id=rt.tag_id
+    WHERE rt.resource_id=p_resource_id AND t.slug='v2-integration-46') THEN
+    RAISE EXCEPTION 'Tag association was changed';
+  END IF;
+END
+$assert$;
+
+CREATE OR REPLACE FUNCTION private.p0_08c8_46_assert_rollback(
+  p_resource_id uuid,
+  p_expected_title text,
+  p_expected_competencies uuid[]
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $assert$
+DECLARE
+  v_title text;
+  v_actual uuid[];
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authenticated test identity required' USING ERRCODE='42501';
+  END IF;
+  SELECT r.title INTO v_title FROM public.pedagogical_resources r WHERE r.id=p_resource_id;
+  IF v_title IS DISTINCT FROM p_expected_title THEN
+    RAISE EXCEPTION 'Resource update was not rolled back: expected %, got %',p_expected_title,v_title;
+  END IF;
+  SELECT coalesce(array_agg(x.competency_id ORDER BY x.position),ARRAY[]::uuid[])
+    INTO v_actual
+  FROM public.pedagogical_resource_competencies x
+  WHERE x.resource_id=p_resource_id;
+  IF v_actual IS DISTINCT FROM p_expected_competencies THEN
+    RAISE EXCEPTION 'Competency associations were not restored: expected %, got %',p_expected_competencies,v_actual;
+  END IF;
+  PERFORM private.p0_08c8_46_assert_links(p_resource_id);
+END
+$assert$;
+
+REVOKE ALL ON FUNCTION private.p0_08c8_46_assert_competencies(uuid,uuid[]) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION private.p0_08c8_46_assert_links(uuid) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION private.p0_08c8_46_assert_rollback(uuid,text,uuid[]) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION private.p0_08c8_46_assert_competencies(uuid,uuid[]) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.p0_08c8_46_assert_links(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.p0_08c8_46_assert_rollback(uuid,text,uuid[]) TO authenticated;
+
 -- The teacher manages only class A. All linked source resources belong to A.
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
@@ -81,49 +177,24 @@ BEGIN
     v_resource,'Famille V2 NULL','it','GRAM',v_topic,'A1','D1','RECOGNIZE','draft',
     NULL,NULL,NULL
   );
-  SELECT count(*) INTO v_count FROM public.pedagogical_resource_competencies
-  WHERE resource_id=v_resource;
-  IF v_count<>1 OR NOT EXISTS (SELECT 1 FROM public.pedagogical_resource_competencies
-    WHERE resource_id=v_resource AND competency_id=v_comp_a) THEN
-    RAISE EXCEPTION 'NULL competency_ids did not preserve associations';
-  END IF;
+  PERFORM private.p0_08c8_46_assert_competencies(v_resource,ARRAY[v_comp_a]::uuid[]);
 
   -- [] clears competency links only.
   PERFORM public.save_pedagogical_resource_v2(
     v_resource,'Famille V2 empty','it','GRAM',v_topic,'A1','D1','RECOGNIZE','draft',
     NULL,NULL,ARRAY[]::uuid[]
   );
-  IF EXISTS (SELECT 1 FROM public.pedagogical_resource_competencies WHERE resource_id=v_resource) THEN
-    RAISE EXCEPTION 'Empty competency_ids did not clear competency associations';
-  END IF;
+  PERFORM private.p0_08c8_46_assert_competencies(v_resource,ARRAY[]::uuid[]);
 
   -- Explicit list replaces competency links only.
   PERFORM public.save_pedagogical_resource_v2(
     v_resource,'Famille V2 replaced','it','GRAM',v_topic,'A1','D1','RECOGNIZE','draft',
     NULL,NULL,ARRAY[v_comp_a,v_comp_b]::uuid[]
   );
-  SELECT count(*) INTO v_count FROM public.pedagogical_resource_competencies
-  WHERE resource_id=v_resource;
-  IF v_count<>2 THEN RAISE EXCEPTION 'Explicit competency list was not fully applied'; END IF;
+  PERFORM private.p0_08c8_46_assert_competencies(v_resource,ARRAY[v_comp_a,v_comp_b]::uuid[]);
 
   -- Quiz, exercise, lesson and tag links survive competency-only updates.
-  IF NOT EXISTS (SELECT 1 FROM public.pedagogical_resource_quizzes
-    WHERE resource_id=v_resource AND quiz_id='quiz-class-a') THEN
-    RAISE EXCEPTION 'Quiz association was changed';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.pedagogical_resource_exercises
-    WHERE resource_id=v_resource AND exercise_id='20000000-0000-0000-0000-000000000002') THEN
-    RAISE EXCEPTION 'Exercise association was changed';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.pedagogical_resource_lessons
-    WHERE resource_id=v_resource AND lesson_id='30000000-0000-0000-0000-000000000001') THEN
-    RAISE EXCEPTION 'Lesson association was changed';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.pedagogical_resource_tags rt
-    JOIN public.pedagogical_tags t ON t.id=rt.tag_id
-    WHERE rt.resource_id=v_resource AND t.slug='v2-integration-46') THEN
-    RAISE EXCEPTION 'Tag association was changed';
-  END IF;
+  PERFORM private.p0_08c8_46_assert_links(v_resource);
 
   -- A class-B quiz cannot be attached by a class-A-only teacher.
   BEGIN
@@ -139,15 +210,8 @@ BEGIN
     NULL;
   END;
 
-  SELECT count(*) INTO v_count FROM public.pedagogical_resource_competencies
-  WHERE resource_id=v_resource;
-  IF v_count<>2 THEN RAISE EXCEPTION 'Out-of-scope failure changed competency links'; END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.pedagogical_resource_quizzes
-    WHERE resource_id=v_resource AND quiz_id='quiz-class-a')
-    OR EXISTS (SELECT 1 FROM public.pedagogical_resource_quizzes
-    WHERE resource_id=v_resource AND quiz_id='quiz-class-b') THEN
-    RAISE EXCEPTION 'Out-of-scope failure changed quiz links';
-  END IF;
+  PERFORM private.p0_08c8_46_assert_competencies(v_resource,ARRAY[v_comp_a,v_comp_b]::uuid[]);
+  PERFORM private.p0_08c8_46_assert_links(v_resource);
 
   -- Duplicate and unknown identifiers must be rejected.
   BEGIN
@@ -197,12 +261,7 @@ DO $rollback$
 DECLARE
   v_resource uuid := current_setting('p0_08c8_46.resource_id')::uuid;
   v_topic uuid := current_setting('p0_08c8_46.topic_id')::uuid;
-  v_title_before text;
-  v_title_after text;
-  v_count integer;
 BEGIN
-  SELECT title INTO v_title_before FROM public.pedagogical_resources WHERE id=v_resource;
-
   BEGIN
     PERFORM public.save_pedagogical_resource_v2(
       v_resource,'Must rollback completely','it','GRAM',v_topic,'A1','D1','RECOGNIZE','draft',
@@ -216,16 +275,10 @@ BEGIN
     NULL;
   END;
 
-  SELECT title INTO v_title_after FROM public.pedagogical_resources WHERE id=v_resource;
-  IF v_title_after IS DISTINCT FROM v_title_before THEN
-    RAISE EXCEPTION 'RPC v1 resource update was not rolled back after competency insert failure';
-  END IF;
-
-  SELECT count(*) INTO v_count FROM public.pedagogical_resource_competencies
-  WHERE resource_id=v_resource;
-  IF v_count<>2 THEN
-    RAISE EXCEPTION 'Previous competency associations were not restored by rollback';
-  END IF;
+  PERFORM private.p0_08c8_46_assert_rollback(
+    v_resource,'Famille V2 replaced',
+    ARRAY['41000000-0000-0000-0000-000000000001','41000000-0000-0000-0000-000000000002']::uuid[]
+  );
 END
 $rollback$;
 RESET ROLE;
@@ -329,3 +382,8 @@ BEGIN
   END IF;
 END
 $sources$;
+
+-- Remove test-only inspection functions and their temporary grants.
+DROP FUNCTION private.p0_08c8_46_assert_competencies(uuid,uuid[]);
+DROP FUNCTION private.p0_08c8_46_assert_links(uuid);
+DROP FUNCTION private.p0_08c8_46_assert_rollback(uuid,text,uuid[]);
