@@ -372,7 +372,7 @@ export const PedagogicalRegistryView: React.FC<{ classes: ClassRoom[]; isAdmin: 
               {family.competencies.map(competency => <span key={competency.id} title={competency.code} className={`rounded-full px-2 py-1 text-[10px] font-medium ${competency.is_active ? 'bg-[#e6f0f7] text-[#0b3c5d]' : 'bg-amber-50 text-amber-800'}`}>
                 {competency.label}{!competency.is_active ? ' · inactive' : ''}
               </span>)}
-            </div>
+            </div>}
             <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
               <span className="text-[10px] text-slate-400">{family.resource_links.length} ressource(s) liée(s)</span>
               <button type="button" onClick={() => startEdit(family)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#d8e6ee] px-3 text-xs font-semibold text-[#0b3c5d] hover:bg-[#f3f8fb]">
