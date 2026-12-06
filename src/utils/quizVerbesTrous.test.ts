@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import {
   gradeVerbesTrousPhrase,
   gradeVerbesTrousQuestion,
+  formatStudentVerbesTrousAnswer,
   normalizeVerbesTrousText,
   isConjugationAccepted,
   findDuplicateVerbs,
@@ -166,6 +167,11 @@ describe('quizVerbesTrous - Système de notation et validation', () => {
     assert.equal(result.awardedPoints, 3);
     assert.equal(result.phraseResults[0].totalPoints, 3);
     assert.equal(result.phraseResults[1].totalPoints, 0);
+    const display = formatStudentVerbesTrousAnswer(question, JSON.stringify({
+      choices: { 0: 'andare', 1: 'ANDare' },
+      saisies: { 0: 'vado', 1: 'beviamo' }
+    }));
+    assert.ok(display.includes('2. [ANDare] beviamo (0/3)'));
   });
 
   it('normalise les accents Unicode et accepte la ponctuation terminale et les variantes séparées', () => {
