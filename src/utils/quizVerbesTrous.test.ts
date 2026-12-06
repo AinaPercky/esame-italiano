@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   gradeVerbesTrousPhrase,
   gradeVerbesTrousQuestion,
@@ -171,5 +172,27 @@ describe('quizVerbesTrous - Système de notation et validation', () => {
     assert.equal(normalizeVerbesTrousText('  E\\u0300  '), 'è');
     assert.equal(isConjugationAccepted('  È  ', ['è. / e']), true);
     assert.equal(isConjugationAccepted('beviamo!', ['beviamo | beviate']), true);
+  });
+
+  it('ignore les caractères invisibles et espaces insécables comme le normaliseur SQL', () => {
+    assert.equal(normalizeVerbesTrousText('\\u200Bbeviamo\\u00A0'), 'beviamo');
+  });
+
+  it('garde les correcteurs SQL des exercices et examens alignés sur les variantes et Unicode', () => {
+    const migration = readFileSync(new URL('../../supabase/migrations/20261129000000_unify_answer_matching_across_modules.sql', import.meta.url), 'utf8');
+    const exerciseStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.exercise_grade_question');
+    const writtenStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.written_exam_auto_question_score');
+    assert.ok(exerciseStart >= 0);
+    assert.ok(writtenStart > exerciseStart);
+    const exerciseSql = migration.slice(exerciseStart, writtenStart);
+    const writtenSql = migration.slice(writtenStart);
+    for (const sql of [exerciseSql, writtenSql]) {
+      assert.ok(sql.includes('public.quiz_norm_answer'));
+      assert.ok(sql.includes('regexp_split_to_table'));
+      assert.ok(sql.includes('[/;|]'));
+    }
+    assert.ok(migration.includes('normalize(coalesce(p_val, \'\'), NFC)'));
+    assert.ok(migration.includes('chr(8203)'));
+    assert.ok(migration.includes('chr(160)'));
   });
 });
