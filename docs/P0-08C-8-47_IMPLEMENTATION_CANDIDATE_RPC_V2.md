@@ -37,11 +37,11 @@ La RPC v2 appelle d'abord `public.save_pedagogical_resource` pour conserver ses 
 - EXECUTE est retiré à PUBLIC et anon ; il est accordé à authenticated pour l'endpoint et le helper contrôlé.
 - Le helper vérifie lui-même les permissions : son appel direct éventuel ne permet pas de contourner la règle de périmètre.
 
-## Tests d'intégration attendus
+## Tests d'intégration
 
 Le test P0-08C.8.46 vérifie :
 - création initiale par administrateur ;
-- sémantique NULL / tableau vide / remplacement explicite ;
+- sémantique NULL / tableau vide / remplacement explicite et ordre des associations ;
 - conservation des liens quiz, exercice, leçon et tags ;
 - refus d'une ressource hors périmètre de classe ;
 - refus des compétences dupliquées, inconnues et inactives ;
@@ -50,16 +50,26 @@ Le test P0-08C.8.46 vérifie :
 - intégrité des enregistrements sources et des affectations ;
 - rollback complet après échec injecté pendant l'insertion d'une compétence, y compris restauration du titre modifié par la RPC v1.
 
-## État de validation
+Les tables de registre restent interdites en SELECT direct pour les rôles navigateur. Le test utilise des fonctions d'assertion temporaires SECURITY DEFINER, limitées au harness jetable et supprimées à la fin du script.
 
-Le workflow PostgreSQL 16 est configuré pour appliquer le bootstrap, les migrations existantes du registre, le schéma candidat, les contrats structurels, la RPC candidate et enfin le test d'intégration.
+## Validation PostgreSQL 16 — réussie
 
-Run GitHub Actions : [47664940644](https://github.com/AinaPercky/esame-italiano/actions/runs/47664940644).
+Workflow GitHub Actions [P0-08C.8.45 — PostgreSQL 16 isolated competency schema](https://github.com/AinaPercky/esame-italiano/actions/runs/47665071548) :
+- Run : **47665071548**
+- Job : `competency-schema`
+- Résultat : **success**
+- Bootstrap + migrations existantes du registre : succès.
+- Schéma candidat compétences : succès.
+- Contrats structurels du registre et des compétences : succès.
+- RPC candidate v2 : appliquée avec succès.
+- Test d'intégration renforcé : **succès**.
+- Arrêt du conteneur PostgreSQL : succès.
 
-État au moment de la rédaction : exécution en cours ; aucun succès d'intégration RPC v2 ne doit être annoncé avant que les étapes « Apply candidate competency RPC v2 » et « Run strengthened competency RPC v2 integration contract » terminent avec succès.
+Un premier run (47664940644) avait révélé que le test lisait directement la table protégée depuis le rôle authenticated. Ce défaut de test a été corrigé en utilisant des fonctions d'assertion temporaires. Aucun privilège SELECT direct n'a été ajouté. Le second run a exécuté toutes les étapes avec succès.
 
 ## Limites
 
+- Validation réalisée uniquement sur PostgreSQL 16 jetable avec le bootstrap de test ; elle ne remplace pas une validation complète sur une branche Supabase dédiée ou un environnement de staging réel.
 - Pas de migration horodatée : le CLI Supabase n'est pas disponible dans l'environnement local de travail. Le nom du fichier de migration doit être généré par `supabase migration new` dans un environnement disposant du CLI, puis le diff final doit être revu.
 - Aucun accès à Supabase hébergé, aucun changement en production.
 - Aucun seed de compétences pédagogiques ni attribution automatique CECR.
