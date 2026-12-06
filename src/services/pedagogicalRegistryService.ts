@@ -229,14 +229,21 @@ function parseCompetencyMap(value: unknown): Map<string, RegistryCompetency[]> {
   if (!Array.isArray(value)) throw new Error('La carte des compétences du registre est invalide.');
   const result = new Map<string, RegistryCompetency[]>();
   value.forEach(row => {
-    if (!isRecord(row) || typeof row.resource_id !== 'string' || !Array.isArray(row.competencies)) {
+    if (!isRecord(row) || typeof row.resource_id !== 'string') {
       throw new Error('Une association de compétences est invalide.');
     }
-    const parsed = parseCompetencyOptions(row.competencies).map((item, index) => ({
-      ...item,
-      position: isRecord(row.competencies[index]) && typeof row.competencies[index].position === 'number'
-        ? row.competencies[index].position as number : index + 1
-    }));
+    const rawCompetencies = row.competencies;
+    if (!Array.isArray(rawCompetencies)) {
+      throw new Error('La liste des compétences associées est invalide.');
+    }
+    const parsed = parseCompetencyOptions(rawCompetencies).map((item, index) => {
+      const rawCompetency = rawCompetencies[index];
+      return {
+        ...item,
+        position: isRecord(rawCompetency) && typeof rawCompetency.position === 'number'
+          ? rawCompetency.position : index + 1
+      };
+    });
     result.set(row.resource_id, parsed);
   });
   return result;
