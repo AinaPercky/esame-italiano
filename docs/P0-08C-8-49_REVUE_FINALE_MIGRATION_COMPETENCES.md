@@ -63,3 +63,24 @@ La migration commise a été appliquée et testée sur PostgreSQL 16 jetable :
 **Revue statique et tests CI : satisfaisants. Validation staging : non réalisée. Fusion/déploiement : non autorisés à cette étape.**
 
 Les PR #307 et #308 restent ouvertes en brouillon. La PR #308 reste dépendante du backend #307. Aucune migration, écriture ou modification de schéma n'a été appliquée au Supabase hébergé ; les seules opérations sur ce projet ont été des SELECT de vérification des permissions existantes.
+
+
+## Addendum — solution gratuite retenue
+
+Décision utilisateur du 2026-12-06 : toutes les étapes doivent privilégier une solution gratuite. Aucune branche Supabase payante ne sera créée. Le devis de branche à 0,01344 USD/heure n'a pas été accepté et aucune création n'a été confirmée.
+
+Le seul environnement d'exécution autorisé pour cette étape est le PostgreSQL 16 jetable du workflow GitHub Actions, sans connexion à la base hébergée. Les workflows réussis restent :
+- Migration officielle et tests d'intégration : [run 47665608765](https://github.com/AinaPercky/esame-italiano/actions/runs/47665608765).
+- Vérification plus récente du workflow PostgreSQL 16 : [run 47665878773](https://github.com/AinaPercky/esame-italiano/actions/runs/47665878773).
+- Frontend : [run 47665753757](https://github.com/AinaPercky/esame-italiano/actions/runs/47665753757).
+
+### Précision sur les assertions de non-régression
+
+Le test final vérifie que les enregistrements sources quiz, exercices, leçons et affectations de classes attendus existent toujours après les opérations du registre. Il ne compare pas systématiquement toutes les colonnes avant/après ; il convient donc de parler de contrôle de présence/intégrité ciblé, et non d'une preuve exhaustive d'immutabilité de chaque colonne source.
+
+### Décision opérationnelle
+
+- Pas de staging hébergé payant.
+- Pas de migration appliquée à Supabase hébergé.
+- Pas de fusion des PR #307 et #308.
+- La validation humaine de la politique des compétences inactives reste requise avant fusion.
