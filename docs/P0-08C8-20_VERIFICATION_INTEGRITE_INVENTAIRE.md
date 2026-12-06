@@ -128,10 +128,18 @@ Les deux lignes de `lesson_progress` de la leçon ont des dates `updated_at` du 
 
 La lecture du code et de la politique RLS a néanmoins révélé un défaut de garde : pour les étudiants, `private.lesson_is_available_to_current_user` renvoyait `true` pour toute leçon sans affectation, sans contrôler son statut. Les politiques INSERT/UPDATE de `lesson_progress` réutilisent cette fonction. Une leçon brouillon non affectée pouvait donc être considérée comme disponible par cette vérification, même si la politique de lecture de `lessons` ne permettait pas d'en lire le contenu.
 
-Un correctif ciblé est préparé dans la PR **#277** : les étudiants et visiteurs anonymes ne pourront accéder qu'aux leçons publiées ; les enseignants et administrateurs conservent la gestion des brouillons selon leurs droits ; les leçons publiées sans affectation restent globalement accessibles. Un test PostgreSQL isolé couvre explicitement le brouillon global.
+Le correctif ciblé de la PR **#277** a été fusionné dans `main`. La fonction `private.lesson_is_available_to_current_user` vérifie désormais le statut avant d'autoriser l'accès étudiant ou anonyme :
 
-- Aucune progression historique n'est supprimée ou réécrite.
-- La migration corrective n'a pas été appliquée à la production.
-- La PR #277 doit passer les vérifications CI et être revue avant fusion ; l'application de sa migration en production nécessitera une autorisation distincte.
+- Les étudiants et visiteurs anonymes ne peuvent accéder qu'aux leçons au statut `published`.
+- Une leçon publiée sans affectation de classe reste accessible globalement.
+- Une leçon publiée avec affectations reste accessible uniquement dans le périmètre de classe autorisé.
+- Les enseignants et administrateurs conservent la gestion des brouillons dans leur périmètre de droits.
+- Une leçon au statut `draft` n'est jamais rendue globalement accessible aux étudiants du seul fait qu'elle n'a pas d'affectation.
 
-**État du constat :** confirmé dans le code et les politiques existantes ; correction proposée, non encore déployée.
+Le test PostgreSQL isolé couvre explicitement le brouillon global, les leçons publiées globales, les affectations et les rôles.
+
+- Aucune progression historique n'a été supprimée ou réécrite par ce correctif.
+- La PR #277 est fusionnée ; sa migration corrective reste distincte de son intégration dans le dépôt.
+- La migration corrective n'a pas été appliquée à Supabase production. Son application nécessite une autorisation distincte et une procédure de déploiement contrôlée.
+
+**État du constat :** défaut corrigé dans le code fusionné ; migration non déployée en production. Le terme « accès global » désigne exclusivement les leçons publiées sans affectation, et jamais l'ensemble des leçons ni les brouillons.
