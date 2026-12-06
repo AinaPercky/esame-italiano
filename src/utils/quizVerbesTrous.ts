@@ -44,7 +44,12 @@ export interface VerbesTrousGradingResult {
  * - Unification des apostrophes
  */
 export function normalizeVerbesTrousText(text: string): string {
-  return normalizeAnswerText(text || '', true);
+  // Match quiz_norm_answer(): discard zero-width formatting characters and
+  // canonicalize non-breaking spaces before the shared NFC normalizer.
+  const cleaned = String(text || '')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/[\u00A0\u202F]/g, ' ');
+  return normalizeAnswerText(cleaned, true);
 }
 
 /**
@@ -201,14 +206,24 @@ export function gradeVerbesTrousQuestion(
   let verbsPlacedCount = 0;
   let verbsConjugatedCount = 0;
 
+  // A verb selected from the bank can only be used once in the same question.
+  // Match the current verb-bank scorer: a repeated selection earns no points
+  // for the repeated phrase, including conjugation points.
+  const usedVerbs = new Set<string>();
   const phraseResults: VerbesTrousPhraseResult[] = phrases.map((phrase: any, idx: number) => {
     const chosenVerb = choices[idx] || '';
     const writtenText = saisies[idx] || '';
+    const normalizedVerb = normalizeVerbesTrousText(chosenVerb);
 
     if (chosenVerb.trim()) verbsPlacedCount++;
     if (writtenText.trim()) verbsConjugatedCount++;
 
-    const res = gradeVerbesTrousPhrase(phrase, idx, chosenVerb, writtenText, pointsParPhrase);
+    const isRepeatedVerb = Boolean(normalizedVerb && usedVerbs.has(normalizedVerb));
+    if (normalizedVerb && !isRepeatedVerb) usedVerbs.add(normalizedVerb);
+
+    const res = isRepeatedVerb
+      ? gradeVerbesTrousPhrase(phrase, idx, '', '', pointsParPhrase)
+      : gradeVerbesTrousPhrase(phrase, idx, chosenVerb, writtenText, pointsParPhrase);
     awardedPoints += res.totalPoints;
     return res;
   });
@@ -255,14 +270,17 @@ export function formatStudentVerbesTrousAnswer(
 
   if (phrases.length === 0) return rawAnswer || '—';
 
+  // Use the question-level scorer so the correction display also reflects
+  // the one-use-only rule for verbs selected from the bank.
+  const questionScore = gradeVerbesTrousQuestion(question, rawAnswer);
   return phrases
     .map((p: any, idx: number) => {
       const v = choices[idx] || '—';
       const c = saisies[idx] || '—';
-      const res = gradeVerbesTrousPhrase(p, idx, choices[idx] || '', saisies[idx] || '');
-      return `${idx + 1}. [${v}] ${c} (${res.totalPoints}/3)`;
+      const points = questionScore.phraseResults[idx]?.totalPoints ?? 0;
+      return (idx + 1) + '. [' + v + '] ' + c + ' (' + points + '/3)';
     })
-    .join('\n');
+    .join('\\n');
 }
 
 /**
