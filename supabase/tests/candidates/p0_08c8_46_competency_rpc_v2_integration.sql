@@ -351,6 +351,19 @@ BEGIN
     RAISE EXCEPTION 'Student unexpectedly executed registry write';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
+
+  -- Students must not read the competency catalogue or family-to-competency map.
+  BEGIN
+    PERFORM public.get_pedagogical_competency_options();
+    RAISE EXCEPTION 'Student unexpectedly read competency options';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+
+  BEGIN
+    PERFORM public.get_pedagogical_resource_competency_map(ARRAY[v_resource]::uuid[]);
+    RAISE EXCEPTION 'Student unexpectedly read the competency map';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
 END
 $student$;
 RESET ROLE;
