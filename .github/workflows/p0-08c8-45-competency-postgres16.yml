@@ -54,3 +54,7 @@ jobs:
           set -euo pipefail
           psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c_registry_schema.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c8_41_competency_schema_contract.sql
+      - name: Apply candidate competency RPC v2 to disposable database
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/candidates/p0_08c8_47_competency_rpc_v2.sql
+      - name: Run strengthened competency RPC v2 integration contract
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/candidates/p0_08c8_46_competency_rpc_v2_integration.sql
