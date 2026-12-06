@@ -28,9 +28,10 @@ BEGIN
   INSERT INTO public.pedagogical_competencies(id,code,label,is_active)
   VALUES
     (v_comp_a,'V246_RECOGNIZE','Riconoscere',true),
-    (v_comp_b,'V246_APPLY','Applicare',true)
+    (v_comp_b,'V246_APPLY','Applicare',true),
+    ('41000000-0000-0000-0000-000000000003','V246_INACTIVE','Non assegnabile',false)
   ON CONFLICT (id) DO UPDATE
-    SET code=EXCLUDED.code,label=EXCLUDED.label,is_active=true;
+    SET code=EXCLUDED.code,label=EXCLUDED.label,is_active=EXCLUDED.is_active;
 
   INSERT INTO public.exercises(id,status)
   VALUES (v_exercise_a,'published')
@@ -303,11 +304,31 @@ BEGIN
   BEGIN
     PERFORM public.save_pedagogical_resource_v2(
       v_resource,'Inactive competency attempt','it','GRAM',v_topic,'A1','D1','RECOGNIZE','draft',
-      NULL,NULL,ARRAY['41000000-0000-0000-0000-000000000002']::uuid[]
+      NULL,NULL,ARRAY['41000000-0000-0000-0000-000000000003']::uuid[]
     );
-    RAISE EXCEPTION 'Inactive competency unexpectedly accepted';
+    RAISE EXCEPTION 'New assignment of inactive competency unexpectedly accepted';
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
+  -- Existing inactive links may be retained, but inactive options cannot be newly assigned.
+  PERFORM public.save_pedagogical_resource_v2(
+    v_resource,'Retain inactive association','it','GRAM',v_topic,'A1','D1','RECOGNIZE','draft',
+    NULL,NULL,ARRAY[
+      '41000000-0000-0000-0000-000000000001',
+      '41000000-0000-0000-0000-000000000002'
+    ]::uuid[]
+  );
+  PERFORM private.p0_08c8_46_assert_competencies(v_resource,ARRAY[
+    '41000000-0000-0000-0000-000000000001',
+    '41000000-0000-0000-0000-000000000002'
+  ]::uuid[]);
+
+  -- Staff read APIs return only manageable family associations and reference options.
+  IF jsonb_array_length(public.get_pedagogical_competency_options()) <> 3 THEN
+    RAISE EXCEPTION 'Competency options RPC did not return the expected reference rows';
+  END IF;
+  IF jsonb_array_length(public.get_pedagogical_resource_competency_map(ARRAY[v_resource]::uuid[])) <> 1 THEN
+    RAISE EXCEPTION 'Competency map RPC did not return the manageable family';
+  END IF;
 END
 $inactive$;
 RESET ROLE;
