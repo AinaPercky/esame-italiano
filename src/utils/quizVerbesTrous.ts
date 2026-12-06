@@ -270,14 +270,17 @@ export function formatStudentVerbesTrousAnswer(
 
   if (phrases.length === 0) return rawAnswer || '—';
 
+  // Use the question-level scorer so the correction display also reflects
+  // the one-use-only rule for verbs selected from the bank.
+  const questionScore = gradeVerbesTrousQuestion(question, rawAnswer);
   return phrases
     .map((p: any, idx: number) => {
       const v = choices[idx] || '—';
       const c = saisies[idx] || '—';
-      const res = gradeVerbesTrousPhrase(p, idx, choices[idx] || '', saisies[idx] || '');
-      return `${idx + 1}. [${v}] ${c} (${res.totalPoints}/3)`;
+      const points = questionScore.phraseResults[idx]?.totalPoints ?? 0;
+      return (idx + 1) + '. [' + v + '] ' + c + ' (' + points + '/3)';
     })
-    .join('\n');
+    .join('\\n');
 }
 
 /**
