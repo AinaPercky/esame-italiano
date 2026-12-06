@@ -49,6 +49,8 @@ La PR #308 ajoute :
 - affichage des compétences sur les cartes ;
 - sauvegarde via RPC v2.
 
+Validation frontend : [Run 47665753757](https://github.com/AinaPercky/esame-italiano/actions/runs/47665753757) — SUCCESS, avec tests unitaires/intégration, TypeScript et suites de régression existantes.
+
 La PR #308 cible cette branche comme base et dépend de cette migration. Elle ne doit pas être fusionnée ni déployée avant la validation et le déploiement du backend.
 
 ## Ordre de mise en production (non exécuté)
