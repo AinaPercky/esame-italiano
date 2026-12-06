@@ -145,4 +145,31 @@ describe('quizVerbesTrous - Système de notation et validation', () => {
     assert.equal(res2.verbsPlacedCount, 2);
     assert.equal(res2.verbsConjugatedCount, 2);
   });
+
+  it('refuse de noter une seconde utilisation du même verbe dans une question', () => {
+    const question: QuizQuestion = {
+      id: 'q_duplicate_verb',
+      type: 'verbes_trous',
+      question: 'Verbi misti',
+      points: 6,
+      points_par_phrase: 3,
+      phrases: [
+        { id: 1, debut: 'Io ', fin: '.', verbe: 'andare', reponses: ['vado'] },
+        { id: 2, debut: 'Noi ', fin: '.', verbe: 'bere', reponses: ['beviamo'] }
+      ]
+    };
+    const result = gradeVerbesTrousQuestion(question, JSON.stringify({
+      choices: { 0: 'andare', 1: 'ANDare' },
+      saisies: { 0: 'vado', 1: 'beviamo' }
+    }));
+    assert.equal(result.awardedPoints, 3);
+    assert.equal(result.phraseResults[0].totalPoints, 3);
+    assert.equal(result.phraseResults[1].totalPoints, 0);
+  });
+
+  it('normalise les accents Unicode et accepte la ponctuation terminale et les variantes séparées', () => {
+    assert.equal(normalizeVerbesTrousText('  E\\u0300  '), 'è');
+    assert.equal(isConjugationAccepted('  È  ', ['è. / e']), true);
+    assert.equal(isConjugationAccepted('beviamo!', ['beviamo | beviate']), true);
+  });
 });
