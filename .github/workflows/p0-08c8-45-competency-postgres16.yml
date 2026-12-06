@@ -59,10 +59,10 @@ jobs:
           migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_p0_08c8_48_competencies.sql' -print -quit)"
           if [[ -z "$migration_file" ]]; then
             output="$(supabase migration new p0_08c8_48_competencies)"
-            printf '%s\\n' "$output"
-            migration_file="$(printf '%s\\n' "$output" | sed -n 's/^Created new migration at //p')"
+            printf '%s\n' "$output"
+            migration_file="$(printf '%s\n' "$output" | sed -n 's/^Created new migration at //p')"
             test -n "$migration_file"
-            cat supabase/tests/candidates/p0_08c8_44_competency_schema.sql \\
+            cat supabase/tests/candidates/p0_08c8_44_competency_schema.sql \
                 supabase/tests/candidates/p0_08c8_47_competency_rpc_v2.sql > "$migration_file"
           fi
           echo "COMPETENCY_MIGRATION_FILE=$migration_file" >> "$GITHUB_ENV"
