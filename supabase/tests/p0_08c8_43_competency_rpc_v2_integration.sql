@@ -179,7 +179,10 @@ BEGIN
   IF has_function_privilege('anon',v_oid,'EXECUTE') THEN
     RAISE EXCEPTION 'anon unexpectedly has EXECUTE on v2 RPC';
   END IF;
-  IF has_function_privilege('PUBLIC',v_oid,'EXECUTE') THEN
+  IF EXISTS (
+    SELECT 1 FROM pg_proc p, LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+    WHERE p.oid=v_oid AND a.grantee=0 AND a.privilege_type='EXECUTE'
+  ) THEN
     RAISE EXCEPTION 'PUBLIC unexpectedly has EXECUTE on v2 RPC';
   END IF;
   IF NOT has_function_privilege('authenticated',v_oid,'EXECUTE') THEN
