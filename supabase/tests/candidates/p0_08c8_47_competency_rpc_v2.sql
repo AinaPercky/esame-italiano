@@ -62,13 +62,22 @@ BEGIN
     RAISE EXCEPTION 'La liste contient un identifiant nul ou dupliqué.' USING ERRCODE='22023';
   END IF;
 
+  -- Active competencies may be assigned. An inactive competency already
+  -- attached to this family may be retained, but cannot be newly attached.
   SELECT count(*) INTO v_active_count
   FROM public.pedagogical_competencies c
   WHERE c.id = ANY(p_competency_ids)
-    AND c.is_active;
+    AND (
+      c.is_active
+      OR EXISTS (
+        SELECT 1 FROM public.pedagogical_resource_competencies existing
+        WHERE existing.resource_id=p_resource_id
+          AND existing.competency_id=c.id
+      )
+    );
 
   IF v_active_count <> v_requested_count THEN
-    RAISE EXCEPTION 'Une ou plusieurs compétences sont inconnues ou inactives.' USING ERRCODE='22023';
+    RAISE EXCEPTION 'Une ou plusieurs compétences sont inconnues, inactives ou non déjà affectées.' USING ERRCODE='22023';
   END IF;
 
   DELETE FROM public.pedagogical_resource_competencies
@@ -146,5 +155,102 @@ REVOKE ALL ON FUNCTION public.save_pedagogical_resource_v2(uuid,text,text,text,u
   FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.save_pedagogical_resource_v2(uuid,text,text,text,uuid,text,text,text,text,jsonb,text[],uuid[])
   TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
+
+
+-- Staff-only read APIs. Reference tables remain unavailable to browser roles.
+CREATE OR REPLACE FUNCTION public.get_pedagogical_competency_options()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_result jsonb;
+BEGIN
+  IF auth.uid() IS NULL OR auth.role()<>'authenticated' THEN
+    RAISE EXCEPTION 'Authentification requise.' USING ERRCODE='42501';
+  END IF;
+  IF NOT private.is_admin()
+     AND NOT EXISTS (
+       SELECT 1 FROM private.user_roles ur
+       WHERE ur.user_id=auth.uid() AND ur.role='teacher'
+     ) THEN
+    RAISE EXCEPTION 'Accès réservé aux administrateurs et professeurs.' USING ERRCODE='42501';
+  END IF;
+
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'id',c.id,'code',c.code,'label',c.label,
+    'description',c.description,'is_active',c.is_active
+  ) ORDER BY c.label,c.code),'[]'::jsonb)
+  INTO v_result
+  FROM public.pedagogical_competencies c;
+
+  RETURN v_result;
+END;
+$function$;
+
+COMMENT ON FUNCTION public.get_pedagogical_competency_options() IS
+'Returns competency reference data to authenticated administrators and teachers; no direct table grants are exposed.';
+
+REVOKE ALL ON FUNCTION public.get_pedagogical_competency_options() FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.get_pedagogical_competency_options() TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.get_pedagogical_resource_competency_map(
+  p_resource_ids uuid[]
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_result jsonb;
+BEGIN
+  IF auth.uid() IS NULL OR auth.role()<>'authenticated' THEN
+    RAISE EXCEPTION 'Authentification requise.' USING ERRCODE='42501';
+  END IF;
+  IF NOT private.is_admin()
+     AND NOT EXISTS (
+       SELECT 1 FROM private.user_roles ur
+       WHERE ur.user_id=auth.uid() AND ur.role='teacher'
+     ) THEN
+    RAISE EXCEPTION 'Accès réservé aux administrateurs et professeurs.' USING ERRCODE='42501';
+  END IF;
+  IF p_resource_ids IS NULL OR cardinality(p_resource_ids)>100
+     OR array_position(p_resource_ids,NULL) IS NOT NULL
+     OR cardinality(p_resource_ids)<>(SELECT count(DISTINCT x) FROM unnest(p_resource_ids) x) THEN
+    RAISE EXCEPTION 'Liste de familles invalide.' USING ERRCODE='22023';
+  END IF;
+
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'resource_id',r.id,
+    'competencies',coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+        'id',c.id,'code',c.code,'label',c.label,
+        'description',c.description,'is_active',c.is_active,'position',rc.position
+      ) ORDER BY rc.position)
+      FROM public.pedagogical_resource_competencies rc
+      JOIN public.pedagogical_competencies c ON c.id=rc.competency_id
+      WHERE rc.resource_id=r.id
+    ),'[]'::jsonb)
+  ) ORDER BY r.id),'[]'::jsonb)
+  INTO v_result
+  FROM public.pedagogical_resources r
+  WHERE r.id=ANY(p_resource_ids)
+    AND private.can_manage_pedagogical_resource(r.id);
+
+  RETURN v_result;
+END;
+$function$;
+
+COMMENT ON FUNCTION public.get_pedagogical_resource_competency_map(uuid[]) IS
+'Returns competency associations only for families the authenticated administrator or teacher can manage; batch size capped at 100.';
+
+REVOKE ALL ON FUNCTION public.get_pedagogical_resource_competency_map(uuid[]) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.get_pedagogical_resource_competency_map(uuid[]) TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
