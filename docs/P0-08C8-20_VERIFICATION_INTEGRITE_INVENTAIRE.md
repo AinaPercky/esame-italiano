@@ -124,22 +124,36 @@ Le rapport reste strictement documentaire : toutes les vérifications de cette s
 
 ## 7. Vérification de la cohérence des progressions et des accès
 
-Les deux lignes de `lesson_progress` de la leçon ont des dates `updated_at` du 3 novembre 2026. Elles sont antérieures à la migration de périmètre du 4 décembre 2026 ; elles constituent donc des traces historiques et ne prouvent pas un accès indu après cette migration.
+Les deux lignes historiques de `lesson_progress` de la leçon « Come descrivere una persona » ont des dates `updated_at` du 3 novembre 2026. Elles sont antérieures aux migrations de périmètre de décembre 2026 ; elles ne prouvent donc pas un accès indu après leur déploiement.
 
-La lecture du code et de la politique RLS a néanmoins révélé un défaut de garde : pour les étudiants, `private.lesson_is_available_to_current_user` renvoyait `true` pour toute leçon sans affectation, sans contrôler son statut. Les politiques INSERT/UPDATE de `lesson_progress` réutilisent cette fonction. Une leçon brouillon non affectée pouvait donc être considérée comme disponible par cette vérification, même si la politique de lecture de `lessons` ne permettait pas d'en lire le contenu.
+### Règle de sécurité retenue
 
-Le correctif ciblé de la PR **#277** a été fusionné dans `main`. La fonction `private.lesson_is_available_to_current_user` vérifie désormais le statut avant d'autoriser l'accès étudiant ou anonyme :
+Une leçon publiée n'est jamais accessible globalement aux étudiants ou visiteurs anonymes. Elle doit être explicitement affectée à au moins une classe. Un étudiant ne peut la lire que s'il possède une inscription active dans au moins une des classes affectées. Une leçon brouillon reste inaccessible aux étudiants. Les enseignants et administrateurs conservent la gestion des brouillons dans le périmètre de leurs droits.
 
-- Les étudiants et visiteurs anonymes ne peuvent accéder qu'aux leçons au statut `published`.
-- Une leçon publiée sans affectation de classe reste accessible globalement.
-- Une leçon publiée avec affectations reste accessible uniquement dans le périmètre de classe autorisé.
-- Les enseignants et administrateurs conservent la gestion des brouillons dans leur périmètre de droits.
-- Une leçon au statut `draft` n'est jamais rendue globalement accessible aux étudiants du seul fait qu'elle n'a pas d'affectation.
+### Correctifs et état de déploiement
 
-Le test PostgreSQL isolé couvre explicitement le brouillon global, les leçons publiées globales, les affectations et les rôles.
+- La PR **#277** a été fusionnée dans `main` pour protéger la progression des leçons brouillon.
+- La migration `20261205155524_p0_08c5_3_2_published_lesson_progress_guard` est enregistrée dans l'historique Supabase Production.
+- La migration `20261206032658_p0_08c5_3_3_lesson_class_assignment_required` est également enregistrée dans l'historique Supabase Production. Elle retire l'accès étudiant global des leçons publiées sans affectation.
+- La fonction `private.lesson_is_available_to_current_user(uuid)` en production vérifie le statut publié, l'existence d'au moins une affectation, puis l'appartenance de l'étudiant à une classe affectée. Les visiteurs anonymes sont refusés pour les leçons à accès par classe.
+- Les politiques RLS de lecture des leçons et de leurs blocs, ainsi que les politiques d'écriture des progressions, réutilisent cette fonction.
 
-- Aucune progression historique n'a été supprimée ou réécrite par ce correctif.
-- La PR #277 est fusionnée ; sa migration corrective reste distincte de son intégration dans le dépôt.
-- La migration corrective n'a pas été appliquée à Supabase production. Son application nécessite une autorisation distincte et une procédure de déploiement contrôlée.
+### Contrôle en lecture seule de la production — 6 décembre 2026
 
-**État du constat :** défaut corrigé dans le code fusionné ; migration non déployée en production. Le terme « accès global » désigne exclusivement les leçons publiées sans affectation, et jamais l'ensemble des leçons ni les brouillons.
+| Indicateur | Résultat observé |
+|---|---:|
+| Leçons publiées | 1 |
+| Leçons publiées sans affectation | 0 |
+| Leçons publiées avec affectation | 1 |
+| Nombre d'affectations de la leçon publiée | 2 |
+
+Le contrôle confirme qu'aucune leçon publiée sans affectation n'est actuellement présente dans l'inventaire de production. La fonction et les politiques RLS déployées refusent néanmoins ce cas s'il se présente ultérieurement.
+
+### Périmètre et préservation des historiques
+
+- Contrôles de production exécutés en lecture seule ; aucune écriture de données métier.
+- Aucune progression historique n'a été supprimée ou réécrite.
+- Aucune leçon, aucun bloc et aucune affectation n'ont été modifiés par cet audit.
+- Les tests SQL d'autorisation du dépôt couvrent les leçons publiées sans affectation, les brouillons sans affectation, les leçons affectées à une classe, les leçons multi-classes, les étudiants hors classe et les visiteurs anonymes.
+
+**Conclusion :** l'accès global des leçons publiées sans affectation est interdit par le code et par les règles RLS actuellement déployées en production. Seuls les étudiants appartenant à une classe explicitement affectée peuvent accéder à la leçon. Les données pédagogiques et historiques restent intactes.
