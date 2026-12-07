@@ -164,8 +164,8 @@ export function parseVerbesTrousStudentAnswer(
         Object.keys(parsed).forEach(k => {
           const num = Number(k);
           if (!isNaN(num) && parsed[k] && typeof parsed[k] === 'object') {
-            choices[num] = String(parsed[k].verbe || parsed[k].verb || '');
-            saisies[num] = String(parsed[k].saisie || parsed[k].text || '');
+            choices[num] = String(parsed[k].verbe || parsed[k].verb || parsed[k].chosenVerb || parsed[k].verbe_choisi || '');
+            saisies[num] = String(parsed[k].saisie || parsed[k].text || parsed[k].writtenText || parsed[k].texte_saisi || '');
           }
         });
       }
