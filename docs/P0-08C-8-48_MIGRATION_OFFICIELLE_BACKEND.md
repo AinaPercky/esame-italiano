@@ -8,7 +8,7 @@ Le workflow utilise `supabase/setup-cli@v3` avec Supabase CLI 3.5.0 et exécute 
 
 Nom exact produit par le CLI et commis dans cette branche :
 
-`supabase/migrations/20261206151318_p0_08c8_48_competencies.sql`
+`supabase/migrations/20261207130000_p0_08c8_48_competencies.sql`
 
 La migration regroupe le schéma additif du référentiel de compétences, la relation N-N, la RPC de sauvegarde v2 et les RPC de lecture sécurisées. Elle ne contient aucun seed de compétence et aucune attribution CECR.
 
