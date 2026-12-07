@@ -29,19 +29,20 @@ END;
 $$;
 CREATE OR REPLACE FUNCTION public.test_insert_quiz_submission(p_quiz_id text,p_student_id text)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
-AS $
+AS $function$
 BEGIN
   INSERT INTO public.quiz_submissions(id,quiz_id,student_id)
   VALUES ('test_' || gen_random_uuid()::text,p_quiz_id,p_student_id);
 END;
-$;
+$function$;
 CREATE OR REPLACE FUNCTION public.test_consume_own_quiz_retry_grant(p_grant_id uuid)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
-AS $
+AS $function$
 BEGIN
   UPDATE public.quiz_retry_grants SET used_at = clock_timestamp() WHERE id = p_grant_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Retry grant fixture not found: %', p_grant_id; END IF;
 END;
-$;
+$function$;
 REVOKE ALL ON FUNCTION public.test_insert_quiz_launch(text) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.test_insert_quiz_submission(text,text) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.test_consume_own_quiz_retry_grant(uuid) FROM PUBLIC,anon;
