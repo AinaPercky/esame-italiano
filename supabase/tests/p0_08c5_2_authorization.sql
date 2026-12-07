@@ -1,4 +1,5 @@
 -- P0-08C.5.2 regression tests. Run only against disposable PostgreSQL 16.
+-- Retry-grant consumption is owner-scoped and may only set used_at once.
 
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
@@ -29,16 +30,27 @@ END;
 $$;
 CREATE OR REPLACE FUNCTION public.test_insert_quiz_submission(p_quiz_id text,p_student_id text)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
-AS $$
+AS $function$
 BEGIN
   INSERT INTO public.quiz_submissions(id,quiz_id,student_id)
   VALUES ('test_' || gen_random_uuid()::text,p_quiz_id,p_student_id);
 END;
-$$;
+$function$;
+CREATE OR REPLACE FUNCTION public.test_consume_quiz_retry_grant(p_quiz_id text,p_student_id text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $function$
+BEGIN
+  UPDATE public.quiz_retry_grants SET used_at = clock_timestamp()
+  WHERE quiz_id = p_quiz_id AND student_id = p_student_id AND used_at IS NULL;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Retry grant fixture not found for student %', p_student_id; END IF;
+END;
+$function$;
 REVOKE ALL ON FUNCTION public.test_insert_quiz_launch(text) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.test_insert_quiz_submission(text,text) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.test_consume_quiz_retry_grant(text,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.test_insert_quiz_launch(text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.test_insert_quiz_submission(text,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.test_consume_quiz_retry_grant(text,text) TO authenticated;
 
 -- Teacher A is assigned only to class A. user_metadata cannot promote them.
 SET ROLE authenticated;
@@ -202,6 +214,18 @@ END;
 $$;
 RESET ROLE;
 
+-- Prepare a retry grant owned by student A for the guarded consumption test.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+SELECT set_config('request.jwt.claim.role','authenticated',false);
+SELECT set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-000000000001","email":"ainapercky@gmail.com","role":"authenticated"}',false);
+SELECT public.grant_quiz_retry(
+  'quiz-a'::text,'20000000-0000-0000-0000-000000000001'::text,'Regression: consume own retry'::text,
+  '30000000-0000-0000-0000-000000000001'::uuid
+);
+RESET ROLE;
+
 -- Students can read their own rows, but cannot impersonate another student in
 -- a SECURITY DEFINER submission path.
 SET ROLE authenticated;
@@ -254,6 +278,17 @@ BEGIN
   IF jsonb_array_length(public.get_student_quiz_catalog()) = 0 THEN
     RAISE EXCEPTION 'Student A should still receive the student quiz catalogue.';
   END IF;
+
+  -- The strict-presence submission RPC consumes this student's retry grant.
+  PERFORM public.test_consume_quiz_retry_grant('quiz-a',
+    '20000000-0000-0000-0000-000000000001');
+  BEGIN
+    PERFORM public.test_consume_quiz_retry_grant('quiz-a',
+      '20000000-0000-0000-0000-000000000003');
+    RAISE EXCEPTION 'Student A unexpectedly consumed another student retry grant.';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
 END;
 $$;
 RESET ROLE;
