@@ -165,3 +165,13 @@ jobs:
         run: |
           createdb -U postgres quiz_launch_scoped_grading_test
           PGDATABASE=quiz_launch_scoped_grading_test psql -v ON_ERROR_STOP=1 -f tests/sql/quiz_launch_scoped_grading.sql
+
+      - name: Test student-owned retry grant write guard in isolated PostgreSQL
+        env:
+          PGHOST: localhost
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: |
+          createdb -U postgres quiz_retry_grant_guard_test
+          PGDATABASE=quiz_retry_grant_guard_test psql -v ON_ERROR_STOP=1 -f tests/sql/quiz_retry_grant_write_guard.sql
