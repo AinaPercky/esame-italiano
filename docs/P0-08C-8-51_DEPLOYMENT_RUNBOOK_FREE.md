@@ -25,16 +25,16 @@ supabase --version
 supabase login
 supabase link --project-ref lkgrthomtxbupquodgwc
 
-$backupDir = "D:\\perckylingua-backups\\before-competencies-$(Get-Date -Format yyyyMMdd-HHmmss)"
+$backupDir = "D:\perckylingua-backups\before-competencies-$(Get-Date -Format yyyyMMdd-HHmmss)"
 New-Item -ItemType Directory -Force -Path $backupDir | Out-Null
 
 # Le projet lié est ciblé avec --remote. Le CLI exclut les schémas gérés Supabase.
-supabase db dump --remote -f "$backupDir\\roles.sql" --role-only
-supabase db dump --remote -f "$backupDir\\schema.sql"
-supabase db dump --remote -f "$backupDir\\data.sql" --use-copy --data-only
+supabase db dump --remote -f "$backupDir\roles.sql" --role-only
+supabase db dump --remote -f "$backupDir\schema.sql"
+supabase db dump --remote -f "$backupDir\data.sql" --use-copy --data-only
 
 Get-ChildItem $backupDir | Select-Object Name,Length
-Get-FileHash "$backupDir\\roles.sql","$backupDir\\schema.sql","$backupDir\\data.sql" -Algorithm SHA256
+Get-FileHash "$backupDir\roles.sql","$backupDir\schema.sql","$backupDir\data.sql" -Algorithm SHA256
 ```
 
 Ne pas poursuivre si une commande échoue, si un fichier est vide ou si les sommes SHA-256 ne peuvent pas être enregistrées. Garder ces fichiers hors du dépôt et sur un support protégé. Les dumps CLI standards excluent les schémas gérés Supabase tels que `auth` et `storage` ; ils ne sauvegardent donc ni les comptes Auth ni les objets/fichiers Storage. Il s'agit d'une sauvegarde logique applicative, pas d'une sauvegarde complète du projet.
@@ -74,19 +74,13 @@ Résultat attendu : la seule migration nouvelle est `20261207130000_p0_08c8_48_c
 
 
 
-```powershell
-supabase db push --dry-run
-```
-
-Résultat attendu : une seule migration en attente, `20261207130000_p0_08c8_48_competencies.sql`. Si d'autres migrations apparaissent, arrêter et examiner l'écart avant tout déploiement.
-
 ## D. Appliquer et vérifier — après validation explicite du dry-run
 
 Une fois la sauvegarde contrôlée, l'historique réconcilié et le dry-run limité à la seule migration compétences :
 
 ```powershell
-supabase db push
-supabase migration list
+supabase db push --remote
+supabase migration list --remote
 ```
 
 Vérification SQL en lecture seule :
