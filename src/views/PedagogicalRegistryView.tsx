@@ -31,12 +31,13 @@ type FormState = {
   exerciseIds: string[];
   lessonIds: string[];
   tagSlugs: string[];
+  competencyIds: string[];
 };
 
 const emptyForm: FormState = {
   resourceId: null, title: '', languageCode: '', domainCode: '', topicId: '',
   cefrLevel: '', difficultyCode: '', objectiveCode: '',
-  status: 'draft', quizIds: [], exerciseIds: [], lessonIds: [], tagSlugs: []
+  status: 'draft', quizIds: [], exerciseIds: [], lessonIds: [], tagSlugs: [], competencyIds: []
 };
 
 const formatLabel: Record<RegistryFormat, string> = {
@@ -184,7 +185,8 @@ export const PedagogicalRegistryView: React.FC<{ classes: ClassRoom[]; isAdmin: 
       quizIds: family.resource_links.filter(link => link.format === 'quiz').map(link => link.id),
       exerciseIds: family.resource_links.filter(link => link.format === 'exercise').map(link => link.id),
       lessonIds: family.resource_links.filter(link => link.format === 'lesson').map(link => link.id),
-      tagSlugs: family.tags.map(tag => tag.slug)
+      tagSlugs: family.tags.map(tag => tag.slug),
+      competencyIds: family.competencies.map(competency => competency.id)
     });
   };
 
@@ -254,7 +256,8 @@ export const PedagogicalRegistryView: React.FC<{ classes: ClassRoom[]; isAdmin: 
           exercise_ids: form.exerciseIds,
           lesson_ids: form.lessonIds
         },
-        tagSlugs: form.tagSlugs
+        tagSlugs: form.tagSlugs,
+        competencyIds: form.competencyIds
       };
       await pedagogicalRegistryService.save(input);
       setForm(null);
@@ -365,6 +368,11 @@ export const PedagogicalRegistryView: React.FC<{ classes: ClassRoom[]; isAdmin: 
               ))}
             </div>
             {family.tags.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{family.tags.map(tag => <span key={tag.slug} className="rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-600">{tag.label}</span>)}</div>}
+            {family.competencies.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Compétences secondaires">
+              {family.competencies.map(competency => <span key={competency.id} title={competency.code} className={`rounded-full px-2 py-1 text-[10px] font-medium ${competency.is_active ? 'bg-[#e6f0f7] text-[#0b3c5d]' : 'bg-amber-50 text-amber-800'}`}>
+                {competency.label}{!competency.is_active ? ' · inactive' : ''}
+              </span>)}
+            </div>}
             <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
               <span className="text-[10px] text-slate-400">{family.resource_links.length} ressource(s) liée(s)</span>
               <button type="button" onClick={() => startEdit(family)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#d8e6ee] px-3 text-xs font-semibold text-[#0b3c5d] hover:bg-[#f3f8fb]">
@@ -534,6 +542,38 @@ export const PedagogicalRegistryView: React.FC<{ classes: ClassRoom[]; isAdmin: 
                   </label>
                 ))}
                 <p className="text-xs font-semibold text-[#0b3c5d]">{selectedLinkCount} ressource(s) sélectionnée(s)</p>
+              </section>
+
+              <section className="space-y-3 border-t border-slate-100 pt-4">
+                <div>
+                  <h3 className="text-sm font-bold text-[#072a3f]">Compétences secondaires</h3>
+                  <p className="mt-1 text-xs text-slate-500">Sélectionnez plusieurs compétences réutilisables. Le thème principal reste défini séparément.</p>
+                </div>
+                {options.competencies.length === 0 ? <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500">Aucune compétence n’est encore disponible dans le référentiel.</p> : (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {options.competencies.map(competency => {
+                      const selected = form.competencyIds.includes(competency.id);
+                      return <label key={competency.id} className={`flex min-h-11 items-start gap-2 rounded-lg border px-3 py-2 text-xs ${selected ? 'border-[#0b3c5d] bg-[#f3f8fb]' : 'border-slate-100'} `}>
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          disabled={!competency.is_active && !selected}
+                          onChange={event => updateForm('competencyIds', event.target.checked
+                            ? [...form.competencyIds, competency.id]
+                            : form.competencyIds.filter(id => id !== competency.id))}
+                          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0b3c5d]"
+                        />
+                        <span className="min-w-0">
+                          <span className="block font-semibold text-[#072a3f]">{competency.label}</span>
+                          <span className="mt-0.5 block font-mono text-[10px] text-slate-500">{competency.code}</span>
+                          {competency.description && <span className="mt-1 block text-[10px] text-slate-500">{competency.description}</span>}
+                          {!competency.is_active && <span className="mt-1 block text-[10px] font-semibold text-amber-800">Inactive — affectation existante conservée uniquement</span>}
+                        </span>
+                      </label>;
+                    })}
+                  </div>
+                )}
+                <p className="text-[11px] text-slate-500">{form.competencyIds.length} compétence(s) sélectionnée(s)</p>
               </section>
 
               <section className="space-y-2 border-t border-slate-100 pt-4">
