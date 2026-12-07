@@ -280,7 +280,7 @@ export function formatStudentVerbesTrousAnswer(
       const points = questionScore.phraseResults[idx]?.totalPoints ?? 0;
       return (idx + 1) + '. [' + v + '] ' + c + ' (' + points + '/3)';
     })
-    .join('\\n');
+    .join('\n');
 }
 
 /**
