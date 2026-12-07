@@ -18,43 +18,61 @@ Ne jamais placer le mot de passe PostgreSQL, un jeton Supabase ou des fichiers d
 
 ## A. Sauvegarde logique locale (Windows PowerShell)
 
-Prérequis : Supabase CLI v3.x et PostgreSQL client/psql installés. Exécuter depuis le dépôt, après authentification CLI. Saisir la chaîne PostgreSQL depuis le panneau Connect du projet, sans la committer.
+Prérequis : Supabase CLI v3.x. Exécuter depuis le dépôt, après authentification CLI. La commande `supabase link` demande les informations nécessaires au lien du projet. Ne pas copier de mot de passe, jeton ou URL de connexion dans Git ou dans une conversation.
 
 ```powershell
 supabase --version
 supabase login
 supabase link --project-ref lkgrthomtxbupquodgwc
 
-$backupDir = "D:\perckylingua-backups\before-competencies-$(Get-Date -Format yyyyMMdd-HHmmss)"
+$backupDir = "D:\\perckylingua-backups\\before-competencies-$(Get-Date -Format yyyyMMdd-HHmmss)"
 New-Item -ItemType Directory -Force -Path $backupDir | Out-Null
-$env:SUPABASE_DB_URL = Read-Host "Connection string PostgreSQL du projet italian_exam"
 
-supabase db dump --remote "$env:SUPABASE_DB_URL" -f "$backupDir\roles.sql" --role-only
-supabase db dump --remote "$env:SUPABASE_DB_URL" -f "$backupDir\schema.sql"
-supabase db dump --remote "$env:SUPABASE_DB_URL" -f "$backupDir\data.sql" --use-copy --data-only -x "storage.buckets_vectors" -x "storage.vector_indexes"
+# Le projet lié est ciblé avec --remote. Le CLI exclut les schémas gérés Supabase.
+supabase db dump --remote -f "$backupDir\\roles.sql" --role-only
+supabase db dump --remote -f "$backupDir\\schema.sql"
+supabase db dump --remote -f "$backupDir\\data.sql" --use-copy --data-only
 
 Get-ChildItem $backupDir | Select-Object Name,Length
-Get-FileHash "$backupDir\roles.sql","$backupDir\schema.sql","$backupDir\data.sql" -Algorithm SHA256
-Remove-Item Env:\SUPABASE_DB_URL
+Get-FileHash "$backupDir\\roles.sql","$backupDir\\schema.sql","$backupDir\\data.sql" -Algorithm SHA256
 ```
 
-Ne pas poursuivre si une commande échoue, si un fichier est vide ou si les sommes SHA-256 ne peuvent pas être enregistrées. La sauvegarde doit rester conservée hors du dépôt. Les dumps standards ne sauvegardent pas les comptes Auth ni le contenu des fichiers Storage.
+Ne pas poursuivre si une commande échoue, si un fichier est vide ou si les sommes SHA-256 ne peuvent pas être enregistrées. Garder ces fichiers hors du dépôt et sur un support protégé. Les dumps CLI standards excluent les schémas gérés Supabase tels que `auth` et `storage` ; ils ne sauvegardent donc ni les comptes Auth ni les objets/fichiers Storage. Il s'agit d'une sauvegarde logique applicative, pas d'une sauvegarde complète du projet.
 
-## B. Réconcilier l'historique de migration
+## B. Audit de l'historique des migrations — BLOQUANT
 
-Le dépôt contient `20261207120000_allow_student_retry_consumption.sql`, alors que l'historique distant contient `20261207115409 allow_student_retry_consumption`. L'inspection de la fonction distante a confirmé que le changement SQL correspondant est déjà présent.
+Une première comparaison a révélé que l'écart ne se limite pas au seul timestamp `20261207115409` / `20261207120000`. Plusieurs versions distantes et locales ont des horodatages/noms différents. Il est donc dangereux de lancer une réparation ciblée ou un `db push` avant d'avoir rapproché l'ensemble des migrations.
 
-Après sauvegarde et seulement après avoir vérifié à nouveau que la fonction distante correspond au fichier versionné :
+Après sauvegarde, exécuter en lecture seule :
 
 ```powershell
-supabase migration list
-supabase migration repair 20261207120000 --status applied
-supabase migration list
+supabase migration list --remote
 ```
 
-Cette commande répare uniquement la table d'historique des migrations ; elle ne rejoue pas le SQL. Ne pas la lancer si le contenu local et la définition distante divergent. Ne jamais marquer la migration compétences comme appliquée avant de l'avoir réellement exécutée.
+Comparer les colonnes LOCAL et REMOTE pour toutes les lignes. Pour chaque version distante sans fichier local, et chaque fichier local absent du distant, retrouver la migration correspondante par son contenu SQL et son effet réel sur le schéma. Ne pas se baser uniquement sur les noms ou l'ordre des timestamps.
 
-## C. Prévisualiser l'unique migration restante
+**Arrêt obligatoire :**
+- ne pas lancer `supabase migration repair` tant que toutes les divergences n'ont pas été classées ;
+- ne pas marquer `20261207120000` comme appliquée simplement parce que sa fonction semble identique à celle présente en production ;
+- ne pas marquer les autres migrations comme appliquées sans comparaison intégrale de leurs effets ;
+- ne pas lancer `supabase db push` tant que la liste ne montre pas clairement quelles migrations sont réellement nouvelles.
+
+La commande `migration repair` modifie uniquement la table d'historique, pas le schéma. Une réparation erronée peut donc faire croire au CLI qu'une modification SQL est déjà installée alors qu'elle ne l'est pas, ou provoquer une réexécution dangereuse.
+
+La migration compétences `20261207130000_p0_08c8_48_competencies.sql` doit rester non appliquée tant que cet audit n'est pas terminé.
+
+## C. Prévisualiser — seulement après résolution complète de l'audit
+
+Quand toutes les divergences de migration ont été expliquées et réparées de manière vérifiée :
+
+```powershell
+supabase migration list --remote
+supabase db push --dry-run --remote
+```
+
+Résultat attendu : la seule migration nouvelle est `20261207130000_p0_08c8_48_competencies.sql`. Si une autre migration apparaît, arrêter et examiner l'écart avant tout déploiement.
+
+
 
 ```powershell
 supabase db push --dry-run
@@ -62,7 +80,7 @@ supabase db push --dry-run
 
 Résultat attendu : une seule migration en attente, `20261207130000_p0_08c8_48_competencies.sql`. Si d'autres migrations apparaissent, arrêter et examiner l'écart avant tout déploiement.
 
-## D. Appliquer et vérifier
+## D. Appliquer et vérifier — après validation explicite du dry-run
 
 Une fois la sauvegarde contrôlée, l'historique réconcilié et le dry-run limité à la seule migration compétences :
 
