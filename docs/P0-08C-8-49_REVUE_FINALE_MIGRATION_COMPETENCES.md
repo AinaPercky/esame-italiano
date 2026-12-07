@@ -4,7 +4,7 @@ Date : 2026-12-06
 
 ## Périmètre examiné
 
-- Migration officielle candidate : `supabase/migrations/20261206151318_p0_08c8_48_competencies.sql`
+- Migration officielle candidate : `supabase/migrations/20261207130000_p0_08c8_48_competencies.sql`
 - SQL du helper et des RPC : `supabase/tests/candidates/p0_08c8_47_competency_rpc_v2.sql`
 - Test d'intégration : `supabase/tests/candidates/p0_08c8_46_competency_rpc_v2_integration.sql`
 - Contrat de schéma : `supabase/tests/p0_08c8_41_competency_schema_contract.sql`
