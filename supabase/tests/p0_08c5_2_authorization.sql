@@ -36,20 +36,21 @@ BEGIN
   VALUES ('test_' || gen_random_uuid()::text,p_quiz_id,p_student_id);
 END;
 $function$;
-CREATE OR REPLACE FUNCTION public.test_consume_own_quiz_retry_grant(p_grant_id uuid)
+CREATE OR REPLACE FUNCTION public.test_consume_quiz_retry_grant(p_quiz_id text,p_student_id text)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $function$
 BEGIN
-  UPDATE public.quiz_retry_grants SET used_at = clock_timestamp() WHERE id = p_grant_id;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Retry grant fixture not found: %', p_grant_id; END IF;
+  UPDATE public.quiz_retry_grants SET used_at = clock_timestamp()
+  WHERE quiz_id = p_quiz_id AND student_id = p_student_id AND used_at IS NULL;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Retry grant fixture not found for student %', p_student_id; END IF;
 END;
 $function$;
 REVOKE ALL ON FUNCTION public.test_insert_quiz_launch(text) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.test_insert_quiz_submission(text,text) FROM PUBLIC,anon;
-REVOKE ALL ON FUNCTION public.test_consume_own_quiz_retry_grant(uuid) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.test_consume_quiz_retry_grant(text,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.test_insert_quiz_launch(text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.test_insert_quiz_submission(text,text) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.test_consume_own_quiz_retry_grant(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.test_consume_quiz_retry_grant(text,text) TO authenticated;
 
 -- Teacher A is assigned only to class A. user_metadata cannot promote them.
 SET ROLE authenticated;
@@ -279,17 +280,11 @@ BEGIN
   END IF;
 
   -- The strict-presence submission RPC consumes this student's retry grant.
-  PERFORM public.test_consume_own_quiz_retry_grant((
-    SELECT id FROM public.quiz_retry_grants WHERE quiz_id='quiz-a'
-      AND student_id='20000000-0000-0000-0000-000000000001'
-    ORDER BY created_at DESC LIMIT 1
-  ));
+  PERFORM public.test_consume_quiz_retry_grant('quiz-a',
+    '20000000-0000-0000-0000-000000000001');
   BEGIN
-    PERFORM public.test_consume_own_quiz_retry_grant((
-      SELECT id FROM public.quiz_retry_grants WHERE quiz_id='quiz-a'
-        AND student_id='20000000-0000-0000-0000-000000000003'
-      ORDER BY created_at DESC LIMIT 1
-    ));
+    PERFORM public.test_consume_quiz_retry_grant('quiz-a',
+      '20000000-0000-0000-0000-000000000003');
     RAISE EXCEPTION 'Student A unexpectedly consumed another student retry grant.';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
