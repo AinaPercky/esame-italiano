@@ -60,7 +60,7 @@ INSERT INTO public.class_enrollments (student_id, class_id, status) VALUES
   ('student-a', 'class-1', 'active'),
   ('student-b', 'class-1', 'active');
 
-\ir ../migrations/20261207120000_allow_student_retry_consumption.sql
+\ir ../../supabase/migrations/20261207120000_allow_student_retry_consumption.sql
 
 CREATE TRIGGER quiz_retry_grants_write_guard
 BEFORE INSERT OR UPDATE OR DELETE ON public.quiz_retry_grants
