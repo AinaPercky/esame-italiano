@@ -130,6 +130,7 @@ export const LessonsAdminView: React.FC<{ currentUser: AuthUser; initialLessonId
   const [preview, setPreview] = useState<Lesson | null>(null);
   const [previewTab, setPreviewTab] = useState<'student' | 'full'>('student');
   const [json, setJson] = useState('');
+  const [pastedLessonJson, setPastedLessonJson] = useState('');
   const [dialogueHighlightColor, setDialogueHighlightColor] = useState<DialogueColor>('green');
   const [dialogueMarkMode, setDialogueMarkMode] = useState<'highlight' | DialogueEmphasisStyle | 'erase'>('highlight');
   const [dialogueRangeStart, setDialogueRangeStart] = useState<{ blockIndex: number; lineIndex: number; wordIndex: number; word: string } | null>(null);
@@ -297,21 +298,39 @@ export const LessonsAdminView: React.FC<{ currentUser: AuthUser; initialLessonId
     }
   };
 
+  const applyImportedLessonJson = (source: string) => {
+    try {
+      const value = JSON.parse(source.replace(/^\\uFEFF/, '').trim());
+      const valid = validateLessonDraft(value);
+      if (!valid.valid || !valid.value) throw new Error(valid.errors.join('\n'));
+      start(valid.value);
+      setPastedLessonJson('');
+      setMessage('JSON importé : vérifiez la leçon dans l’éditeur visuel, puis enregistrez-la.');
+      setError('');
+      return true;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Importation impossible du JSON.');
+      setMessage('');
+      return false;
+    }
+  };
+
+  const importPastedLessonJson = () => {
+    if (!pastedLessonJson.trim()) {
+      setError('Collez d’abord le contenu JSON de la leçon.');
+      return;
+    }
+    applyImportedLessonJson(pastedLessonJson);
+  };
+
   const importJson = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const value = JSON.parse(String(reader.result));
-        const valid = validateLessonDraft(value);
-        if (!valid.valid || !valid.value) throw new Error(valid.errors.join('\n'));
-        start(valid.value);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : 'Importation impossible du fichier JSON.');
-      }
-    };
+    reader.onload = () => applyImportedLessonJson(String(reader.result || ''));
+    reader.onerror = () => setError('Lecture du fichier impossible. Réessayez avec un fichier JSON valide.');
     reader.readAsText(file);
+    event.currentTarget.value = '';
   };
 
   const download = () => {
@@ -692,6 +711,29 @@ export const LessonsAdminView: React.FC<{ currentUser: AuthUser; initialLessonId
             <span>Importer JSON</span>
             <input type="file" accept="application/json" onChange={importJson} className="hidden" />
           </label>
+
+          <details className="col-span-2 w-full rounded-xl border border-slate-200 bg-white p-3 sm:col-span-full">
+            <summary className="cursor-pointer text-sm font-semibold text-slate-800">Créer une leçon en collant un JSON</summary>
+            <div className="mt-3 space-y-2">
+              <p className="text-xs text-slate-600">Collez ici un objet JSON de leçon (format complet ou format compact), puis importez-le pour l’ouvrir dans l’éditeur visuel. Rien n’est enregistré avant votre clic sur « Enregistrer ».</p>
+              <textarea
+                aria-label="JSON de la leçon à importer"
+                value={pastedLessonJson}
+                onChange={event => setPastedLessonJson(event.target.value)}
+                placeholder='{ "slug": "ma-lecon", "type": "grammaire", ... }'
+                className="min-h-[180px] w-full rounded-lg border border-slate-300 bg-slate-950 p-3 font-mono text-xs text-emerald-200 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#0b3c5d]"
+                spellCheck={false}
+              />
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={importPastedLessonJson} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#072a3f] px-3 py-2 text-xs font-bold text-white hover:bg-[#0b3c5d]">
+                  <Upload size={14} /> Importer le JSON collé
+                </button>
+                <button type="button" onClick={() => { setPastedLessonJson(''); setError(''); }} className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700">
+                  Effacer
+                </button>
+              </div>
+            </div>
+          </details>
 
           <button
             type="button"
