@@ -5,6 +5,14 @@ export type RegistryStatus = 'draft' | 'active' | 'archived';
 
 export interface RegistryResourceLink { format: RegistryFormat; id: string; }
 export interface RegistryTag { slug: string; label: string; }
+export interface RegistryCompetency {
+  id: string;
+  code: string;
+  label: string;
+  description: string | null;
+  is_active: boolean;
+  position?: number;
+}
 
 export interface RegistryFamily {
   id: string;
@@ -21,6 +29,7 @@ export interface RegistryFamily {
   created_at: string;
   updated_at: string;
   tags: RegistryTag[];
+  competencies: RegistryCompetency[];
   formats: Partial<Record<RegistryFormat, number>>;
   resource_links: RegistryResourceLink[];
 }
@@ -63,6 +72,7 @@ export interface RegistryEditorOptions {
   difficulties: RegistryDifficultyOption[];
   objectives: RegistryOption[];
   tags: RegistryTagOption[];
+  competencies: RegistryCompetency[];
 }
 
 export interface SaveRegistryFamilyInput {
@@ -77,6 +87,7 @@ export interface SaveRegistryFamilyInput {
   status: RegistryStatus;
   links?: { quiz_ids: string[]; exercise_ids: string[]; lesson_ids: string[] } | null;
   tagSlugs?: string[] | null;
+  competencyIds?: string[] | null;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -86,6 +97,7 @@ function parseFamily(value: unknown): RegistryFamily {
   if (!isRecord(value)) throw new Error('Une famille du registre est invalide.');
   const links = Array.isArray(value.resource_links) ? value.resource_links : [];
   const tags = Array.isArray(value.tags) ? value.tags : [];
+  const competencies = Array.isArray(value.competencies) ? value.competencies : [];
   if (
     typeof value.id !== 'string' || typeof value.resource_code !== 'string' ||
     typeof value.title !== 'string' || typeof value.language_code !== 'string' ||
@@ -105,6 +117,20 @@ function parseFamily(value: unknown): RegistryFamily {
       throw new Error('Un tag du registre est invalide.');
     }
     return { slug: tag.slug, label: tag.label };
+  });
+  const parsedCompetencies = competencies.map(item => {
+    if (!isRecord(item) || typeof item.id !== 'string' || typeof item.code !== 'string' ||
+      typeof item.label !== 'string' || typeof item.is_active !== 'boolean') {
+      throw new Error('Une compétence associée à une famille est invalide.');
+    }
+    return {
+      id: item.id,
+      code: item.code,
+      label: item.label,
+      description: typeof item.description === 'string' ? item.description : null,
+      is_active: item.is_active,
+      ...(typeof item.position === 'number' ? { position: item.position } : {})
+    };
   });
   const formats: Partial<Record<RegistryFormat, number>> = {};
   if (isRecord(value.formats)) {
@@ -129,6 +155,7 @@ function parseFamily(value: unknown): RegistryFamily {
     created_at: typeof value.created_at === 'string' ? value.created_at : '',
     updated_at: typeof value.updated_at === 'string' ? value.updated_at : '',
     tags: parsedTags,
+    competencies: parsedCompetencies,
     formats,
     resource_links: parsedLinks
   };
@@ -178,7 +205,48 @@ export function parseRegistryEditorOptions(value: unknown): RegistryEditorOption
     }
     return item as unknown as RegistryDifficultyOption;
   });
-  return { languages, domains, topics, difficulties, objectives, tags };
+  return { languages, domains, topics, difficulties, objectives, tags, competencies: [] };
+}
+
+function parseCompetencyOptions(value: unknown): RegistryCompetency[] {
+  if (!Array.isArray(value)) throw new Error('Le référentiel des compétences est invalide.');
+  return value.map(item => {
+    if (!isRecord(item) || typeof item.id !== 'string' || typeof item.code !== 'string' ||
+      typeof item.label !== 'string' || typeof item.is_active !== 'boolean') {
+      throw new Error('Une compétence du référentiel est invalide.');
+    }
+    return {
+      id: item.id,
+      code: item.code,
+      label: item.label,
+      description: typeof item.description === 'string' ? item.description : null,
+      is_active: item.is_active
+    };
+  });
+}
+
+function parseCompetencyMap(value: unknown): Map<string, RegistryCompetency[]> {
+  if (!Array.isArray(value)) throw new Error('La carte des compétences du registre est invalide.');
+  const result = new Map<string, RegistryCompetency[]>();
+  value.forEach(row => {
+    if (!isRecord(row) || typeof row.resource_id !== 'string') {
+      throw new Error('Une association de compétences est invalide.');
+    }
+    const rawCompetencies = row.competencies;
+    if (!Array.isArray(rawCompetencies)) {
+      throw new Error('La liste des compétences associées est invalide.');
+    }
+    const parsed = parseCompetencyOptions(rawCompetencies).map((item, index) => {
+      const rawCompetency = rawCompetencies[index];
+      return {
+        ...item,
+        position: isRecord(rawCompetency) && typeof rawCompetency.position === 'number'
+          ? rawCompetency.position : index + 1
+      };
+    });
+    result.set(row.resource_id, parsed);
+  });
+  return result;
 }
 
 export const pedagogicalRegistryService = {
@@ -189,15 +257,36 @@ export const pedagogicalRegistryService = {
       p_page: page, p_page_size: pageSize, p_filters: filters
     });
     if (error) throw new Error('Catalogue pédagogique : ' + error.message);
-    return parseRegistryCatalog(data);
+    const catalog = parseRegistryCatalog(data);
+    if (catalog.items.length === 0) return catalog;
+    const { data: competencyMapData, error: competencyMapError } = await client.rpc(
+      'get_pedagogical_resource_competency_map',
+      { p_resource_ids: catalog.items.map(item => item.id) }
+    );
+    if (competencyMapError) throw new Error('Compétences des familles : ' + competencyMapError.message);
+    const competencyMap = parseCompetencyMap(competencyMapData);
+    return {
+      ...catalog,
+      items: catalog.items.map(item => ({
+        ...item,
+        competencies: competencyMap.get(item.id) || []
+      }))
+    };
   },
 
   async getEditorOptions(): Promise<RegistryEditorOptions> {
     const client = supabaseService.getClient();
     if (!client) throw new Error('La connexion Supabase est indisponible.');
-    const { data, error } = await client.rpc('get_pedagogical_registry_options');
-    if (error) throw new Error('Référentiels pédagogiques : ' + error.message);
-    return parseRegistryEditorOptions(data);
+    const [baseResult, competencyResult] = await Promise.all([
+      client.rpc('get_pedagogical_registry_options'),
+      client.rpc('get_pedagogical_competency_options')
+    ]);
+    if (baseResult.error) throw new Error('Référentiels pédagogiques : ' + baseResult.error.message);
+    if (competencyResult.error) throw new Error('Référentiel des compétences : ' + competencyResult.error.message);
+    return {
+      ...parseRegistryEditorOptions(baseResult.data),
+      competencies: parseCompetencyOptions(competencyResult.data)
+    };
   },
 
   async saveTopic(input: { topicId?: string | null; languageCode: string; domainCode: string; topicCode: string; label: string }): Promise<string> {
@@ -218,7 +307,7 @@ export const pedagogicalRegistryService = {
   async save(input: SaveRegistryFamilyInput): Promise<string> {
     const client = supabaseService.getClient();
     if (!client) throw new Error('La connexion Supabase est indisponible.');
-    const { data, error } = await client.rpc('save_pedagogical_resource', {
+    const { data, error } = await client.rpc('save_pedagogical_resource_v2', {
       p_resource_id: input.resourceId ?? null,
       p_title: input.title,
       p_language_code: input.languageCode,
@@ -229,7 +318,8 @@ export const pedagogicalRegistryService = {
       p_objective_code: input.objectiveCode,
       p_status: input.status,
       p_links: input.links ?? null,
-      p_tag_slugs: input.tagSlugs ?? null
+      p_tag_slugs: input.tagSlugs ?? null,
+      p_competency_ids: input.competencyIds ?? null
     });
     if (error) throw new Error('Enregistrement de la famille pédagogique : ' + error.message);
     if (typeof data !== 'string') throw new Error('Supabase n’a pas retourné l’identifiant de la famille.');
