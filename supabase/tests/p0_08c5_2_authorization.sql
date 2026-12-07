@@ -1,4 +1,5 @@
 -- P0-08C.5.2 regression tests. Run only against disposable PostgreSQL 16.
+-- Retry-grant consumption is owner-scoped and may only set used_at once.
 
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
