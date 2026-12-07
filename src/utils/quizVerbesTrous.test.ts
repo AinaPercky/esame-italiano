@@ -202,4 +202,46 @@ describe('quizVerbesTrous - Système de notation et validation', () => {
     assert.ok(migration.includes('chr(8203)'));
     assert.ok(migration.includes('chr(160)'));
   });
+
+  it('lit les anciens formats tableau et dictionnaire avec les alias historiques', () => {
+    const arrayAnswer = JSON.stringify([
+      { verbe: 'andare', saisie: 'vado' },
+      { verb: 'bere', text: 'bevo' }
+    ]);
+    assert.deepEqual(parseVerbesTrousStudentAnswer(arrayAnswer, 2), {
+      choices: { 0: 'andare', 1: 'bere' },
+      saisies: { 0: 'vado', 1: 'bevo' }
+    });
+
+    const dictionaryAnswer = JSON.stringify({
+      0: { verbe_choisi: 'andare', texte_saisi: 'vado' },
+      1: { chosenVerb: 'bere', writtenText: 'bevo' }
+    });
+    assert.deepEqual(parseVerbesTrousStudentAnswer(dictionaryAnswer, 2), {
+      choices: { 0: 'andare', 1: 'bere' },
+      saisies: { 0: 'vado', 1: 'bevo' }
+    });
+  });
+
+  it('affiche chaque phrase sur une vraie ligne distincte', () => {
+    const question: QuizQuestion = {
+      id: 'q_line_breaks',
+      type: 'verbes_trous',
+      question: 'Completa',
+      correct_answer: '',
+      points: 6,
+      points_par_phrase: 3,
+      phrases: [
+        { id: 1, debut: 'Io ', fin: '.', verbe: 'andare', reponses: ['vado'] },
+        { id: 2, debut: 'Tu ', fin: '.', verbe: 'bere', reponses: ['bevi'] }
+      ]
+    };
+    const display = formatStudentVerbesTrousAnswer(question, JSON.stringify({
+      choices: { 0: 'andare', 1: 'bere' },
+      saisies: { 0: 'vado', 1: 'bevi' }
+    }));
+    assert.equal(display.split('\n').length, 2);
+    assert.equal(display.includes('\\n'), false);
+  });
+
 });
