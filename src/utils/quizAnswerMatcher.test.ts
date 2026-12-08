@@ -29,6 +29,27 @@ describe('normalisation des réponses textuelles de quiz', () => {
       assert.equal(isTextAnswerCorrect(student, expected), true, student + ' should match ' + expected);
     }
     assert.equal(isTextAnswerCorrect('No, non gli scrivo', 'No, non lo scrivo'), false);
+    const quizQuestion: any = {
+      id: 'punctuation-quiz',
+      type: 'text',
+      question: 'Rispondi in modo negativo.',
+      points: 1,
+      correct_answer: 'No, non gli scrivo spesso'
+    };
+    const quizScore = calculateQuestionPointsEarned(quizQuestion, 'No,non gli scrivo spesso');
+    assert.equal(quizScore.isFullyCorrect, true);
+    assert.equal(quizScore.awardedPoints, 1);
+
+    assert.equal(
+      gradeWrittenExamTextQuestion(
+        'Rispondi in modo negativo.',
+        { answers: ['No, non gli scrivo spesso'] },
+        1,
+        'No,non gli scrivo spesso',
+        2
+      ),
+      2
+    );
   });
 
   it('accepte les accents Unicode précomposés et décomposés visuellement identiques', () => {
