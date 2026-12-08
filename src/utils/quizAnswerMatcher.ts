@@ -21,7 +21,12 @@ export function normalizeAnswerText(value: string, stripTerminalPunctuation = fa
     .replace(/[’‘`]/g, "'")
     .replace(/'\s+/g, "'")
     .replace(/[«»“”]/g, '"')
-    .replace(/\s+/g, ' ');
+    .replace(/\s+/g, ' ')
+    // La ponctuation garde son sens, mais les espaces autour sont rendus cohérents.
+    // «No,non» et «No, non» deviennent ainsi strictement équivalents.
+    .replace(/\s*([,;:])\s*/g, '$1 ')
+    .replace(/\s*([!?]+)\s*/g, '$1 ')
+    .trim();
 
   if (stripTerminalPunctuation) {
     text = text.replace(/[.?!;:]+$/, '').trim();
