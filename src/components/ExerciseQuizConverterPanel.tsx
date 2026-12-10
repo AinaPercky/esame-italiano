@@ -1499,13 +1499,13 @@ export const ExerciseQuizConverterPanel: React.FC<ExerciseQuizConverterPanelProp
               <button
                 type="button"
                 disabled={
-                  targetQuizClassIds.length === 0 || modalExercise.questions.length === 0
+                  submitting || targetQuizClassIds.length === 0 || modalExercise.questions.length === 0
                 }
                 onClick={handleCreateQuizFromExercise}
                 className="inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#072a3f] px-5 py-2 text-xs font-bold text-white transition hover:bg-[#0b3c5d] disabled:opacity-40"
               >
                 <ArrowLeftRight size={14} />
-                Créer le quiz
+                {submitting ? 'Enregistrement…' : 'Créer le quiz'}
               </button>
             </footer>
           </section>
