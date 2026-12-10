@@ -259,6 +259,8 @@ class SupabaseService {
   public saveConfig(config: SupabaseConfig): void {
     const cleanedUrl = cleanSupabaseUrl(config.url);
     const cleanedKey = config.anonKey.trim();
+    const configChanged =
+      cleanedUrl !== this.currentConfig.url || cleanedKey !== this.currentConfig.anonKey;
     this.currentConfig = {
       url: cleanedUrl,
       anonKey: cleanedKey
@@ -266,7 +268,9 @@ class SupabaseService {
     // Configuration temporaire pour le panneau de test uniquement.
     // Elle n'est jamais persistée dans le navigateur : le build reste la source
     // de configuration durable (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).
-    this.client = null; // Réinitialise l'instance client
+    if (configChanged) {
+      this.client = null; // Réinitialise l'instance client uniquement si les identifiants changent
+    }
   }
 
   public isConfigured(): boolean {
@@ -1400,6 +1404,30 @@ class SupabaseService {
 
     const previousWrite = this.quizWriteQueues.get(quiz.id) || Promise.resolve();
     const write = previousWrite.catch(() => undefined).then(async () => {
+      if (client.auth && typeof client.auth.getSession === 'function') {
+        const { data: sessionData, error: sessionError } = await client.auth.getSession();
+        let activeSession = sessionData?.session ?? null;
+        if (!activeSession?.access_token && typeof client.auth.refreshSession === 'function') {
+          const { data: refreshed } = await client.auth.refreshSession();
+          activeSession = refreshed?.session ?? null;
+        }
+        if (sessionError || !activeSession?.access_token) {
+          throw new Error(
+            `Quiz « ${quiz.title} » : votre session administrateur/professeur Supabase a expiré ou est absente. Reconnectez-vous puis réessayez.`
+          );
+        }
+      }
+
+      const normalizedClassIds = Array.isArray(quiz.class_ids)
+        ? Array.from(new Set(quiz.class_ids.map(id => String(id || '').trim()).filter(Boolean)))
+        : [];
+      const primaryClassId = String(quiz.class_id || normalizedClassIds[0] || '').trim();
+      const effectiveClassIds = normalizedClassIds.length > 0
+        ? (primaryClassId && !normalizedClassIds.includes(primaryClassId)
+            ? [primaryClassId, ...normalizedClassIds]
+            : normalizedClassIds)
+        : (primaryClassId ? [primaryClassId] : []);
+
       // public_id est UUID dans Supabase. Certains anciens seeds contiennent
       // encore un slug (ex. "eco-italia-2026") : ne l'envoyez jamais dans une
       // colonne UUID, sinon tout le bootstrap cloud est interrompu.
@@ -1411,8 +1439,8 @@ class SupabaseService {
         public_id: publicId,
         is_public: Boolean(quiz.is_public),
         attendance_mode: quiz.attendance_mode || (quiz.is_public ? 'legacy' : 'strict_presence'),
-        class_id: quiz.class_id,
-        class_ids: quiz.class_ids || [quiz.class_id],
+        class_id: primaryClassId,
+        class_ids: effectiveClassIds,
         category: quiz.category || 'Autre',
         level: quiz.level ?? null,
         title: quiz.title,
@@ -1425,6 +1453,16 @@ class SupabaseService {
         questions: quiz.questions || [],
         total_points: Number(quiz.total_points) || 20
       };
+
+      const { error: rpcError } = await client.rpc('save_quiz_definition', {
+        p_quiz: quizPayload
+      });
+      if (!rpcError) return;
+
+      if (!isSupabaseMissingRpcError(rpcError, 'save_quiz_definition')) {
+        throw new Error(`Quiz « ${quiz.title} » : ${rpcError.message}`);
+      }
+
       let { error } = await client.from('quizzes').upsert(quizPayload, { onConflict: 'id' });
 
       // Les anciennes bases peuvent ne pas encore avoir reçu la migration category.
@@ -1439,7 +1477,14 @@ class SupabaseService {
         ({ error } = await client.from('quizzes').upsert(legacyPayload, { onConflict: 'id' }));
       }
 
-      if (error) throw new Error(`Quiz « ${quiz.title} » : ${error.message}`);
+      if (error) {
+        if (error.code === '42501' || /row-level security policy/i.test(error.message)) {
+          throw new Error(
+            `Quiz « ${quiz.title} » : ${error.message}. Exécutez la migration SQL « 20261209090000_fix_admin_quiz_creation_rls.sql » dans Supabase SQL Editor et vérifiez que votre session administrateur est active.`
+          );
+        }
+        throw new Error(`Quiz « ${quiz.title} » : ${error.message}`);
+      }
     });
 
     this.quizWriteQueues.set(quiz.id, write);

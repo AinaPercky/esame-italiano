@@ -354,3 +354,155 @@ BEGIN
 END;
 $$;
 RESET ROLE;
+
+-- P0-08C.5.2 addendum: save_quiz_definition RPC authorization & privilege checks.
+DO $$
+BEGIN
+  IF has_function_privilege('anon', 'public.save_quiz_definition(jsonb)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Anonymous role must not execute public.save_quiz_definition(jsonb).';
+  END IF;
+  IF NOT has_function_privilege('authenticated', 'public.save_quiz_definition(jsonb)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Authenticated role must execute public.save_quiz_definition(jsonb).';
+  END IF;
+END;
+$$;
+
+-- Primary admin creates & updates a multi-class quiz via save_quiz_definition,
+-- then promotes another user to admin without the legacy email.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+SELECT set_config('request.jwt.claim.role','authenticated',false);
+SELECT set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-000000000001","email":"ainapercky@gmail.com","role":"authenticated"}',false);
+DO $$
+DECLARE v_saved jsonb;
+BEGIN
+  v_saved := public.save_quiz_definition(jsonb_build_object(
+    'id', 'quiz-admin-rpc',
+    'class_id', '10000000-0000-0000-0000-000000000001',
+    'class_ids', jsonb_build_array('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002'),
+    'title', 'Verbi riflessivi – Vocabolario medio',
+    'category', 'Vocabolario',
+    'level', 'B1',
+    'status', 'draft',
+    'questions', '[]'::jsonb,
+    'total_points', 20
+  ));
+  IF v_saved ->> 'id' <> 'quiz-admin-rpc' THEN
+    RAISE EXCEPTION 'save_quiz_definition did not return saved admin quiz.';
+  END IF;
+END;
+$$;
+SELECT public.admin_set_staff_role('00000000-0000-0000-0000-000000000003', 'admin');
+SELECT public.admin_set_teacher_class_assignment(
+  '00000000-0000-0000-0000-000000000002',
+  '10000000-0000-0000-0000-000000000001', true
+);
+RESET ROLE;
+
+-- Promoted non-legacy admin succeeds on save_quiz_definition across all classes.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+SELECT set_config('request.jwt.claim.role','authenticated',false);
+SELECT set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-000000000003","email":"teacher-b@example.test","role":"authenticated"}',false);
+DO $$
+DECLARE v_saved jsonb;
+BEGIN
+  v_saved := public.save_quiz_definition(jsonb_build_object(
+    'id', 'quiz-promoted-admin-rpc',
+    'class_id', '10000000-0000-0000-0000-000000000001',
+    'class_ids', jsonb_build_array('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002'),
+    'title', 'Promoted admin quiz',
+    'status', 'draft',
+    'questions', '[]'::jsonb,
+    'total_points', 20
+  ));
+  IF v_saved ->> 'id' <> 'quiz-promoted-admin-rpc' THEN
+    RAISE EXCEPTION 'Promoted admin failed to save quiz via save_quiz_definition.';
+  END IF;
+END;
+$$;
+RESET ROLE;
+
+-- Teacher A may use save_quiz_definition for class A, but not for class B.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+SELECT set_config('request.jwt.claim.role','authenticated',false);
+SELECT set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-000000000002","email":"teacher-a@example.test","role":"authenticated"}',false);
+DO $$
+DECLARE v_saved jsonb;
+BEGIN
+  v_saved := public.save_quiz_definition(jsonb_build_object(
+    'id', 'quiz-teacher-rpc',
+    'class_id', '10000000-0000-0000-0000-000000000001',
+    'class_ids', jsonb_build_array('10000000-0000-0000-0000-000000000001'),
+    'title', 'Teacher A RPC quiz',
+    'status', 'draft',
+    'questions', '[]'::jsonb,
+    'total_points', 20
+  ));
+  IF v_saved ->> 'id' <> 'quiz-teacher-rpc' THEN
+    RAISE EXCEPTION 'Assigned teacher failed to save class A quiz via save_quiz_definition.';
+  END IF;
+
+  BEGIN
+    PERFORM public.save_quiz_definition(jsonb_build_object(
+      'id', 'quiz-teacher-rpc-denied',
+      'class_id', '10000000-0000-0000-0000-000000000002',
+      'class_ids', jsonb_build_array('10000000-0000-0000-0000-000000000002'),
+      'title', 'Unauthorized class B quiz',
+      'status', 'draft',
+      'questions', '[]'::jsonb,
+      'total_points', 20
+    ));
+    RAISE EXCEPTION 'Teacher A unexpectedly saved a class B quiz via save_quiz_definition.';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  BEGIN
+    PERFORM public.save_quiz_definition(jsonb_build_object(
+      'id', 'quiz-b',
+      'class_id', '10000000-0000-0000-0000-000000000001',
+      'class_ids', jsonb_build_array('10000000-0000-0000-0000-000000000001'),
+      'title', 'Attempted hijack of quiz-b',
+      'status', 'draft',
+      'questions', '[]'::jsonb,
+      'total_points', 20
+    ));
+    RAISE EXCEPTION 'Teacher A unexpectedly overwrote quiz-b via save_quiz_definition.';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END;
+$$;
+RESET ROLE;
+
+-- Student is always rejected by save_quiz_definition.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+SELECT set_config('request.jwt.claim.role','authenticated',false);
+SELECT set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-000000000004","email":"student-a@example.test","role":"authenticated"}',false);
+DO $$
+BEGIN
+  BEGIN
+    PERFORM public.save_quiz_definition(jsonb_build_object(
+      'id', 'quiz-student-denied',
+      'class_id', '10000000-0000-0000-0000-000000000001',
+      'class_ids', jsonb_build_array('10000000-0000-0000-0000-000000000001'),
+      'title', 'Student quiz denied',
+      'status', 'draft',
+      'questions', '[]'::jsonb,
+      'total_points', 20
+    ));
+    RAISE EXCEPTION 'Student unexpectedly created a quiz via save_quiz_definition.';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END;
+$$;
+RESET ROLE;
+

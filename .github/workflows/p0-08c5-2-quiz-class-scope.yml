@@ -4,6 +4,7 @@ on:
     paths:
       - 'supabase/migrations/20261204130000_p0_08c5_2_quiz_class_scope.sql'
       - 'supabase/migrations/20261207120000_allow_student_retry_consumption.sql'
+      - 'supabase/migrations/20261209090000_fix_admin_quiz_creation_rls.sql'
       - 'supabase/migrations/20261204110000_p0_08c4_staff_roles_class_assignments.sql'
       - 'supabase/migrations/20261123000000_prevent_duplicate_quiz_retry_grants.sql'
       - 'supabase/tests/p0_08c5_2_bootstrap.sql'
@@ -49,5 +50,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204130000_p0_08c5_2_quiz_class_scope.sql
       - name: Allow a student to consume only their own retry grant
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261207120000_allow_student_retry_consumption.sql
+      - name: Reconcile admin quiz creation RLS and save_quiz_definition RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261209090000_fix_admin_quiz_creation_rls.sql
       - name: Verify quiz, attendance, retry and result isolation
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/p0_08c5_2_authorization.sql

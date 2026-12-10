@@ -591,6 +591,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
   }, [activeTrackingQuizId]);
 
   const handleOpenCreate = () => {
+    setFormError(null);
     setEditingQuiz(null);
     setQuizTitle('');
     setQuizDescription('');
@@ -614,6 +615,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
   };
 
   const handleOpenEdit = (quiz: Quiz) => {
+    setFormError(null);
     setEditingQuiz(quiz);
     setQuizTitle(quiz.title);
     setQuizDescription(quiz.description || '');
