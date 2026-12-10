@@ -1436,29 +1436,17 @@ export const dataService = {
       ? normalizedQuestions.reduce((acc, curr) => acc + (Number(curr.points) || 0), 0)
       : state.quizzes[idx].total_points;
 
-    state.quizzes[idx] = {
-      ...state.quizzes[idx],
+    // Build a candidate without changing the live catalogue before persistence.
+    const currentQuiz = state.quizzes[idx];
+    const candidate: Quiz = {
+      ...currentQuiz,
       ...normalizedUpdates,
       ...(normalizedQuestions ? {
         questions: normalizedQuestions,
         duration_minutes: Math.max(1, Math.ceil(totalTimeSeconds / 60))
       } : {}),
-      total_points: totalPoints || state.quizzes[idx].total_points
+      total_points: totalPoints || currentQuiz.total_points
     };
-
-    const updatedQuiz = state.quizzes[idx];
-    // Do not mutate the in-memory catalogue until the server accepts the write.
-    // Restore the previous value if Supabase rejects the update.
-    state.quizzes[idx] = { ...state.quizzes[idx], ...normalizedUpdates };
-    const candidate = {
-      ...state.quizzes[idx],
-      ...(normalizedQuestions ? {
-        questions: normalizedQuestions,
-        duration_minutes: Math.max(1, Math.ceil(totalTimeSeconds / 60))
-      } : {}),
-      total_points: totalPoints || state.quizzes[idx].total_points
-    };
-    state.quizzes[idx] = updatedQuiz;
     await supabaseService.saveQuiz(candidate);
     state.quizzes[idx] = candidate;
     persistState();
@@ -1520,13 +1508,8 @@ export const dataService = {
     if (idx === -1) throw new Error('Quiz introuvable');
 
     const quizToClose = state.quizzes[idx];
-    if (supabaseService.isConfigured()) {
-      try {
-        await supabaseService.saveQuiz(quizToClose);
-      } catch (err) {
-        console.error('Auto-save quiz before close error:', err);
-      }
-    }
+    // Do not close against a quiz whose latest content could not be persisted.
+    await supabaseService.saveQuiz(quizToClose);
 
     const authoritativeSubmissions = quizToClose.attendance_mode === 'strict_presence' && !quizToClose.is_public
       ? await supabaseService.closeQuizWithPresence(id)
