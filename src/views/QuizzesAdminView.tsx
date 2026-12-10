@@ -690,6 +690,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
       setFormError('Veuillez sélectionner au moins une classe pour ce quiz.');
       return;
     }
+    if (isSavingQuiz) return;
     if (questions.length === 0) {
       setFormError('Veuillez ajouter au moins une question.');
       return;
