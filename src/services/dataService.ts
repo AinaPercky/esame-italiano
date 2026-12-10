@@ -1329,7 +1329,7 @@ export const dataService = {
     };
   },
 
-  createQuiz(data: {
+  async createQuiz(data: {
     title: string;
     description?: string;
     category?: QuizCategory;
@@ -1339,7 +1339,7 @@ export const dataService = {
     duration_minutes: number;
     questions: QuizQuestion[];
     is_public?: boolean;
-  }): Quiz {
+  }): Promise<Quiz> {
     const normalizedQuestions = (data.questions || []).map(question => {
       const expectedAnswers = getQuestionExpectedAnswers(question);
       let pts = Number(question.points) || 1;
@@ -1381,7 +1381,10 @@ export const dataService = {
       total_points: totalPoints
     };
 
-    supabaseService.saveQuiz(newQuiz).catch(err => console.error('Cloud createQuiz error:', err));
+    // Persist first: a quiz is not considered created until Supabase confirms it.
+    // This also preserves the server-side class/role checks; no optimistic local
+    // success is shown when the authenticated write is rejected.
+    await supabaseService.saveQuiz(newQuiz);
     if (!state.quizzes) state.quizzes = [];
     state.quizzes.unshift(newQuiz);
     persistState();
@@ -1389,38 +1392,34 @@ export const dataService = {
     return newQuiz;
   },
 
-  updateQuiz(id: string, updates: Partial<Quiz>): Quiz {
+  async updateQuiz(id: string, updates: Partial<Quiz>): Promise<Quiz> {
     if (!state.quizzes) state.quizzes = [];
     const idx = state.quizzes.findIndex(q => q.id === id);
     if (idx === -1) throw new Error('Quiz introuvable');
 
-    // Handle public_id generation when is_public is set to true
-    if (updates.is_public === true && (!state.quizzes[idx].public_id || state.quizzes[idx].public_id === '')) {
-      updates.public_id = generateUUID();
+    const normalizedUpdates: Partial<Quiz> = { ...updates };
+    // Handle public_id generation when is_public is set to true.
+    if (normalizedUpdates.is_public === true && (!state.quizzes[idx].public_id || state.quizzes[idx].public_id === '')) {
+      normalizedUpdates.public_id = generateUUID();
     }
-    // Handle public_id removal when is_public is set to false
-    if (updates.is_public === false) {
-      updates.public_id = undefined;
+    // Handle public_id removal when is_public is set to false.
+    if (normalizedUpdates.is_public === false) {
+      normalizedUpdates.public_id = undefined;
     }
 
-    // Handle class_ids updates for backward compatibility
-    if (updates.class_ids !== undefined) {
-      // Update class_id to first class in class_ids for backward compatibility
-      if (updates.class_ids.length > 0) {
-        updates.class_id = updates.class_ids[0];
-        // Update class_name to match the first class
-        const firstClass = state.classes.find(c => c.id === updates.class_ids?.[0]);
-        if (firstClass) {
-          updates.class_name = firstClass.name;
-        }
+    // Handle class_ids updates for backward compatibility.
+    if (normalizedUpdates.class_ids !== undefined) {
+      if (normalizedUpdates.class_ids.length > 0) {
+        normalizedUpdates.class_id = normalizedUpdates.class_ids[0];
+        const firstClass = state.classes.find(c => c.id === normalizedUpdates.class_ids?.[0]);
+        if (firstClass) normalizedUpdates.class_name = firstClass.name;
       } else {
-        // If class_ids is empty, set defaults
-        updates.class_id = '';
-        updates.class_name = '';
+        normalizedUpdates.class_id = '';
+        normalizedUpdates.class_name = '';
       }
     }
 
-    const normalizedQuestions = updates.questions?.map(question => {
+    const normalizedQuestions = normalizedUpdates.questions?.map(question => {
       const expectedAnswers = getQuestionExpectedAnswers(question);
       let pts = Number(question.points) || 1;
       if (question.type === 'text' && expectedAnswers.length > 1 && pts <= 1) {
@@ -1437,20 +1436,22 @@ export const dataService = {
       ? normalizedQuestions.reduce((acc, curr) => acc + (Number(curr.points) || 0), 0)
       : state.quizzes[idx].total_points;
 
-    state.quizzes[idx] = {
-      ...state.quizzes[idx],
-      ...updates,
+    // Build a candidate without changing the live catalogue before persistence.
+    const currentQuiz = state.quizzes[idx];
+    const candidate: Quiz = {
+      ...currentQuiz,
+      ...normalizedUpdates,
       ...(normalizedQuestions ? {
         questions: normalizedQuestions,
         duration_minutes: Math.max(1, Math.ceil(totalTimeSeconds / 60))
       } : {}),
-      total_points: totalPoints || state.quizzes[idx].total_points
+      total_points: totalPoints || currentQuiz.total_points
     };
-
-    supabaseService.saveQuiz(state.quizzes[idx]).catch(err => console.error('Cloud updateQuiz error:', err));
+    await supabaseService.saveQuiz(candidate);
+    state.quizzes[idx] = candidate;
     persistState();
     notifySubscribers();
-    return state.quizzes[idx];
+    return candidate;
   },
 
   deleteQuiz(id: string): void {
@@ -1473,13 +1474,8 @@ export const dataService = {
     if (idx === -1) throw new Error('Quiz introuvable');
 
     const quizBeforeLaunch = state.quizzes[idx];
-    if (supabaseService.isConfigured()) {
-      try {
-        await supabaseService.saveQuiz(quizBeforeLaunch);
-      } catch (err) {
-        console.error('Auto-save quiz before launch error:', err);
-      }
-    }
+    // A launch must never proceed with a quiz that failed to persist.
+    await supabaseService.saveQuiz(quizBeforeLaunch);
     // Les nouveaux quiz privés utilisent le parcours présence strict. Les quiz
     // historiques/publics restent sur le RPC legacy sans réinterprétation.
     if (quizBeforeLaunch.attendance_mode === 'strict_presence' && !quizBeforeLaunch.is_public) {
@@ -1502,9 +1498,6 @@ export const dataService = {
       expires_at: undefined
     };
 
-    if (!supabaseService.isConfigured()) {
-      supabaseService.saveQuiz(state.quizzes[idx]).catch(err => console.error('Cloud launchQuiz error:', err));
-    }
     persistState();
     notifySubscribers();
     return state.quizzes[idx];
@@ -1515,13 +1508,8 @@ export const dataService = {
     if (idx === -1) throw new Error('Quiz introuvable');
 
     const quizToClose = state.quizzes[idx];
-    if (supabaseService.isConfigured()) {
-      try {
-        await supabaseService.saveQuiz(quizToClose);
-      } catch (err) {
-        console.error('Auto-save quiz before close error:', err);
-      }
-    }
+    // Do not close against a quiz whose latest content could not be persisted.
+    await supabaseService.saveQuiz(quizToClose);
 
     const authoritativeSubmissions = quizToClose.attendance_mode === 'strict_presence' && !quizToClose.is_public
       ? await supabaseService.closeQuizWithPresence(id)

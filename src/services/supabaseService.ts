@@ -1394,7 +1394,9 @@ class SupabaseService {
 
   public async saveQuiz(quiz: Quiz): Promise<void> {
     const client = this.getClient();
-    if (!client) return;
+    if (!client) {
+      throw new Error('Impossible d’enregistrer le quiz : la connexion Supabase est indisponible ou non configurée. Vérifiez la configuration et votre session.');
+    }
 
     const previousWrite = this.quizWriteQueues.get(quiz.id) || Promise.resolve();
     const write = previousWrite.catch(() => undefined).then(async () => {

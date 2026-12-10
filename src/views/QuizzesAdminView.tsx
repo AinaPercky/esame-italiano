@@ -115,6 +115,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [editingQuiz, setEditingQuiz] = useState<Quiz | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [isSavingQuiz, setIsSavingQuiz] = useState(false);
   const [quizActionError, setQuizActionError] = useState<string | null>(null);
   const [copiedSuccess, setCopiedSuccess] = useState<boolean>(false);
   // Public Quiz State
@@ -475,40 +476,48 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
   const [rawJsonInput, setRawJsonInput] = useState('');
   const [jsonImportError, setJsonImportError] = useState<string | null>(null);
   const [jsonImportSuccess, setJsonImportSuccess] = useState<string | null>(null);
+  const [isJsonImporting, setIsJsonImporting] = useState(false);
 
-  const handleProcessJsonImport = (e: React.FormEvent) => {
+  const handleProcessJsonImport = async (e: React.FormEvent) => {
     e.preventDefault();
     setJsonImportError(null);
     setJsonImportSuccess(null);
+    if (isJsonImporting) return;
+    setIsJsonImporting(true);
     try {
       const parsed = parseJsonWithComments<any>(rawJsonInput);
-      if (!parsed.title || !Array.isArray(parsed.questions)) {
-        setJsonImportError('Format JSON invalide : le JSON doit contenir au moins "title" et un tableau "questions".');
-        return;
+      if (!parsed || typeof parsed.title !== 'string' || !parsed.title.trim() || !Array.isArray(parsed.questions) || parsed.questions.length === 0) {
+        throw new Error('Format JSON invalide : fournissez un titre non vide et un tableau « questions » contenant au moins une question.');
+      }
+      const classId = selectedClassId || classes[0]?.id || '';
+      if (!classId) {
+        throw new Error('Aucune classe disponible. Sélectionnez une classe avant de créer le quiz.');
       }
 
       const importedQuestions: QuizQuestion[] = parsed.questions.map((q: any, i: number) => normalizeImportedQuestion(q, i));
-
-      dataService.createQuiz({
-        title: parsed.title,
-        description: parsed.description || '',
+      await dataService.createQuiz({
+        title: parsed.title.trim(),
+        description: typeof parsed.description === 'string' ? parsed.description : '',
         category: normalizeQuizCategory(parsed.category),
-        class_id: selectedClassId || classes[0]?.id || '',
+        level: CEFR_LEVELS.includes(parsed.level) ? parsed.level : null,
+        class_id: classId,
+        class_ids: [classId],
         duration_minutes: Number(parsed.duration_minutes) || 10,
         questions: importedQuestions
       });
 
-      setJsonImportSuccess('Quiz importé avec succès depuis le fichier JSON !');
+      setJsonImportSuccess('Quiz enregistré dans Supabase avec succès.');
+      loadData();
+      if (onRefresh) onRefresh();
       setTimeout(() => {
         setIsJsonModalOpen(false);
         setRawJsonInput('');
         setJsonImportSuccess(null);
       }, 1200);
-
-      loadData();
-      if (onRefresh) onRefresh();
-    } catch (err: any) {
-      setJsonImportError('Erreur lors du décodage du JSON : ' + err.message);
+    } catch (err: unknown) {
+      setJsonImportError(err instanceof Error ? err.message : 'Impossible d’importer le quiz.');
+    } finally {
+      setIsJsonImporting(false);
     }
   };
 
@@ -666,7 +675,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
     setQuestions(questions.filter((_, i) => i !== idx));
   };
 
-  const handleSaveQuiz = (e: React.FormEvent) => {
+  const handleSaveQuiz = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
     if (!quizTitle.trim()) {
@@ -681,6 +690,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
       setFormError('Veuillez sélectionner au moins une classe pour ce quiz.');
       return;
     }
+    if (isSavingQuiz) return;
     if (questions.length === 0) {
       setFormError('Veuillez ajouter au moins une question.');
       return;
@@ -777,29 +787,37 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
       };
     });
 
-    if (editingQuiz) {
-      dataService.updateQuiz(editingQuiz.id, {
-        title: quizTitle,
-        description: quizDescription,
-        category: quizCategory,
-        level: quizLevel || null,
-        class_id: primaryClassId,
-        class_ids: selectedQuizClassIds,
-        duration_minutes: Math.max(1, Math.ceil(getQuizTotalTimeSeconds({ duration_minutes: quizDuration, questions: normalizedQuestions }) / 60)),
-        questions: normalizedQuestions,
-        is_public: editingQuiz.is_public || false // Keep existing public status when editing
-      });
-    } else {
-      dataService.createQuiz({
-        title: quizTitle,
-        description: quizDescription,
-        category: quizCategory,
-        level: quizLevel || null,
-        class_id: primaryClassId,
-        class_ids: selectedQuizClassIds,
-        duration_minutes: Math.max(1, Math.ceil(getQuizTotalTimeSeconds({ duration_minutes: quizDuration, questions: normalizedQuestions }) / 60)),
-        questions: normalizedQuestions
-      });
+    setIsSavingQuiz(true);
+    try {
+      if (editingQuiz) {
+        await dataService.updateQuiz(editingQuiz.id, {
+          title: quizTitle,
+          description: quizDescription,
+          category: quizCategory,
+          level: quizLevel || null,
+          class_id: primaryClassId,
+          class_ids: selectedQuizClassIds,
+          duration_minutes: Math.max(1, Math.ceil(getQuizTotalTimeSeconds({ duration_minutes: quizDuration, questions: normalizedQuestions }) / 60)),
+          questions: normalizedQuestions,
+          is_public: editingQuiz.is_public || false
+        });
+      } else {
+        await dataService.createQuiz({
+          title: quizTitle,
+          description: quizDescription,
+          category: quizCategory,
+          level: quizLevel || null,
+          class_id: primaryClassId,
+          class_ids: selectedQuizClassIds,
+          duration_minutes: Math.max(1, Math.ceil(getQuizTotalTimeSeconds({ duration_minutes: quizDuration, questions: normalizedQuestions }) / 60)),
+          questions: normalizedQuestions
+        });
+      }
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'La sauvegarde du quiz a échoué.');
+      return;
+    } finally {
+      setIsSavingQuiz(false);
     }
 
     setIsEditorOpen(false);
@@ -1522,11 +1540,16 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
                           {!quiz.is_public ? (
                             <button
                               type="button"
-                              onClick={() => {
-                                const updated = dataService.updateQuiz(quiz.id, { is_public: true });
-                                loadData();
-                                if (onRefresh) onRefresh();
-                                setSharingQuiz(updated);
+                              onClick={async () => {
+                                try {
+                                  setQuizActionError(null);
+                                  const updated = await dataService.updateQuiz(quiz.id, { is_public: true });
+                                  loadData();
+                                  if (onRefresh) onRefresh();
+                                  setSharingQuiz(updated);
+                                } catch (error) {
+                                  setQuizActionError(error instanceof Error ? error.message : 'Impossible de publier le quiz.');
+                                }
                               }}
                               className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#cfe1ec] bg-[#f5f9fc] px-2.5 py-1.5 text-xs font-bold text-[#0b3c5d] transition-colors hover:bg-[#e6f0f7] cursor-pointer"
                               title="Rendre ce quiz accessible publiquement via un lien direct sans connexion"
@@ -2606,10 +2629,11 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-amber-800 hover:bg-amber-900 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                  disabled={isSavingQuiz}
+                  className="px-5 py-2 bg-amber-800 hover:bg-amber-900 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5 disabled:cursor-wait disabled:opacity-60"
                 >
                   <Save className="w-4 h-4" />
-                  <span>Enregistrer le Quiz</span>
+                  <span>{isSavingQuiz ? 'Enregistrement…' : 'Enregistrer le Quiz'}</span>
                 </button>
               </div>
 
@@ -2715,10 +2739,11 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-amber-800 hover:bg-amber-900 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                  disabled={isJsonImporting}
+                  className="px-5 py-2 bg-amber-800 hover:bg-amber-900 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5 disabled:cursor-wait disabled:opacity-60"
                 >
                   <Sparkles className="w-4 h-4 text-amber-300" />
-                  <span>Importer et Créer le Quiz</span>
+                  <span>{isJsonImporting ? 'Enregistrement…' : 'Importer et Créer le Quiz'}</span>
                 </button>
               </div>
             </form>
@@ -2795,12 +2820,16 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => {
-                    const newStatus = !sharingQuiz.is_public;
-                    const updated = dataService.updateQuiz(sharingQuiz.id, { is_public: newStatus });
-                    setSharingQuiz(updated);
-                    loadData();
-                    if (onRefresh) onRefresh();
+                  onClick={async () => {
+                    try {
+                      const newStatus = !sharingQuiz.is_public;
+                      const updated = await dataService.updateQuiz(sharingQuiz.id, { is_public: newStatus });
+                      setSharingQuiz(updated);
+                      loadData();
+                      if (onRefresh) onRefresh();
+                    } catch (error) {
+                      setQuizActionError(error instanceof Error ? error.message : 'Impossible de modifier la visibilité du quiz.');
+                    }
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     sharingQuiz.is_public
@@ -2910,11 +2939,15 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
                   </p>
                   <button
                     type="button"
-                    onClick={() => {
-                      const updated = dataService.updateQuiz(sharingQuiz.id, { is_public: true });
-                      setSharingQuiz(updated);
-                      loadData();
-                      if (onRefresh) onRefresh();
+                    onClick={async () => {
+                      try {
+                        const updated = await dataService.updateQuiz(sharingQuiz.id, { is_public: true });
+                        setSharingQuiz(updated);
+                        loadData();
+                        if (onRefresh) onRefresh();
+                      } catch (error) {
+                        setQuizActionError(error instanceof Error ? error.message : 'Impossible de publier le quiz.');
+                      }
                     }}
                     className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl cursor-pointer"
                   >

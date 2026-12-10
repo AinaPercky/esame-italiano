@@ -312,7 +312,7 @@ export const ExerciseQuizConverterPanel: React.FC<ExerciseQuizConverterPanelProp
     }
   };
 
-  const handleCreateQuizFromExercise = () => {
+  const handleCreateQuizFromExercise = async () => {
     setPanelError('');
     setPanelSuccess('');
     if (!modalExercise) {
@@ -327,9 +327,13 @@ export const ExerciseQuizConverterPanel: React.FC<ExerciseQuizConverterPanelProp
       setPanelError('Sélectionnez au moins une classe pour créer le quiz.');
       return;
     }
+    if (submitting) return;
     const finalTitle = targetQuizTitle.trim() || `${modalExercise.title} — Quiz`;
+    setSubmitting(true);
     try {
-      const quiz = dataService.createQuiz({
+      // The conversion is successful only after the authenticated Supabase write
+      // has completed. The source exercise and its attempts are never modified.
+      const quiz = await dataService.createQuiz({
         title: finalTitle,
         description: modalExercise.description || '',
         category: targetQuizCategory,
@@ -342,10 +346,12 @@ export const ExerciseQuizConverterPanel: React.FC<ExerciseQuizConverterPanelProp
       onQuizCreated(quiz);
       setModalExercise(null);
       setPanelSuccess(
-        `Nouveau quiz créé : « ${quiz.title} ». L’exercice source et ses tentatives restent inchangés.`
+        `Quiz enregistré dans Supabase : « ${quiz.title} ». L’exercice source et ses tentatives restent inchangés.`
       );
     } catch (e) {
       setPanelError(e instanceof Error ? e.message : 'Création du quiz impossible.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -1493,13 +1499,13 @@ export const ExerciseQuizConverterPanel: React.FC<ExerciseQuizConverterPanelProp
               <button
                 type="button"
                 disabled={
-                  targetQuizClassIds.length === 0 || modalExercise.questions.length === 0
+                  submitting || targetQuizClassIds.length === 0 || modalExercise.questions.length === 0
                 }
                 onClick={handleCreateQuizFromExercise}
                 className="inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#072a3f] px-5 py-2 text-xs font-bold text-white transition hover:bg-[#0b3c5d] disabled:opacity-40"
               >
                 <ArrowLeftRight size={14} />
-                Créer le quiz
+                {submitting ? 'Enregistrement…' : 'Créer le quiz'}
               </button>
             </footer>
           </section>
