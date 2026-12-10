@@ -2820,12 +2820,16 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => {
-                    const newStatus = !sharingQuiz.is_public;
-                    const updated = dataService.updateQuiz(sharingQuiz.id, { is_public: newStatus });
-                    setSharingQuiz(updated);
-                    loadData();
-                    if (onRefresh) onRefresh();
+                  onClick={async () => {
+                    try {
+                      const newStatus = !sharingQuiz.is_public;
+                      const updated = await dataService.updateQuiz(sharingQuiz.id, { is_public: newStatus });
+                      setSharingQuiz(updated);
+                      loadData();
+                      if (onRefresh) onRefresh();
+                    } catch (error) {
+                      setQuizActionError(error instanceof Error ? error.message : 'Impossible de modifier la visibilité du quiz.');
+                    }
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     sharingQuiz.is_public
@@ -2935,11 +2939,15 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
                   </p>
                   <button
                     type="button"
-                    onClick={() => {
-                      const updated = dataService.updateQuiz(sharingQuiz.id, { is_public: true });
-                      setSharingQuiz(updated);
-                      loadData();
-                      if (onRefresh) onRefresh();
+                    onClick={async () => {
+                      try {
+                        const updated = await dataService.updateQuiz(sharingQuiz.id, { is_public: true });
+                        setSharingQuiz(updated);
+                        loadData();
+                        if (onRefresh) onRefresh();
+                      } catch (error) {
+                        setQuizActionError(error instanceof Error ? error.message : 'Impossible de publier le quiz.');
+                      }
                     }}
                     className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl cursor-pointer"
                   >
