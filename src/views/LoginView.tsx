@@ -15,13 +15,14 @@ import {
 import { authService } from '../services/authService';
 import { dataService } from '../services/dataService';
 import { ClassRoom } from '../types';
+import { StudentPasswordRecovery } from '../components/StudentPasswordRecovery';
 
 interface LoginViewProps {
   onLoginSuccess: () => void;
 }
 
 export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
-  const [viewMode, setViewMode] = useState<'login' | 'register'>('login');
+  const [viewMode, setViewMode] = useState<'login' | 'register' | 'recovery'>('login');
 
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
@@ -239,6 +240,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
             <span>{isLoading ? 'Connexion…' : 'Se connecter'}</span>
             {!isLoading && <ArrowRight className="h-[18px] w-[18px] auth-submit-arrow" aria-hidden="true" />}
           </button>
+          <button type="button" onClick={() => { setViewMode('recovery'); setErrorMessage(null); setSuccessMessage(null); }} className="auth-back-link w-full justify-center">Mot de passe oublié ?</button>
           <div className="auth-divider"><span /> <span>ou</span> <span /></div>
           <div className="auth-switch-prompt">
             <p>Vous êtes nouvel élève ?</p>
@@ -247,6 +249,13 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
             </button>
           </div>
         </form>
+      )}
+
+      {viewMode === 'recovery' && (
+        <div className="space-y-4">
+          <button type="button" onClick={() => setViewMode('login')} className="auth-back-link"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Retour à la connexion</button>
+          <StudentPasswordRecovery mode="public" classes={classes} />
+        </div>
       )}
 
       {viewMode === 'register' && (
