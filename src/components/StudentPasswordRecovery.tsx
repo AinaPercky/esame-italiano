@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { CheckCircle2, Clock3, KeyRound, Loader2, Mail } from "lucide-react";
+import { KeyRound, Loader2, Mail } from "lucide-react";
 import { supabaseService } from "../services/supabaseService";
 
 type RecoveryMode = "public" | "student" | "admin";
@@ -84,7 +84,7 @@ export const StudentPasswordRecovery: React.FC<Props> = ({ mode }) => {
       <p className="text-sm text-slate-600">Un code a été envoyé à <strong>{email}</strong>. Saisissez-le ci-dessous, puis choisissez votre nouveau mot de passe.</p>
       {alert}
       <form onSubmit={finish} className="space-y-3">
-        <input required inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={code} onChange={e=>setCode(e.target.value.replace(/\s/g,""))} placeholder="Code reçu par e-mail" className="w-full rounded-lg border border-slate-300 p-3 font-mono tracking-widest"/>
+        <input required inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,""))} placeholder="Code reçu par e-mail" className="w-full rounded-lg border border-slate-300 p-3 font-mono tracking-widest"/>
         <input required minLength={8} type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Nouveau mot de passe (8 caractères min.)" className="w-full rounded-lg border border-slate-300 p-3 text-sm"/>
         <input required minLength={8} type="password" autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} placeholder="Confirmer le mot de passe" className="w-full rounded-lg border border-slate-300 p-3 text-sm"/>
         <button disabled={busy} className="w-full rounded-lg bg-emerald-700 p-3 text-sm font-bold text-white disabled:opacity-60">{busy?"Validation…":"Enregistrer le nouveau mot de passe"}</button>
