@@ -256,6 +256,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
         <div className="space-y-4">
           <button type="button" onClick={() => setViewMode('login')} className="auth-back-link"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Retour à la connexion</button>
           <StudentPasswordRecovery mode="public" classes={classes} />
+          <p className="text-center text-xs text-slate-600">Vous avez déjà reçu un code de validation ? <a className="font-semibold text-emerald-700 underline underline-offset-2" href="?view=password-recovery&step=change">Accéder directement au formulaire de changement du mot de passe</a>.</p>
         </div>
       )}
 
