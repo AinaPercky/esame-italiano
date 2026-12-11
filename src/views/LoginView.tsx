@@ -58,6 +58,15 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
   }, []);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('password-reset') !== 'success') return;
+    setSuccessMessage('Mot de passe modifié avec succès. Vous pouvez maintenant vous connecter.');
+    params.delete('password-reset');
+    const query = params.toString();
+    window.history.replaceState({}, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+  }, []);
+
+  useEffect(() => {
     const status = authService.getLockoutStatus();
     if (status.isLocked) setLockoutSeconds(status.remainingSeconds);
   }, []);
@@ -256,7 +265,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
         <div className="space-y-4">
           <button type="button" onClick={() => setViewMode('login')} className="auth-back-link"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Retour à la connexion</button>
           <StudentPasswordRecovery mode="public" classes={classes} />
-          <p className="text-center text-xs text-slate-600">Vous avez déjà reçu un code de validation ? <a className="font-semibold text-emerald-700 underline underline-offset-2" href="?view=password-recovery&step=change">Accéder directement au formulaire de changement du mot de passe</a>.</p>
+          
         </div>
       )}
 
