@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Clock3, Copy, KeyRound, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Clock3, Copy, Eye, EyeOff, KeyRound, RefreshCw, ShieldCheck } from "lucide-react";
 import { supabaseService } from "../services/supabaseService";
 import { ClassRoom } from "../types";
 
@@ -13,6 +13,8 @@ export const StudentPasswordRecovery: React.FC<Props> = ({ mode }) => {
   const [code,setCode]=useState("");
   const [password,setPassword]=useState("");
   const [confirm,setConfirm]=useState("");
+  const [showPassword,setShowPassword]=useState(false);
+  const [showConfirm,setShowConfirm]=useState(false);
   const [requests,setRequests]=useState<RecoveryRequest[]>([]);
   const [issuedCode,setIssuedCode]=useState("");
   const [message,setMessage]=useState("");
@@ -48,8 +50,11 @@ export const StudentPasswordRecovery: React.FC<Props> = ({ mode }) => {
   const finish=async(e:React.FormEvent)=>{
     e.preventDefault();setBusy(true);setError("");setMessage("");
     if(password.length<8 || password!==confirm){setBusy(false);setError(password!==confirm?"Les mots de passe ne correspondent pas.":"8 caractères minimum.");return;}
-    try{const data=await call({action:"complete",code:code.replace(/\s/g,"").toUpperCase(),password});setMessage(data.message);setCode("");setPassword("");setConfirm("");}
-    catch(e){setError(e instanceof Error?e.message:"Modification impossible.");}
+    try{
+      const data=await call({action:"complete",code:code.replace(/\s/g,"").toUpperCase(),password});
+      if(data?.ok!==true) throw new Error(data?.error || "Le mot de passe n’a pas pu être modifié.");
+      window.location.replace(`${window.location.pathname}?password-reset=success`);
+    }catch(e){setError(e instanceof Error?e.message:"Modification impossible.");}
     finally{setBusy(false);}
   };
   const approve=async(id:string)=>{
@@ -77,6 +82,6 @@ export const StudentPasswordRecovery: React.FC<Props> = ({ mode }) => {
 
   return <div className="space-y-5">
     {step==="request" && <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3"><h3 className="font-bold text-slate-900">Demander une réinitialisation</h3><p className="text-xs text-slate-600">Saisissez l’adresse e-mail associée à votre compte. Elle sert uniquement à identifier votre dossier : aucun e-mail ne sera envoyé. L’administrateur vérifiera votre identité avant d’approuver la demande.</p>{alert}<form onSubmit={submitRequest} className="space-y-3"><input required type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Adresse e-mail d’identification" className="w-full rounded-lg border p-3 text-sm"/><button disabled={busy || !email.trim()} className="w-full rounded-lg bg-[#072a3f] p-3 text-sm font-bold text-white">{busy?"Envoi…":"Envoyer la demande"}</button></form><p className="text-center text-xs text-slate-600">Vous avez déjà reçu votre code ? <a className="font-semibold text-emerald-700 underline underline-offset-2" href="?view=password-recovery&step=change">Ouvrir le formulaire de validation du code et de changement du mot de passe</a>.</p></div>}
-    {step==="change" && <div className="rounded-xl border border-slate-200 p-4 space-y-3"><h3 className="font-bold text-slate-900 flex items-center gap-2"><Clock3 className="h-4 w-4"/>J’ai reçu mon code temporaire</h3><form onSubmit={finish} className="space-y-3"><input required maxLength={10} value={code} onChange={e=>setCode(e.target.value.toUpperCase())} placeholder="Code remis par l’administrateur" className="w-full rounded-lg border p-3 font-mono tracking-widest"/><input required minLength={8} type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Nouveau mot de passe (8 caractères min.)" className="w-full rounded-lg border p-3 text-sm"/><input required minLength={8} type="password" autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} placeholder="Confirmer le mot de passe" className="w-full rounded-lg border p-3 text-sm"/><button disabled={busy} className="w-full rounded-lg bg-emerald-700 p-3 text-sm font-bold text-white">{busy?"Validation…":"Définir mon nouveau mot de passe"}</button></form><p className="text-center text-xs text-slate-600">Vous n’avez pas encore demandé de réinitialisation ? <a className="font-semibold text-[#072a3f] underline underline-offset-2" href="?view=password-recovery">Revenir au formulaire de demande</a>.</p></div>}
+    {step==="change" && <div className="rounded-xl border border-slate-200 p-4 space-y-3"><h3 className="font-bold text-slate-900 flex items-center gap-2"><Clock3 className="h-4 w-4"/>J’ai reçu mon code temporaire</h3><form onSubmit={finish} className="space-y-3"><input required maxLength={10} value={code} onChange={e=>setCode(e.target.value.toUpperCase())} placeholder="Code remis par l’administrateur" className="w-full rounded-lg border p-3 font-mono tracking-widest"/><div className="relative"><input required minLength={8} type={showPassword?"text":"password"} autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Nouveau mot de passe (8 caractères min.)" className="w-full rounded-lg border p-3 pr-12 text-sm"/><button type="button" onClick={()=>setShowPassword(v=>!v)} className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500" aria-label={showPassword?"Masquer le mot de passe":"Afficher le mot de passe"} aria-pressed={showPassword}>{showPassword?<EyeOff className="h-5 w-5"/>:<Eye className="h-5 w-5"/>}</button></div><div className="relative"><input required minLength={8} type={showConfirm?"text":"password"} autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} placeholder="Confirmer le mot de passe" className="w-full rounded-lg border p-3 pr-12 text-sm"/><button type="button" onClick={()=>setShowConfirm(v=>!v)} className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500" aria-label={showConfirm?"Masquer la confirmation":"Afficher la confirmation"} aria-pressed={showConfirm}>{showConfirm?<EyeOff className="h-5 w-5"/>:<Eye className="h-5 w-5"/>}</button></div><button disabled={busy} className="w-full rounded-lg bg-emerald-700 p-3 text-sm font-bold text-white">{busy?"Validation…":"Définir mon nouveau mot de passe"}</button></form><p className="text-center text-xs text-slate-600">Vous n’avez pas encore demandé de réinitialisation ? <a className="font-semibold text-[#072a3f] underline underline-offset-2" href="?view=password-recovery">Revenir au formulaire de demande</a>.</p></div>}
   </div>;
 };
