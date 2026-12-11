@@ -29,6 +29,8 @@ Deno.serve(async req => {
     const { data, error } = await callerClient.rpc("get_current_staff_context");
     return !error && data?.role === "admin";
   };
+  let claimedId: string | null = null;
+  let passwordChanged = false;
   try {
     const b = await req.json();
     if (b.action === "request") {
@@ -80,6 +82,7 @@ Deno.serve(async req => {
       const { data: claimed, error: claimError } = await db.from("student_password_recovery_requests").update({ status:"processing", attempts:reqRow.attempts+1 }).eq("id",reqRow.id).eq("status","approved").eq("code_hash",codeHash).select("id").maybeSingle();
       if (claimError) throw claimError;
       if (!claimed) return reply({ error: "Code déjà utilisé." }, 409);
+      claimedId = reqRow.id;
       const { data: student, error: studentError } = await db.from("students").select("email").eq("id",reqRow.student_id).single();
       if (studentError || !student?.email) throw new Error("Compte étudiant introuvable.");
       let user = null;
@@ -92,11 +95,13 @@ Deno.serve(async req => {
       if (!user) throw new Error("Compte Auth étudiant introuvable.");
       const { error: updateError } = await db.auth.admin.updateUserById(user.id, { password });
       if (updateError) throw updateError;
+      passwordChanged = true;
       await db.from("student_password_recovery_requests").update({ status:"used", code_hash:null, consumed_at:new Date().toISOString() }).eq("id",reqRow.id).eq("status","processing");
       return reply({ ok:true, message:"Mot de passe modifié. Vous pouvez maintenant vous connecter." });
     }
     return reply({ error: "Action inconnue." }, 400);
   } catch (e) {
+    if (claimedId && !passwordChanged) await db.from("student_password_recovery_requests").update({ status:"approved" }).eq("id",claimedId).eq("status","processing");
     console.error("student-password-recovery", e);
     return reply({ error: "Erreur serveur. Contactez l’administrateur." }, 500);
   }
