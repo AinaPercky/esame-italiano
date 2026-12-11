@@ -7,7 +7,7 @@ type RecoveryMode = "public" | "student" | "admin";
 interface Props { mode: RecoveryMode; classes?: ClassRoom[]; }
 interface RecoveryRequest { id:string; status:string; created_at:string; students?: { first_name:string; last_name:string; student_number?:string; email?:string } | null; }
 
-export const StudentPasswordRecovery: React.FC<Props> = ({ mode, classes = [] }) => {
+export const StudentPasswordRecovery: React.FC<Props> = ({ mode }) => {
   const [email,setEmail]=useState("");
   const [code,setCode]=useState("");
   const [password,setPassword]=useState("");
