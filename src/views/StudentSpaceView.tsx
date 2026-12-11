@@ -84,6 +84,7 @@ import { LessonsStudentView } from './LessonsStudentView';
 import { StudentWrittenExamsView } from './StudentWrittenExamsView';
 import { ExercisesStudentView } from './ExercisesStudentView';
 import { StudentClassesView } from './StudentClassesView';
+import { StudentPasswordRecovery } from '../components/StudentPasswordRecovery';
 import { enrollmentService } from '../services/enrollmentService';
 import {
   LearningCard,
@@ -2146,6 +2147,7 @@ export const StudentSpaceView: React.FC<StudentSpaceViewProps> = ({
               </section>
 
               <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs lg:col-span-7">
+                <StudentPasswordRecovery mode="student" />
                 <StudentClassesView
                   studentId={currentUser.student_id || studentRecord?.id || ''}
                   onEnrollmentsChanged={() => {
