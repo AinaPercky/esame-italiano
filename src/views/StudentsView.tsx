@@ -28,6 +28,7 @@ import { StudentAvatar } from '../components/StudentAvatar';
 import { PhotoUploadInput } from '../components/PhotoUploadInput';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { exportStudentBulletinPDF, exportStudentBulletinPNG } from '../utils/exportUtils';
+import { StudentPasswordRecovery } from '../components/StudentPasswordRecovery';
 
 interface StudentsViewProps {
   students: Student[];
@@ -1206,6 +1207,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           </div>
         </div>
       )}
+
+      <StudentPasswordRecovery mode="admin" />
 
       {/* Confirmation Suppression */}
       {confirmDeleteId && (

@@ -39,9 +39,10 @@ Deno.serve(async req => {
         const { data } = await db.from("students").select("id").ilike("email", caller.email).maybeSingle();
         student = data;
       } else {
-        const first = clean(b.first_name), last = clean(b.last_name), number = String(b.student_number || "").trim(), classId = String(b.class_id || "");
-        if (first.length >= 2 && last.length >= 2 && number && /^[0-9a-f-]{36}$/i.test(classId)) {
-          const { data } = await db.from("students").select("id").eq("class_id", classId).ilike("first_name", first).ilike("last_name", last).eq("student_number", number).maybeSingle();
+        const email = clean(b.email);
+        // This address is an identifier only. It is never used to send an email.
+        if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          const { data } = await db.from("students").select("id").ilike("email", email).maybeSingle();
           student = data;
         }
       }
