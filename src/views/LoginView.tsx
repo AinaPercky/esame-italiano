@@ -183,11 +183,12 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
   const renderFormContent = () => (
     <div className="auth-form-content">
       <div className="auth-form-heading">
-        <p className="auth-kicker">{viewMode === 'login' ? 'QUIZ, ÉVALUATIONS & NOTES' : 'INSCRIPTION ÉLÈVE'}</p>
-        <h1>{viewMode === 'login' ? 'Vos progrès en italien, ici.' : 'Créez votre espace élève.'}</h1>
+        <p className="auth-kicker">{viewMode === 'login' ? 'QUIZ, ÉVALUATIONS & NOTES' : viewMode === 'recovery' ? 'RÉCUPÉRATION DU COMPTE' : 'INSCRIPTION ÉLÈVE'}</p>
+        <h1>{viewMode === 'login' ? 'Vos progrès en italien, ici.' : viewMode === 'recovery' ? 'Retrouvez votre espace élève.' : 'Créez votre espace élève.'}</h1>
         <p className="auth-subtitle">
           {viewMode === 'login'
             ? 'Accédez à vos quiz, évaluations à chaud et notes journalières.'
+            : viewMode === 'recovery' ? 'Une vérification par l’administrateur est nécessaire pour réinitialiser votre mot de passe.'
             : 'Participez aux quiz d’italien et retrouvez vos évaluations à chaud et notes journalières.'}
         </p>
       </div>
