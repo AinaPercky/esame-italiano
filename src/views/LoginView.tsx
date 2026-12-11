@@ -188,7 +188,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
         <p className="auth-subtitle">
           {viewMode === 'login'
             ? 'Accédez à vos quiz, évaluations à chaud et notes journalières.'
-            : viewMode === 'recovery' ? 'Recevez un code temporaire par e-mail pour choisir un nouveau mot de passe.'
+            : viewMode === 'recovery' ? 'Demandez une réinitialisation. Après vérification par l’administrateur, un code temporaire vous sera remis en personne.'
             : 'Participez aux quiz d’italien et retrouvez vos évaluations à chaud et notes journalières.'}
         </p>
       </div>
