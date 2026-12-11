@@ -25,6 +25,7 @@ import { QuizzesAdminView } from './views/QuizzesAdminView';
 import { ExercisesAdminView } from './views/ExercisesAdminView';
 import { PublicQuizView } from './views/PublicQuizView';
 import { StudentSpaceView } from './views/StudentSpaceView';
+import { StudentPasswordRecovery } from './components/StudentPasswordRecovery';
 import { LessonsAdminView } from './views/LessonsAdminView';
 import { PedagogicalLibraryView } from './views/PedagogicalLibraryView';
 import { PedagogicalRegistryView } from './views/PedagogicalRegistryView';
@@ -47,7 +48,7 @@ export default function App() {
   const [isPublicMode, setIsPublicMode] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
     const view = params.get('view');
-    return view === 'student' || view === 'student-portal' || view === 'portal' || view === 'public-quiz';
+    return view === 'student' || view === 'student-portal' || view === 'portal' || view === 'public-quiz' || view === 'password-recovery';
   });
 
   // Public quiz state
@@ -257,6 +258,25 @@ export default function App() {
   }
 
   if (isPublicMode) {
+    // Public password recovery form, accessible through a shareable direct link.
+    if (urlParams.get('view') === 'password-recovery') {
+      return (
+        <main className="min-h-screen bg-slate-50 px-4 py-8 sm:py-12">
+          <div className="mx-auto w-full max-w-lg">
+            <div className="mb-6 text-center">
+              <img src="/percky-lingua-logo.webp" alt="PerckyLingua" className="mx-auto mb-3 h-14 w-auto" />
+              <h1 className="text-xl font-bold text-slate-900">Récupération du mot de passe</h1>
+              <p className="mt-1 text-sm text-slate-600">Procédure sécurisée avec validation par l’administrateur.</p>
+            </div>
+            <div className="rounded-2xl bg-white p-4 shadow-sm sm:p-6">
+              <StudentPasswordRecovery mode="public" />
+            </div>
+            <p className="mt-5 text-center text-xs text-slate-500">PerckyLingua • Lingua e Cultura Italiana</p>
+          </div>
+        </main>
+      );
+    }
+
     // Public quiz view (with or without a specific quiz id)
     if (urlParams.get('view') === 'public-quiz') {
       return (
