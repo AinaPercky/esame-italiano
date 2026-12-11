@@ -25,8 +25,9 @@ Deno.serve(async req => {
   const caller = callerData.user;
   const isAdmin = async () => {
     if (!caller) return false;
-    const { data } = await db.schema("private").from("user_roles").select("role").eq("user_id", caller.id).eq("role", "admin").maybeSingle();
-    return !!data;
+    const callerClient = createClient(url, anon, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
+    const { data, error } = await callerClient.rpc("get_current_staff_context");
+    return !error && data?.role === "admin";
   };
   try {
     const b = await req.json();
@@ -43,14 +44,14 @@ Deno.serve(async req => {
         }
       }
       if (student?.id) {
-        const { data: pending } = await db.schema("private").from("student_password_recovery_requests").select("id").eq("student_id", student.id).in("status", ["pending","approved","processing"]).gte("created_at", new Date(Date.now()-900000).toISOString()).limit(1);
-        if (!pending?.length) await db.schema("private").from("student_password_recovery_requests").insert({ student_id: student.id });
+        const { data: pending } = await db.from("student_password_recovery_requests").select("id").eq("student_id", student.id).in("status", ["pending","approved","processing"]).gte("created_at", new Date(Date.now()-900000).toISOString()).limit(1);
+        if (!pending?.length) await db.from("student_password_recovery_requests").insert({ student_id: student.id });
       }
       return reply({ message: "Si les informations correspondent à un compte, la demande a été transmise. Présentez-vous en personne pour vérifier votre identité." });
     }
     if (b.action === "list") {
       if (!(await isAdmin())) return reply({ error: "Accès réservé à l’administrateur." }, 403);
-      const { data, error } = await db.schema("private").from("student_password_recovery_requests").select("id,student_id,status,created_at,expires_at,students(first_name,last_name,student_number,email)").in("status", ["pending","approved"]).order("created_at", { ascending: false }).limit(100);
+      const { data, error } = await db.from("student_password_recovery_requests").select("id,student_id,status,created_at,expires_at,students(first_name,last_name,student_number,email)").in("status", ["pending","approved"]).order("created_at", { ascending: false }).limit(100);
       if (error) throw error;
       return reply({ requests: data || [] });
     }
@@ -58,13 +59,13 @@ Deno.serve(async req => {
       if (!(await isAdmin())) return reply({ error: "Accès réservé à l’administrateur." }, 403);
       const id = String(b.request_id || "");
       if (b.action === "reject") {
-        const { data, error } = await db.schema("private").from("student_password_recovery_requests").update({ status: "rejected", reviewed_at: new Date().toISOString(), rejection_reason: String(b.reason || "Identité non vérifiée").slice(0,300) }).eq("id",id).eq("status","pending").select("id").maybeSingle();
+        const { data, error } = await db.from("student_password_recovery_requests").update({ status: "rejected", reviewed_at: new Date().toISOString(), rejection_reason: String(b.reason || "Identité non vérifiée").slice(0,300) }).eq("id",id).eq("status","pending").select("id").maybeSingle();
         if (error) throw error;
         if (!data) return reply({ error: "Demande déjà traitée." }, 409);
         return reply({ ok: true });
       }
       const code = newCode();
-      const { data, error } = await db.schema("private").from("student_password_recovery_requests").update({ status:"approved", reviewed_at:new Date().toISOString(), approved_by:caller!.id, code_hash:await digest(code), expires_at:new Date(Date.now()+1800000).toISOString(), attempts:0 }).eq("id",id).eq("status","pending").select("id").maybeSingle();
+      const { data, error } = await db.from("student_password_recovery_requests").update({ status:"approved", reviewed_at:new Date().toISOString(), approved_by:caller!.id, code_hash:await digest(code), expires_at:new Date(Date.now()+1800000).toISOString(), attempts:0 }).eq("id",id).eq("status","pending").select("id").maybeSingle();
       if (error) throw error;
       if (!data) return reply({ error: "Demande déjà traitée." }, 409);
       return reply({ ok:true, code });
@@ -73,10 +74,10 @@ Deno.serve(async req => {
       const code = String(b.code || "").trim().toUpperCase(), password = String(b.password || "");
       if (!/^[2-9A-HJ-NP-Z]{10}$/.test(code) || password.length < 8 || password.length > 128) return reply({ error: "Code invalide ou mot de passe trop court (8 caractères minimum)." }, 400);
       const codeHash = await digest(code);
-      const { data: reqRow, error } = await db.schema("private").from("student_password_recovery_requests").select("id,student_id,attempts").eq("status","approved").eq("code_hash",codeHash).gt("expires_at",new Date().toISOString()).maybeSingle();
+      const { data: reqRow, error } = await db.from("student_password_recovery_requests").select("id,student_id,attempts").eq("status","approved").eq("code_hash",codeHash).gt("expires_at",new Date().toISOString()).maybeSingle();
       if (error) throw error;
       if (!reqRow || reqRow.attempts >= 5) return reply({ error: "Code invalide, expiré ou déjà utilisé." }, 400);
-      const { data: claimed, error: claimError } = await db.schema("private").from("student_password_recovery_requests").update({ status:"processing", attempts:reqRow.attempts+1 }).eq("id",reqRow.id).eq("status","approved").eq("code_hash",codeHash).select("id").maybeSingle();
+      const { data: claimed, error: claimError } = await db.from("student_password_recovery_requests").update({ status:"processing", attempts:reqRow.attempts+1 }).eq("id",reqRow.id).eq("status","approved").eq("code_hash",codeHash).select("id").maybeSingle();
       if (claimError) throw claimError;
       if (!claimed) return reply({ error: "Code déjà utilisé." }, 409);
       const { data: student, error: studentError } = await db.from("students").select("email").eq("id",reqRow.student_id).single();
@@ -91,7 +92,7 @@ Deno.serve(async req => {
       if (!user) throw new Error("Compte Auth étudiant introuvable.");
       const { error: updateError } = await db.auth.admin.updateUserById(user.id, { password });
       if (updateError) throw updateError;
-      await db.schema("private").from("student_password_recovery_requests").update({ status:"used", code_hash:null, consumed_at:new Date().toISOString() }).eq("id",reqRow.id).eq("status","processing");
+      await db.from("student_password_recovery_requests").update({ status:"used", code_hash:null, consumed_at:new Date().toISOString() }).eq("id",reqRow.id).eq("status","processing");
       return reply({ ok:true, message:"Mot de passe modifié. Vous pouvez maintenant vous connecter." });
     }
     return reply({ error: "Action inconnue." }, 400);
