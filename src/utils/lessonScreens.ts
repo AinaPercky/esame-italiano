@@ -10,14 +10,42 @@ const CALLOUT_TYPES = new Set(['tip', 'warning']);
 
 /**
  * Build the student-facing screen sequence without modifying lesson JSON.
- * Dialogue is introduced first, then each discovery prompt, followed by the
- * lesson material in its original relative order and one final completion screen.
+ * Dialogue or starting reading text is introduced first, then each discovery
+ * prompt, followed by the lesson material in its original relative order and
+ * one final completion screen.
  */
 export function buildScreens(lesson: Lesson): LessonScreen[] {
   const blocks = lesson.blocks || [];
-  const dialogues = blocks.filter(block => block.type === 'dialogue');
+  const hasDialogueBlock = blocks.some(block => block.type === 'dialogue');
+  const firstDiscoveryIndex = blocks.findIndex(block => block.type === 'discovery');
+  const discoverySourceIds = new Set<string>();
+
+  blocks.forEach(block => {
+    if (block.type !== 'discovery') return;
+    if (typeof block.content?.source === 'string' && block.content.source.trim()) {
+      discoverySourceIds.add(block.content.source.trim());
+    }
+    const steps: DiscoveryStep[] = Array.isArray(block.content?.steps) ? block.content.steps : [];
+    steps.forEach(step => {
+      if (typeof step?.data?.source === 'string' && step.data.source.trim()) {
+        discoverySourceIds.add(step.data.source.trim());
+      }
+    });
+  });
+
+  const isIntroBlock = (block: LessonBlock, index: number): boolean => {
+    if (block.type === 'dialogue') return true;
+    if (block.type === 'discovery' || CALLOUT_TYPES.has(block.type)) return false;
+    if (block.id && discoverySourceIds.has(block.id)) return true;
+    if (!hasDialogueBlock && block.type === 'example_list' && firstDiscoveryIndex !== -1 && index < firstDiscoveryIndex) {
+      return true;
+    }
+    return false;
+  };
+
+  const dialogues = blocks.filter((block, index) => isIntroBlock(block, index));
   const discoveries = lesson.method === 'inductive' ? blocks.filter(block => block.type === 'discovery') : [];
-  const lessonParts = blocks.filter(block => block.type !== 'dialogue' && block.type !== 'discovery' && !CALLOUT_TYPES.has(block.type));
+  const lessonParts = blocks.filter((block, index) => !isIntroBlock(block, index) && block.type !== 'discovery' && !CALLOUT_TYPES.has(block.type));
   const totalSteps = discoveries.reduce((total, block) => total + (block.content?.steps?.length || 0), 0);
 
   const screens: LessonScreen[] = [];

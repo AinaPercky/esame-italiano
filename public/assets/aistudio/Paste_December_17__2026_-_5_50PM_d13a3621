@@ -1,0 +1,1076 @@
+{
+  "slug": "imperfetto-la-mia-infanzia",
+  "type": "grammaire",
+  "level": "A2",
+  "duration_min": 35,
+  "title_it": "L’imperfetto: la mia infanzia",
+  "title_fr": "L’imparfait : mon enfance",
+  "objective": "Découvrir la formation et les usages de l’imperfetto à partir du texte « La mia infanzia ».",
+  "status": "draft",
+  "method": "inductive",
+  "sort_order": 0,
+  "access": "free",
+  "quiz_ref": null,
+  "blocks": [
+    {
+      "id": "texte-infanzia",
+      "type": "example_list",
+      "content": {
+        "examples": [
+          {
+            "it": "LA MIA INFANZIA\n\n==Era== una fredda mattina invernale, le case ==erano== coperte di neve e le strade ==erano== quasi deserte… Una macchina ==correva== verso l’ospedale, mio padre ==guidava== come un pazzo e ==suonava== il clacson mentre mia madre ==gridava==: “Fa’ presto, non ce la faccio più!”. Quella mattina sono nato io!\n==Pesavo== 3 chili, ==avevo== un ciuffo di capelli neri e non ==smettevo== di piangere. Mi hanno chiamato David come il protagonista di una serie televisiva che ==piaceva== tanto a mia mamma.\nLa mia infanzia è stata molto bella; ==ero== un bambino tranquillo, ==giocavo== con tutti e ==sorridevo== sempre.\n==Andavo== all’asilo tutti i giorni, però il fine settimana ==stavo== sempre in campagna a casa dei nonni e mi ==divertivo== tanto a giocare con gli animali: ==inseguivo== le galline, ==curavo== i pulcini e ==correvo== sempre con il mio cane Italo.\nA sei anni ho iniziato la scuola. C’==era== una maestra molto simpatica e bella. Ci ==insegnava== tante cose divertenti; insieme a lei ==giocavamo==, ==cantavamo== e ==ballavamo==.\nPosso dire che la mia infanzia è stata davvero un bel periodo!",
+            "fr": "MON ENFANCE\n\nC’était un froid matin d’hiver, les maisons étaient couvertes de neige et les rues presque désertes… Une voiture roulait vers l’hôpital, mon père conduisait comme un fou et klaxonnait pendant que ma mère criait : « Fais vite, je n’en peux plus ! ». Ce matin-là, je suis né !\nJe pesais 3 kilos, j’avais une touffe de cheveux noirs et je n’arrêtais pas de pleurer. On m’a appelé David comme le héros d’une série télé que ma maman aimait beaucoup.\nMon enfance a été très belle ; j’étais un enfant calme, je jouais avec tout le monde et je souriais toujours.\nJ’allais à la maternelle tous les jours, mais le week-end j’étais toujours à la campagne chez mes grands-parents et je m’amusais beaucoup avec les animaux : je poursuivais les poules, je soignais les poussins et je courais toujours avec mon chien Italo.\nÀ six ans, j’ai commencé l’école. Il y avait une maîtresse très sympathique et belle. Elle nous apprenait beaucoup de choses amusantes ; avec elle, nous jouions, nous chantions et nous dansions.\nJe peux dire que mon enfance a vraiment été une belle période !"
+          }
+        ]
+      }
+    },
+    {
+      "id": "vocab",
+      "type": "vocab_cards",
+      "content": {
+        "items": [
+          {
+            "it": "l’infanzia",
+            "fr": "l’enfance"
+          },
+          {
+            "it": "la neve",
+            "fr": "la neige"
+          },
+          {
+            "it": "il ciuffo",
+            "fr": "la touffe"
+          },
+          {
+            "it": "piangere",
+            "fr": "pleurer"
+          },
+          {
+            "it": "l’asilo",
+            "fr": "la maternelle"
+          },
+          {
+            "it": "la campagna",
+            "fr": "la campagne"
+          },
+          {
+            "it": "le galline",
+            "fr": "les poules"
+          },
+          {
+            "it": "i pulcini",
+            "fr": "les poussins"
+          },
+          {
+            "it": "la maestra",
+            "fr": "la maîtresse"
+          }
+        ]
+      }
+    },
+    {
+      "id": "decouverte",
+      "type": "discovery",
+      "content": {
+        "source": "texte-infanzia",
+        "steps": [
+          {
+            "id": "q1",
+            "kind": "choose",
+            "prompt": "In che stagione è nato David?",
+            "data": {
+              "options": [
+                {
+                  "text": "In inverno",
+                  "correct": true
+                },
+                {
+                  "text": "In estate",
+                  "correct": false
+                },
+                {
+                  "text": "In primavera",
+                  "correct": false
+                }
+              ]
+            },
+            "hints": [
+              "Relisez le texte."
+            ],
+            "ok": "Esatto!",
+            "ko": "Cherchez la phrase dans le texte.",
+            "insight": "La réponse est dans le texte."
+          },
+          {
+            "id": "q2",
+            "kind": "choose",
+            "prompt": "Quanto pesava appena nato?",
+            "data": {
+              "options": [
+                {
+                  "text": "2 chili",
+                  "correct": false
+                },
+                {
+                  "text": "3 chili",
+                  "correct": true
+                },
+                {
+                  "text": "4 chili",
+                  "correct": false
+                }
+              ]
+            },
+            "hints": [
+              "Relisez le texte."
+            ],
+            "ok": "Esatto!",
+            "ko": "Cherchez la phrase dans le texte.",
+            "insight": "La réponse est dans le texte."
+          },
+          {
+            "id": "q3",
+            "kind": "choose",
+            "prompt": "Perché lo hanno chiamato David?",
+            "data": {
+              "options": [
+                {
+                  "text": "Come suo nonno",
+                  "correct": false
+                },
+                {
+                  "text": "Come suo padre",
+                  "correct": false
+                },
+                {
+                  "text": "Come il protagonista di una serie televisiva",
+                  "correct": true
+                }
+              ]
+            },
+            "hints": [
+              "Relisez le texte."
+            ],
+            "ok": "Esatto!",
+            "ko": "Cherchez la phrase dans le texte.",
+            "insight": "La réponse est dans le texte."
+          },
+          {
+            "id": "q4",
+            "kind": "choose",
+            "prompt": "Com’era David da bambino?",
+            "data": {
+              "options": [
+                {
+                  "text": "Tranquillo",
+                  "correct": true
+                },
+                {
+                  "text": "Triste",
+                  "correct": false
+                },
+                {
+                  "text": "Timido",
+                  "correct": false
+                }
+              ]
+            },
+            "hints": [
+              "Relisez le texte."
+            ],
+            "ok": "Esatto!",
+            "ko": "Cherchez la phrase dans le texte.",
+            "insight": "La réponse est dans le texte."
+          },
+          {
+            "id": "q5",
+            "kind": "choose",
+            "prompt": "Dove passava il fine settimana?",
+            "data": {
+              "options": [
+                {
+                  "text": "All’asilo",
+                  "correct": false
+                },
+                {
+                  "text": "In campagna a casa dei nonni",
+                  "correct": true
+                },
+                {
+                  "text": "All’ospedale",
+                  "correct": false
+                }
+              ]
+            },
+            "hints": [
+              "Relisez le texte."
+            ],
+            "ok": "Esatto!",
+            "ko": "Cherchez la phrase dans le texte.",
+            "insight": "La réponse est dans le texte."
+          },
+          {
+            "id": "q6",
+            "kind": "choose",
+            "prompt": "Com’era la maestra?",
+            "data": {
+              "options": [
+                {
+                  "text": "Severa",
+                  "correct": false
+                },
+                {
+                  "text": "Triste",
+                  "correct": false
+                },
+                {
+                  "text": "Molto simpatica e bella",
+                  "correct": true
+                }
+              ]
+            },
+            "hints": [
+              "Relisez le texte."
+            ],
+            "ok": "Esatto!",
+            "ko": "Cherchez la phrase dans le texte.",
+            "insight": "La réponse est dans le texte."
+          },
+          {
+            "id": "verbes-1",
+            "kind": "complete_table",
+            "prompt": "Copia i verbi evidenziati, nell’ordine del testo, e scrivi l’infinito (1-5).",
+            "data": {
+              "columns": [
+                "Verbo del testo",
+                "Infinito"
+              ],
+              "rows": [
+                {
+                  "label": "1",
+                  "cells": [
+                    "Era",
+                    "essere"
+                  ],
+                  "given": [
+                    true,
+                    true
+                  ]
+                },
+                {
+                  "label": "2",
+                  "cells": [
+                    "erano",
+                    "essere"
+                  ],
+                  "given": [
+                    false,
+                    false
+                  ]
+                },
+                {
+                  "label": "3",
+                  "cells": [
+                    "erano",
+                    "essere"
+                  ],
+                  "given": [
+                    false,
+                    false
+                  ]
+                },
+                {
+                  "label": "4",
+                  "cells": [
+                    "correva",
+                    "correre"
+                  ],
+                  "given": [
+                    false,
+                    false
+                  ]
+                },
+                {
+                  "label": "5",
+                  "cells": [
+                    "guidava",
+                    "guidare"
+                  ],
+                  "given": [
+                    false,
+                    false
+                  ]
+                }
+              ]
+            },
+            "hints": [
+              "Suivez les mots en couleur dans l’ordre."
+            ],
+            "ok": "Tableau complété.",
+            "ko": "Vérifiez l’ordre et l’infinitif.",
+            "insight": "Chaque verbe conjugué a un infinitif."
+          },
+          {
+            "id": "verbes-2",
+            "kind": "complete_table",
+            "prompt": "Copia i verbi evidenziati, nell’ordine del testo, e scrivi l’infinito (6-10).",
+            "data": {
+              "columns": [
+                "Verbo del testo",
+                "Infinito"
+              ],
+              "rows": [
+                {
+                  "label": "6",
+                  "cells": [
+                    "suonava",
+                    "suonare"
+                  ],
+                  "given": [
+                    false,
+                    false
+                  ]
+                },
+                {
+                  "label": "7",
+                  "cells": [
+                    "gridava",
+                    "gridare"
+                  ],
+                  "given": [
+                    false,
+                    false
+                  ]
+                },
+                {
+                  "label": "8",
+                  "cells": [
+                    "pesavo",
+                    "pesare"
+                  ],
+                  "given": [
+                    false,
+                    false
+                  ]
+                },
+                {
+                  "label": "9",
+                  "cells": [
+                    "avevo",
+                    "avere"
+                  ],
+                  "given": [
+                    false,
+                    false
+                  ]
+                },
+                {
+                  "label": "10",
+                  "cells": [
+                    "smettevo",
+                    "smettere"
+                  ],
+                  "given": [
+                    false,
+                    false
+                  ]
+                }
+              ]
+            },
+            "hints": [
+              "Suivez les mots en couleur dans l’ordre."
+            ],
+            "ok": "Tableau complété.",
+            "ko": "Vérifiez l’ordre et l’infinitif.",
+            "insight": "Chaque verbe conjugué a un infinitif."
+          },
+          {
+            "id": "verbes-3",
+            "kind": "complete_table",
+            "prompt": "Copia i verbi evidenziati, nell’ordine del testo, e scrivi l’infinito (11-15).",
+            "data": {
+              "columns": [
+                "Verbo del testo",
+                "Infinito"
+              ],
+              "rows": [
+                {
+                  "label": "11",
+                  "cells": [
+                    "piaceva",
+                    "piacere"
+                  ],
+                  "given": [
+                    false,
+                    false
+                  ]
+                },
+                {
+                  "label": "12",
+                  "cells": [
+                    "ero",
+                    "essere"
+                  ],
+                  "given": [
+                    false,
+                    false
+                  ]
+                },
+                {
+                  "label": "13",
+                  "cells": [
+                    "giocavo",
+                    "giocare"
+                  ],
+                  "given": [
+                    false,
+                    false
+                  ]
+                },
+                {
+                  "label": "14",
+                  "cells": [
+                    "sorridevo",
+                    "sorridere"
+                  ],
+                  "given": [
+                    false,
+                    false
+                  ]
+                },
+                {
+                  "label": "15",
+                  "cells": [
+                    "andavo",
+                    "andare"
+                  ],
+                  "given": [
+                    false,
+                    false
+                  ]
+                }
+              ]
+            },
+            "hints": [
+              "Suivez les mots en couleur dans l’ordre."
+            ],
+            "ok": "Tableau complété.",
+            "ko": "Vérifiez l’ordre et l’infinitif.",
+            "insight": "Chaque verbe conjugué a un infinitif."
+          },
+          {
+            "id": "verbes-4",
+            "kind": "complete_table",
+            "prompt": "Copia i verbi evidenziati, nell’ordine del testo, e scrivi l’infinito (16-20).",
+            "data": {
+              "columns": [
+                "Verbo del testo",
+                "Infinito"
+              ],
+              "rows": [
+                {
+                  "label": "16",
+                  "cells": [
+                    "stavo",
+                    "stare"
+                  ],
+                  "given": [
+                    false,
+                    false
+                  ]
+                },
+                {
+                  "label": "17",
+                  "cells": [
+                    "divertivo",
+                    "divertirsi"
+                  ],
+                  "given": [
+                    false,
+                    false
+                  ]
+                },
+                {
+                  "label": "18",
+                  "cells": [
+                    "inseguivo",
+                    "inseguire"
+                  ],
+                  "given": [
+                    false,
+                    false
+                  ]
+                },
+                {
+                  "label": "19",
+                  "cells": [
+                    "curavo",
+                    "curare"
+                  ],
+                  "given": [
+                    false,
+                    false
+                  ]
+                },
+                {
+                  "label": "20",
+                  "cells": [
+                    "correvo",
+                    "correre"
+                  ],
+                  "given": [
+                    false,
+                    false
+                  ]
+                }
+              ]
+            },
+            "hints": [
+              "Suivez les mots en couleur dans l’ordre."
+            ],
+            "ok": "Tableau complété.",
+            "ko": "Vérifiez l’ordre et l’infinitif.",
+            "insight": "Chaque verbe conjugué a un infinitif."
+          },
+          {
+            "id": "verbes-5",
+            "kind": "complete_table",
+            "prompt": "Copia i verbi evidenziati, nell’ordine del testo, e scrivi l’infinito (21-25).",
+            "data": {
+              "columns": [
+                "Verbo del testo",
+                "Infinito"
+              ],
+              "rows": [
+                {
+                  "label": "21",
+                  "cells": [
+                    "era",
+                    "essere"
+                  ],
+                  "given": [
+                    false,
+                    false
+                  ]
+                },
+                {
+                  "label": "22",
+                  "cells": [
+                    "insegnava",
+                    "insegnare"
+                  ],
+                  "given": [
+                    false,
+                    false
+                  ]
+                },
+                {
+                  "label": "23",
+                  "cells": [
+                    "giocavamo",
+                    "giocare"
+                  ],
+                  "given": [
+                    false,
+                    false
+                  ]
+                },
+                {
+                  "label": "24",
+                  "cells": [
+                    "cantavamo",
+                    "cantare"
+                  ],
+                  "given": [
+                    false,
+                    false
+                  ]
+                },
+                {
+                  "label": "25",
+                  "cells": [
+                    "ballavamo",
+                    "ballare"
+                  ],
+                  "given": [
+                    false,
+                    false
+                  ]
+                }
+              ]
+            },
+            "hints": [
+              "Suivez les mots en couleur dans l’ordre."
+            ],
+            "ok": "Tableau complété.",
+            "ko": "Vérifiez l’ordre et l’infinitif.",
+            "insight": "Chaque verbe conjugué a un infinitif."
+          },
+          {
+            "id": "desinences",
+            "kind": "choose",
+            "prompt": "Pesavo, avevo, giocavo : quelle est la fin commune ?",
+            "data": {
+              "options": [
+                {
+                  "text": "-va",
+                  "correct": false
+                },
+                {
+                  "text": "-vo",
+                  "correct": true
+                },
+                {
+                  "text": "-vano",
+                  "correct": false
+                }
+              ]
+            },
+            "hints": [
+              "Regardez les deux dernières lettres."
+            ],
+            "ok": "Oui.",
+            "ko": "Comparez les trois verbes.",
+            "insight": "Ces trois verbes parlent de « io »."
+          },
+          {
+            "id": "formation",
+            "kind": "build_formula",
+            "prompt": "Observez « giocare → giocavo ». Comment se forme ce temps ?",
+            "data": {
+              "formula_block": "formule",
+              "formula_index": 0,
+              "options": [
+                {
+                  "text": "Infinitif entier + terminaison",
+                  "correct": false
+                },
+                {
+                  "text": "Avere + participe passé",
+                  "correct": false
+                },
+                {
+                  "text": "Infinitif sans -re + terminaison",
+                  "correct": true
+                }
+              ],
+              "correct_answer": "Infinitif sans -re + terminaison"
+            },
+            "hints": [
+              "Qu’est-ce qui disparaît de l’infinitif ?"
+            ],
+            "ok": "Exact.",
+            "ko": "Comparez les deux mots.",
+            "insight": "On enlève -re."
+          },
+          {
+            "id": "description",
+            "kind": "choose",
+            "prompt": "« Era una fredda mattina invernale » sert à :",
+            "data": {
+              "options": [
+                {
+                  "text": "Décrire",
+                  "correct": true
+                },
+                {
+                  "text": "Parler d’une habitude",
+                  "correct": false
+                },
+                {
+                  "text": "Raconter une action terminée",
+                  "correct": false
+                }
+              ]
+            },
+            "hints": [
+              "Comment était la matinée ?"
+            ],
+            "ok": "Oui.",
+            "ko": "La phrase dit comment c’était.",
+            "insight": "Ce temps sert à décrire."
+          },
+          {
+            "id": "habitude",
+            "kind": "choose",
+            "prompt": "« Andavo all’asilo tutti i giorni » exprime :",
+            "data": {
+              "options": [
+                {
+                  "text": "Une action faite une seule fois",
+                  "correct": false
+                },
+                {
+                  "text": "Une action habituelle",
+                  "correct": true
+                },
+                {
+                  "text": "Un ordre",
+                  "correct": false
+                }
+              ]
+            },
+            "hints": [
+              "Regardez « tutti i giorni »."
+            ],
+            "ok": "Oui.",
+            "ko": "L’action se répète.",
+            "insight": "Ce temps exprime l’habitude."
+          },
+          {
+            "id": "simultane",
+            "kind": "choose",
+            "prompt": "« Mio padre suonava il clacson mentre mia madre gridava » : les actions sont :",
+            "data": {
+              "options": [
+                {
+                  "text": "L’une après l’autre",
+                  "correct": false
+                },
+                {
+                  "text": "Futures",
+                  "correct": false
+                },
+                {
+                  "text": "Contemporaines",
+                  "correct": true
+                }
+              ]
+            },
+            "hints": [
+              "Regardez « mentre »."
+            ],
+            "ok": "Oui.",
+            "ko": "« Mentre » = pendant que.",
+            "insight": "Deux actions ont lieu en même temps."
+          },
+          {
+            "id": "toi-1",
+            "kind": "free_text",
+            "prompt": "In che stagione sei nato?",
+            "data": {},
+            "hints": [
+              "Répondez en italien."
+            ],
+            "ok": "Grazie!",
+            "ko": "Écrivez votre réponse.",
+            "insight": "Vous parlez de vos souvenirs."
+          },
+          {
+            "id": "toi-2",
+            "kind": "free_text",
+            "prompt": "Quanto pesavi appena nato?",
+            "data": {},
+            "hints": [
+              "Répondez en italien."
+            ],
+            "ok": "Grazie!",
+            "ko": "Écrivez votre réponse.",
+            "insight": "Vous parlez de vos souvenirs."
+          },
+          {
+            "id": "toi-3",
+            "kind": "free_text",
+            "prompt": "Perché ti hanno chiamato così?",
+            "data": {},
+            "hints": [
+              "Répondez en italien."
+            ],
+            "ok": "Grazie!",
+            "ko": "Écrivez votre réponse.",
+            "insight": "Vous parlez de vos souvenirs."
+          },
+          {
+            "id": "toi-4",
+            "kind": "free_text",
+            "prompt": "Com’eri da bambino?",
+            "data": {},
+            "hints": [
+              "Répondez en italien."
+            ],
+            "ok": "Grazie!",
+            "ko": "Écrivez votre réponse.",
+            "insight": "Vous parlez de vos souvenirs."
+          },
+          {
+            "id": "toi-5",
+            "kind": "free_text",
+            "prompt": "Dove passavi il fine settimana?",
+            "data": {},
+            "hints": [
+              "Répondez en italien."
+            ],
+            "ok": "Grazie!",
+            "ko": "Écrivez votre réponse.",
+            "insight": "Vous parlez de vos souvenirs."
+          },
+          {
+            "id": "toi-6",
+            "kind": "free_text",
+            "prompt": "Com’era la tua maestra?",
+            "data": {},
+            "hints": [
+              "Répondez en italien."
+            ],
+            "ok": "Grazie!",
+            "ko": "Écrivez votre réponse.",
+            "insight": "Vous parlez de vos souvenirs."
+          }
+        ]
+      }
+    },
+    {
+      "id": "formule",
+      "type": "formula",
+      "content": {
+        "title": "Imperfetto regolare",
+        "formulas": [
+          {
+            "label": "Formation",
+            "parts": [
+              {
+                "text": "infinitif sans -re",
+                "kind": "slot"
+              },
+              {
+                "text": "+",
+                "kind": "operator"
+              },
+              {
+                "text": "-vo, -vi, -va, -vamo, -vate, -vano",
+                "kind": "fixed"
+              }
+            ],
+            "examples": [
+              {
+                "it": "parlare → parlavo",
+                "fr": "parler → je parlais"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "reguliers",
+      "type": "rules_table",
+      "content": {
+        "title": "Imperfetto regolare",
+        "label": "Pronomi",
+        "columns": [
+          "parlare",
+          "leggere",
+          "dormire"
+        ],
+        "rows": [
+          {
+            "label": "io",
+            "cells": [
+              "parlavo",
+              "leggevo",
+              "dormivo"
+            ]
+          },
+          {
+            "label": "tu",
+            "cells": [
+              "parlavi",
+              "leggevi",
+              "dormivi"
+            ]
+          },
+          {
+            "label": "lui / lei",
+            "cells": [
+              "parlava",
+              "leggeva",
+              "dormiva"
+            ]
+          },
+          {
+            "label": "noi",
+            "cells": [
+              "parlavamo",
+              "leggevamo",
+              "dormivamo"
+            ]
+          },
+          {
+            "label": "voi",
+            "cells": [
+              "parlavate",
+              "leggevate",
+              "dormivate"
+            ]
+          },
+          {
+            "label": "loro",
+            "cells": [
+              "parlavano",
+              "leggevano",
+              "dormivano"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "irreguliers",
+      "type": "rules_table",
+      "content": {
+        "title": "Imperfetto non regolare",
+        "label": "Pronomi",
+        "columns": [
+          "essere",
+          "fare",
+          "bere",
+          "dire"
+        ],
+        "rows": [
+          {
+            "label": "io",
+            "cells": [
+              "ero",
+              "facevo",
+              "bevevo",
+              "dicevo"
+            ]
+          },
+          {
+            "label": "tu",
+            "cells": [
+              "eri",
+              "facevi",
+              "bevevi",
+              "dicevi"
+            ]
+          },
+          {
+            "label": "lui / lei",
+            "cells": [
+              "era",
+              "faceva",
+              "beveva",
+              "diceva"
+            ]
+          },
+          {
+            "label": "noi",
+            "cells": [
+              "eravamo",
+              "facevamo",
+              "bevevamo",
+              "dicevamo"
+            ]
+          },
+          {
+            "label": "voi",
+            "cells": [
+              "eravate",
+              "facevate",
+              "bevevate",
+              "dicevate"
+            ]
+          },
+          {
+            "label": "loro",
+            "cells": [
+              "erano",
+              "facevano",
+              "bevevano",
+              "dicevano"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "usages",
+      "type": "rule_cards",
+      "content": {
+        "cards": [
+          {
+            "title": "Descriptions",
+            "text": "Décrire des actions, des choses, des personnes et des états d’âme passés.",
+            "examples": [
+              {
+                "it": "La maestra era molto simpatica e bella: aveva i capelli lunghi e biondi.",
+                "fr": "La maîtresse était très sympathique et belle : elle avait de longs cheveux blonds."
+              }
+            ]
+          },
+          {
+            "title": "Actions répétées ou habituelles",
+            "text": "Parler d’actions répétées ou habituelles dans le passé.",
+            "examples": [
+              {
+                "it": "Giocavo sempre con la palla o con i soldatini.",
+                "fr": "Je jouais toujours avec le ballon ou les petits soldats."
+              }
+            ]
+          },
+          {
+            "title": "Actions contemporaines",
+            "text": "Deux ou plusieurs actions passées en même temps.",
+            "examples": [
+              {
+                "it": "Mentre mia nonna cucinava, io giocavo con gli animali.",
+                "fr": "Pendant que ma grand-mère cuisinait, je jouais avec les animaux."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "differences",
+      "type": "rules_table",
+      "content": {
+        "title": "Imperfetto e passato prossimo",
+        "label": "Emploi",
+        "columns": [
+          "Imperfetto",
+          "Passato prossimo"
+        ],
+        "rows": [
+          {
+            "label": "Durée",
+            "cells": [
+              "Action continue, répétée, non terminée : Andavo all’asilo tutti i giorni.",
+              "Action momentanée, finie : Sono andato all’asilo per due anni."
+            ]
+          },
+          {
+            "label": "Plusieurs actions",
+            "cells": [
+              "En même temps : Ieri sera mentre preparavo la cena ascoltavo la radio a tutto volume e cantavo.",
+              "L’une après l’autre : Ieri sera ho preparato la cena, dopo ho ascoltato la radio a tutto volume e poi ho cantato."
+            ]
+          },
+          {
+            "label": "Action longue et brève",
+            "cells": [
+              "La plus longue : Camminavo sulla spiaggia…",
+              "La plus brève : …quando ho visto una stella cadente."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "recap",
+      "type": "recap",
+      "content": {
+        "bullets": [
+          "Formation : infinitif sans -re + -vo, -vi, -va, -vamo, -vate, -vano.",
+          "Usages : descriptions, habitudes, actions contemporaines.",
+          "Irréguliers : essere, fare, bere, dire."
+        ],
+        "model": {
+          "it": "Andavo all’asilo tutti i giorni.",
+          "fr": "J’allais à la maternelle tous les jours."
+        }
+      }
+    }
+  ]
+}

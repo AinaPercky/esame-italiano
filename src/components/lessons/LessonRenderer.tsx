@@ -146,6 +146,34 @@ const DialogueBlock: React.FC<{ content: any; showTranslation?: boolean }> = ({ 
   </section>
 );
 
+const ExampleListBlock: React.FC<{ content: any; showTranslation?: boolean }> = ({ content, showTranslation = true }) => (
+  <div className="lesson-example-list">
+    {(content.examples || []).map((e: any, i: number) => {
+      const textIt = String(e.it || '');
+      const isPassage = textIt.includes('\n');
+      return (
+        <button
+          className={isPassage ? 'lesson-example lesson-example-passage' : 'lesson-example'}
+          type="button"
+          key={i}
+          onClick={() => speak(textIt)}
+          aria-label={isPassage ? `Écouter : ${cleanLessonSpeechText(textIt)}` : undefined}
+        >
+          {isPassage ? (
+            <span className="lesson-example-it lesson-example-it-passage">
+              <RichText text={textIt} revealHighlights />
+            </span>
+          ) : (
+            <b><RichText text={textIt} revealHighlights /></b>
+          )}
+          {showTranslation && e.fr && <small>{e.fr}</small>}
+          {isPassage && <span className="lesson-audio" aria-hidden="true"><Volume2 size={18} /></span>}
+        </button>
+      );
+    })}
+  </div>
+);
+
 interface DiscoveryState {
   completed: string[];
   hints: Record<string, number>;
@@ -181,7 +209,7 @@ function Block({ block, discovery, onDiscovery, allBlocks, guidedComplete, revea
   if (block.type === 'vocab_cards') return <div className="lesson-card-grid">{(c.items || []).map((x: any, i: number) => <button type="button" className="lesson-vocab-card" key={i} onClick={() => speak(x.it)}><b><RichText text={x.it} revealHighlights /></b><small>{x.fr}</small><span className="lesson-audio" aria-hidden="true"><Volume2 size={18} /></span></button>)}</div>;
   if (block.type === 'rules_table') return <section className="lesson-table-section">{c.title && <h3>{c.title}</h3>}<div className="lesson-table-wrap"><table className="lesson-table"><thead><tr><th>{c.label || ''}</th>{(c.columns || []).map((x: string) => <th key={x}>{x}</th>)}</tr></thead><tbody>{(c.rows || []).map((row: any, i: number) => <tr key={i}><th>{row.label}</th>{(row.cells || []).map((cell: string, j: number) => <td key={j}><button type="button" onClick={() => speak(cell)}>{cell}</button></td>)}</tr>)}</tbody></table></div></section>;
   if (block.type === 'rule_cards') return <div className="lesson-card-grid">{(c.cards || []).map((card: any, i: number) => <article className="lesson-rule-card" key={i}><h4>{card.title}</h4><p><RichText text={card.text} revealHighlights /></p>{(card.examples || []).map((e: any, j: number) => <button className="lesson-example" type="button" key={j} onClick={() => speak(e.it)}><b><RichText text={e.it} revealHighlights /></b><small>{e.fr}</small></button>)}</article>)}</div>;
-  if (block.type === 'example_list') return <div className="lesson-example-list">{(c.examples || []).map((e: any, i: number) => <button className="lesson-example" type="button" key={i} onClick={() => speak(e.it)}><b><RichText text={e.it} revealHighlights /></b><small>{e.fr}</small></button>)}</div>;
+  if (block.type === 'example_list') return <ExampleListBlock content={c} />;
   if (block.type === 'steps_text') return <ol className="lesson-steps">{(c.steps || []).map((x: any, i: number) => <li key={i}><strong>{x.title}</strong><button type="button" onClick={() => speak(x.it)}><RichText text={x.it} revealHighlights /></button><small>{x.fr}</small></li>)}</ol>;
   if (block.type === 'key_value_list') return <dl className="lesson-key-values">{(c.rows || []).map((x: any, i: number) => <React.Fragment key={i}><dt>{x.key}</dt><dd><RichText text={x.it} revealHighlights />{x.fr && <small>{x.fr}</small>}</dd></React.Fragment>)}</dl>;
   if (block.type === 'chips') return <div className="lesson-chips">{(c.items || []).map((x: any, i: number) => <button type="button" key={i} onClick={() => speak(x.it)}><b><RichText text={x.it} revealHighlights /></b><small>{x.fr}</small></button>)}</div>;
@@ -551,7 +579,9 @@ const DiscoveryBlock: React.FC<{ content: any; discovery: DiscoveryState; onDisc
   const targets: string[] = (step.data?.targets || []).map((target: string) => normalizeLessonAnswer(target));
   const sourceLines = sourceBlock?.type === 'dialogue'
     ? (sourceBlock.content?.lines || []).map((line: any) => ({ speaker: line.speaker, text: line.it }))
-    : step.data?.text ? [{ speaker: '', text: step.data.text }] : [];
+    : sourceBlock?.type === 'example_list'
+      ? (sourceBlock.content?.examples || []).map((example: any) => ({ speaker: '', text: example.it }))
+      : step.data?.text ? [{ speaker: '', text: step.data.text }] : [];
   const formulaBlock = step.data?.formula_block ? allBlocks.find(block => block.id === step.data.formula_block) : undefined;
   const formula = formulaBlock?.content?.formulas?.[Number(step.data?.formula_index) || 0];
   const formulaPieces: string[] = (step.data?.pieces || formula?.parts?.map((part: any) => part.text) || ['préposition', '+', 'article défini', '→', 'forme collée']).map((piece: any) => typeof piece === 'string' ? piece : piece.text);
@@ -675,9 +705,12 @@ type StepScreen = Extract<LessonScreen, { kind: 'step' }>;
 
 const LessonDialogueReviewModal: React.FC<{
   blocks: LessonBlock[];
+  kind?: 'dialogue' | 'text';
   onClose: () => void;
-}> = ({ blocks, onClose }) => {
+}> = ({ blocks, kind, onClose }) => {
   const titleId = useId();
+  const resolvedKind = kind || (blocks.some(block => block.type === 'dialogue') ? 'dialogue' : 'text');
+  const isDialogue = resolvedKind === 'dialogue';
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
@@ -698,27 +731,29 @@ const LessonDialogueReviewModal: React.FC<{
         <header className="lesson-review-header">
           <div className="lesson-review-title-wrap">
             <span className="lesson-review-icon" aria-hidden="true">
-              <MessageCircle size={18} />
+              {isDialogue ? <MessageCircle size={18} /> : <BookOpen size={18} />}
             </span>
             <div>
-              <h2 id={titleId}>Dialogue de la leçon</h2>
-              <p>Touchez une réplique pour l’écouter en italien</p>
+              <h2 id={titleId}>{isDialogue ? 'Dialogue de la leçon' : 'Texte de la leçon'}</h2>
+              <p>{isDialogue ? 'Touchez une réplique pour l’écouter en italien' : 'Touchez le texte pour l’écouter en italien'}</p>
             </div>
           </div>
-          <button type="button" className="lesson-review-close" onClick={onClose} aria-label="Fermer le dialogue">
+          <button type="button" className="lesson-review-close" onClick={onClose} aria-label={isDialogue ? 'Fermer le dialogue' : 'Fermer le texte'}>
             <X size={18} />
           </button>
         </header>
 
         <div className="lesson-review-body">
           {blocks.map((block, index) => (
-            <DialogueBlock key={block.id || `review-dialogue-${index}`} content={block.content || {}} showTranslation={false} />
+            block.type === 'example_list'
+              ? <ExampleListBlock key={block.id || `review-text-${index}`} content={block.content || {}} showTranslation={false} />
+              : <DialogueBlock key={block.id || `review-dialogue-${index}`} content={block.content || {}} showTranslation={false} />
           ))}
         </div>
 
         <footer className="lesson-review-footer">
           <button type="button" className="lesson-review-done-btn" onClick={onClose}>
-            Fermer le dialogue
+            {isDialogue ? 'Fermer le dialogue' : 'Fermer le texte'}
           </button>
         </footer>
       </section>
@@ -732,16 +767,19 @@ const LessonQuestionScreen: React.FC<{
   completed: boolean;
   verifySignal: number;
   hasReviewDialogue: boolean;
+  reviewKind?: 'dialogue' | 'text';
   dialogueReviewOpen: boolean;
   onOpenDialogueReview: () => void;
   onResult: (correct: boolean, answer: unknown, feedback: string, insight?: string) => void;
-}> = ({ screen, allBlocks, completed, verifySignal, hasReviewDialogue, dialogueReviewOpen, onOpenDialogueReview, onResult }) => {
+}> = ({ screen, allBlocks, completed, verifySignal, hasReviewDialogue, reviewKind = 'dialogue', dialogueReviewOpen, onOpenDialogueReview, onResult }) => {
   const { step, block, stepIndex, total } = screen;
   const sourceId = block.content?.source || step.data?.source;
   const sourceBlock = sourceId ? allBlocks.find(candidate => candidate.id === sourceId) : undefined;
   const sourceLines = sourceBlock?.type === 'dialogue'
     ? (sourceBlock.content?.lines || []).map((line: any) => ({ speaker: line.speaker, text: line.it }))
-    : step.data?.text ? [{ speaker: '', text: step.data.text }] : [];
+    : sourceBlock?.type === 'example_list'
+      ? (sourceBlock.content?.examples || []).map((example: any) => ({ speaker: '', text: example.it }))
+      : step.data?.text ? [{ speaker: '', text: step.data.text }] : [];
   const formulaBlock = step.data?.formula_block ? allBlocks.find(candidate => candidate.id === step.data.formula_block) : undefined;
   const formula = formulaBlock?.content?.formulas?.[Number(step.data?.formula_index) || 0];
   const formulaText = (step.data?.pieces || formula?.parts?.map((part: any) => part.text) || []).map((part: any) => typeof part === 'string' ? part : part?.text).join(' ');
@@ -794,8 +832,8 @@ const LessonQuestionScreen: React.FC<{
           aria-haspopup="dialog"
           aria-expanded={dialogueReviewOpen}
         >
-          <MessageCircle size={15} aria-hidden="true" />
-          <span>Revoir le dialogue</span>
+          {reviewKind === 'dialogue' ? <MessageCircle size={15} aria-hidden="true" /> : <BookOpen size={15} aria-hidden="true" />}
+          <span>{reviewKind === 'dialogue' ? 'Revoir le dialogue' : 'Revoir le texte'}</span>
         </button>
       )}
     </div>
@@ -957,19 +995,33 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({ lesson, progress, av
     return Boolean(source && (source.content?.steps || []).some((step: DiscoveryStep) => step.kind === 'highlight' && (discovery.completed.includes(step.id) || discovery.revealed.includes(step.id))));
   };
 
+  const introScreens = useMemo(
+    () => screens.filter((candidate): candidate is Extract<LessonScreen, { kind: 'dialogue' }> => candidate.kind === 'dialogue'),
+    [screens]
+  );
+  const introPhaseLabel = introScreens.length > 0 && introScreens.every(item => item.block.type !== 'dialogue')
+    ? 'Texte'
+    : 'Dialogue';
+
   const currentQuestionDialogueBlocks = useMemo(() => {
     if (screen?.kind !== 'step') return [];
     const sourceId = screen.block.content?.source || screen.step.data?.source;
     const sourceBlock = sourceId ? allBlocks.find(candidate => candidate.id === sourceId) : undefined;
-    return sourceBlock?.type === 'dialogue'
-      ? [sourceBlock]
-      : allBlocks.filter(candidate => candidate.type === 'dialogue');
-  }, [allBlocks, screen]);
+    if (sourceBlock && (sourceBlock.type === 'dialogue' || sourceBlock.type === 'example_list')) {
+      return [sourceBlock];
+    }
+    const dialogueBlocks = allBlocks.filter(candidate => candidate.type === 'dialogue');
+    return dialogueBlocks.length > 0 ? dialogueBlocks : introScreens.map(item => item.block);
+  }, [allBlocks, introScreens, screen]);
+
+  const currentReviewKind: 'dialogue' | 'text' = currentQuestionDialogueBlocks.some(candidate => candidate.type === 'dialogue')
+    ? 'dialogue'
+    : 'text';
 
   const renderExtraBlocks = (extras: LessonBlock[]) => extras.map((extra, index) => <Block key={extra.id || `extra-${index}`} block={extra} discovery={discovery} onDiscovery={() => undefined} allBlocks={allBlocks} guidedComplete={true} />);
   const renderScreen = (current: LessonScreen) => {
     if (current.kind === 'dialogue') return <><Block block={current.block} discovery={discovery} onDiscovery={() => undefined} allBlocks={allBlocks} guidedComplete={true} revealHighlights={highlightsRevealedFor(current.block)} />{renderExtraBlocks(current.extras)}</>;
-    if (current.kind === 'step') return <LessonQuestionScreen key={current.step.id} screen={current} allBlocks={allBlocks} completed={discovery.completed.includes(current.step.id)} verifySignal={verifySignal} hasReviewDialogue={currentQuestionDialogueBlocks.length > 0} dialogueReviewOpen={dialogueReviewOpen} onOpenDialogueReview={() => setDialogueReviewOpen(true)} onResult={(correct, answer) => handleStepResult(current, correct, answer)} />;
+    if (current.kind === 'step') return <LessonQuestionScreen key={current.step.id} screen={current} allBlocks={allBlocks} completed={discovery.completed.includes(current.step.id)} verifySignal={verifySignal} hasReviewDialogue={currentQuestionDialogueBlocks.length > 0} reviewKind={currentReviewKind} dialogueReviewOpen={dialogueReviewOpen} onOpenDialogueReview={() => setDialogueReviewOpen(true)} onResult={(correct, answer) => handleStepResult(current, correct, answer)} />;
     if (current.kind === 'part') return <><Block block={current.block} discovery={discovery} onDiscovery={() => undefined} allBlocks={allBlocks} guidedComplete={true} revealHighlights={current.block.type === 'dialogue' && highlightsRevealedFor(current.block)} />{renderExtraBlocks(current.extras)}</>;
     return <section className="lesson-player-done"><span className="lesson-player-done-mark"><Check size={30} /></span><p className="lesson-player-kicker">Parcours terminé</p><h1>Ottimo lavoro!</h1><p>Vous avez parcouru cette leçon. Vous pouvez maintenant relire le cours sans refaire le guide.</p>
       <div className="lesson-player-completion-actions">
@@ -1005,7 +1057,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({ lesson, progress, av
       <header className="lesson-player-header">
         {showClose && <button type="button" className="lesson-player-close" onClick={onExit} aria-label="Fermer la leçon"><X size={21} /></button>}
         <nav className="lesson-player-segments" aria-label="Progression de la leçon">
-          {phaseOrder.map((phase, index) => <div key={phase} className={`lesson-player-segment ${index <= activePhaseIndex ? 'active' : ''} ${phase === activeSegment ? 'current' : ''}`}><span /><small>{phase === 'dialogue' ? 'Dialogue' : phase === 'discovery' ? 'Découverte' : 'Leçon'}</small></div>)}
+          {phaseOrder.map((phase, index) => <div key={phase} className={`lesson-player-segment ${index <= activePhaseIndex ? 'active' : ''} ${phase === activeSegment ? 'current' : ''}`}><span /><small>{phase === 'dialogue' ? introPhaseLabel : phase === 'discovery' ? 'Découverte' : 'Leçon'}</small></div>)}
         </nav>
       </header>
       {canRedo && <button type="button" className="lesson-player-redo" onClick={restartGuidedFromBeginning}><RotateCcw size={14} /> Reprendre le parcours guidé depuis le début</button>}
@@ -1023,7 +1075,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({ lesson, progress, av
       </footer>
     </div>
     {dialogueReviewOpen && currentQuestionDialogueBlocks.length > 0 && (
-      <LessonDialogueReviewModal blocks={currentQuestionDialogueBlocks} onClose={() => setDialogueReviewOpen(false)} />
+      <LessonDialogueReviewModal blocks={currentQuestionDialogueBlocks} kind={currentReviewKind} onClose={() => setDialogueReviewOpen(false)} />
     )}
   </div>;
 };

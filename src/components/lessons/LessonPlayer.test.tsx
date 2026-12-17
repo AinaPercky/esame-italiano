@@ -327,3 +327,66 @@ test('l’ouverture de Revoir le dialogue affiche uniquement le dialogue italien
   assert.ok(html.indexOf('lesson-review-backdrop') > html.indexOf('lesson-player-actionbar'));
 });
 
+test('une leçon commençant par un texte (example_list) l’affiche à l’ouverture et adapte le stepper et le bouton Revoir le texte', () => {
+  const textLesson: Lesson = {
+    ...lesson,
+    id: 'lesson-text-intro',
+    slug: 'imperfetto-la-mia-infanzia',
+    blocks: [
+      {
+        id: 'texte-infanzia',
+        type: 'example_list',
+        content: {
+          examples: [{
+            it: 'LA MIA INFANZIA\n\n==Era== una fredda mattina invernale.',
+            fr: 'MON ENFANCE — C’était un froid matin d’hiver.'
+          }]
+        }
+      },
+      { id: 'vocab', type: 'vocab_cards', content: { items: [{ it: 'la mattina', fr: 'le matin' }] } },
+      {
+        id: 'decouverte',
+        type: 'discovery',
+        content: {
+          source: 'texte-infanzia',
+          steps: [{
+            id: 'q1',
+            kind: 'choose',
+            prompt: 'Quel mot exprime le temps du récit ?',
+            data: { options: [{ text: 'Era', correct: true }, { text: 'fredda', correct: false }] }
+          }]
+        }
+      }
+    ]
+  };
+
+  const screen0Html = renderToStaticMarkup(React.createElement(LessonPlayer, {
+    lesson: textLesson,
+    progress: { user_id: 'student-1', lesson_id: textLesson.id, status: 'started', discovery_state: { screen: 0 }, updated_at: '' }
+  }));
+  assert.match(screen0Html, /lesson-example-passage/);
+  assert.match(screen0Html, /LA MIA INFANZIA/);
+  assert.match(screen0Html, /<span class="lesson-word lesson-word-yellow">Era<\/span>/);
+  assert.match(screen0Html, /<small>Texte<\/small>/);
+  assert.doesNotMatch(screen0Html, /<small>Dialogue<\/small>|lesson-player-question|lesson-discovery/);
+
+  const screen1Html = renderToStaticMarkup(React.createElement(LessonPlayer, {
+    lesson: textLesson,
+    progress: { user_id: 'student-1', lesson_id: textLesson.id, status: 'started', discovery_state: { screen: 1 }, updated_at: '' }
+  }));
+  assert.match(screen1Html, /lesson-player-review-btn/);
+  assert.match(screen1Html, /Revoir le texte/);
+  assert.doesNotMatch(screen1Html, /Revoir le dialogue|lesson-review-modal/);
+
+  const reviewOpenHtml = renderToStaticMarkup(React.createElement(LessonPlayer, {
+    lesson: textLesson,
+    defaultDialogueReviewOpen: true,
+    progress: { user_id: 'student-1', lesson_id: textLesson.id, status: 'started', discovery_state: { screen: 1 }, updated_at: '' }
+  }));
+  assert.match(reviewOpenHtml, /lesson-review-modal/);
+  assert.match(reviewOpenHtml, /Texte de la leçon/);
+  assert.match(reviewOpenHtml, /Fermer le texte/);
+  assert.match(reviewOpenHtml, /LA MIA INFANZIA/);
+  assert.doesNotMatch(reviewOpenHtml, /MON ENFANCE/);
+});
+

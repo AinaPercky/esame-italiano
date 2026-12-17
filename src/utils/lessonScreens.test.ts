@@ -89,3 +89,43 @@ test('en mode direct, le dialogue précède les règles sans écran de découver
   assert.deepEqual(screens.map(screen => screen.kind), ['dialogue', 'part', 'part', 'done']);
   assert.equal(screens[0].kind, 'dialogue');
 });
+
+test('un texte de départ (example_list) référencé par discovery passe avant les questions et garde vocab_cards dans le cours', () => {
+  const textIntro: LessonBlock = {
+    id: 'texte-infanzia',
+    type: 'example_list',
+    content: { examples: [{ it: 'LA MIA INFANZIA\n\n==Era== una fredda mattina.', fr: 'Mon enfance...' }] }
+  };
+  const vocab: LessonBlock = { id: 'vocab', type: 'vocab_cards', content: { items: [] } };
+  const discovery: LessonBlock = {
+    id: 'decouverte',
+    type: 'discovery',
+    content: { source: 'texte-infanzia', steps: [{ id: 'q1', kind: 'choose', prompt: 'Question 1' }] }
+  };
+  const recap: LessonBlock = { id: 'recap', type: 'recap', content: { bullets: [] } };
+
+  const screens = buildScreens(makeLesson([textIntro, vocab, discovery, recap]));
+  assert.deepEqual(screens.map(screen => screen.kind), ['dialogue', 'step', 'part', 'part', 'done']);
+  assert.equal(screens[0].kind, 'dialogue');
+  if (screens[0].kind === 'dialogue') {
+    assert.equal(screens[0].block.id, 'texte-infanzia');
+  }
+  const partIds = screens
+    .filter((screen): screen is Extract<typeof screen, { kind: 'part' }> => screen.kind === 'part')
+    .map(screen => screen.block.id);
+  assert.deepEqual(partIds, ['vocab', 'recap']);
+});
+
+test('si la leçon contient déjà un dialogue source, un example_list adjacent reste dans les parties de cours', () => {
+  const extraExamples: LessonBlock = { id: 'extra-examples', type: 'example_list', content: { examples: [] } };
+  const discoveryWithDialogue: LessonBlock = {
+    id: 'decouverte',
+    type: 'discovery',
+    content: { source: 'dialogue', steps: [{ id: 'q1', kind: 'choose', prompt: 'Question 1' }] }
+  };
+  const screens = buildScreens(makeLesson([dialogue, extraExamples, discoveryWithDialogue]));
+  assert.deepEqual(screens.map(screen => screen.kind), ['dialogue', 'step', 'part', 'done']);
+  if (screens[2].kind === 'part') {
+    assert.equal(screens[2].block.id, 'extra-examples');
+  }
+});

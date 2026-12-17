@@ -132,6 +132,37 @@
   transform: translateY(-1px);
 }
 
+.lesson-example,
+.lesson-example b,
+.lesson-example small,
+.lesson-example-it,
+.lesson-highlight-phrase {
+  white-space: pre-line;
+}
+
+.lesson-example-passage {
+  position: relative;
+  padding: 18px 52px 18px 18px;
+  border-radius: 22px;
+  background: var(--lesson-surface);
+  border: 1px solid var(--lesson-line);
+}
+
+.lesson-example-passage > .lesson-audio {
+  position: absolute;
+  top: 14px;
+  right: 12px;
+  transform: none;
+}
+
+.lesson-example-it-passage {
+  display: block;
+  font-size: 16px;
+  font-weight: 550;
+  line-height: 1.75;
+  color: var(--lesson-text);
+}
+
 .lesson-word-yellow {
   border-radius: 6px;
   padding: 0 4px;
@@ -829,6 +860,15 @@
   .lesson-bubble {
     max-width: calc(100% - 45px);
     padding-right: 42px;
+  }
+
+  .lesson-example-passage {
+    padding: 15px 46px 15px 14px;
+  }
+
+  .lesson-example-it-passage {
+    font-size: 15px;
+    line-height: 1.65;
   }
 
   .lesson-discovery {

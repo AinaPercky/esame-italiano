@@ -589,6 +589,10 @@
   border-top: 1px solid #dce8ef;
 }
 
+.lesson-review-body .lesson-example-list {
+  margin: 0;
+}
+
 .lesson-review-footer {
   display: flex;
   flex-shrink: 0;
