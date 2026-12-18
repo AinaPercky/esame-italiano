@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Lesson } from '../types/lessons';
-import { createLessonPdf, normalizePdfText, parsePdfRichParagraphs, stripPdfMarkers } from './lessonPdf';
+import { computeMindMapPageLayout, createLessonPdf, normalizePdfText, parsePdfRichParagraphs, stripPdfMarkers } from './lessonPdf';
 
 const sampleLesson: Lesson = {
   id: 'pdf-test', slug: 'passato-prossimo', type: 'grammaire', level: 'A1', duration_min: 10,
@@ -101,6 +101,136 @@ test('le PDF supprime les traductions françaises des exemples et surligne ==Era
   assert.match(pagesContent, /\(Era\)/);
   assert.match(pagesContent, /\(erano\)/);
   assert.match(pagesContent, /la neige/);
-  // Yellow highlight fill color (#fef08a -> 254/255, 240/255, 138/255 rounded by jsPDF to 1. 0.94 0.54 rg)
-  assert.match(pagesContent, /(?:1\.|0\.996\d*)\s+0\.94\d*\s+0\.54\d*\s+rg/);
+  // Yellow highlight fill color (#FFE58A -> 255/255, 229/255, 138/255 rounded by jsPDF to 1. 0.9 0.54 rg)
+  assert.match(pagesContent, /(?:1\.|0\.996\d*)\s+0\.9\d*\s+0\.54\d*\s+rg/);
+  // Mini-sommaire replaces the old intro sentence
+  assert.match(pagesContent, /SOMMAIRE DE LA FICHE/);
+  assert.doesNotMatch(pagesContent, /Cette fiche rassemble/);
+});
+
+test('affiche le mini-sommaire, les flèches vectorielles, les terminaisons de conjugaison, le vocabulaire sur 2 paires et la carte mentale titrée', async () => {
+  const longVocab = Array.from({ length: 16 }, (_, index) => ({
+    it: `mestiere ${index + 1}`,
+    fr: `métier ${index + 1}`,
+    category: index < 8 ? 'Santé' : 'Artisanat'
+  }));
+  const fullLesson: Lesson = {
+    ...sampleLesson,
+    id: 'pdf-design-full',
+    title_it: 'Imperfetto e mestieri',
+    title_fr: 'Imparfait et métiers',
+    blocks: [
+      { id: 'vocab', type: 'vocab_cards', content: { title: 'Les métiers', items: longVocab } },
+      {
+        id: 'conj',
+        type: 'rules_table',
+        content: {
+          title: 'Conjugaison de parlare',
+          label: 'Pronom',
+          columns: ['Radical + terminaison', 'Terminaison'],
+          rows: [
+            { label: 'Io', cells: ['parlavo', '-avo'] },
+            { label: 'Tu', cells: ['parlavi', '-avi'] },
+            { label: 'Lui / Lei', cells: ['parlava', '-ava'] },
+            { label: 'Noi', cells: ['parlavamo', '-avamo'] }
+          ]
+        }
+      },
+      { id: 'tip', type: 'tip', content: { text: 'partire → essere dans les temps composés.' } },
+      { id: 'recap', type: 'recap', content: { bullets: ['Observer le sujet'], model: { it: 'Da bambino parlavo molto.' } } }
+    ]
+  };
+
+  const doc = await createLessonPdf(fullLesson, { logoDataUrl: null });
+  const pagesContent = (doc.internal.pages || []).filter(Boolean).join('\n');
+
+  assert.match(pagesContent, /SOMMAIRE DE LA FICHE/);
+  assert.match(pagesContent, /EXEMPLE MODÈLE/);
+  assert.doesNotMatch(pagesContent, /\(FORMULE\)/);
+  assert.doesNotMatch(pagesContent, /devient/);
+  // Theme headers in 4-column vocab table
+  assert.match(pagesContent, /SANTÉ/);
+  assert.match(pagesContent, /ARTISANAT/);
+  // Conjugation stem & ending rendered in PerckyLingua blue (#2B6CB0 -> 0.169 0.424 0.69 rg)
+  assert.match(pagesContent, /0\.169\s+0\.424\s+0\.69\s+rg/);
+  assert.match(pagesContent, /\(parl\)/);
+  assert.match(pagesContent, /\(avo\)/);
+});
+
+test('computeMindMapPageLayout maximise l’espace de la carte mentale et adapte l’orientation à l’image', () => {
+  const landscape = computeMindMapPageLayout(1600, 900);
+  assert.equal(landscape.orientation, 'landscape');
+  assert.equal(landscape.pageWidth, 297);
+  assert.equal(landscape.pageHeight, 210);
+  assert.equal(landscape.maxWidth, 285);
+  assert.equal(landscape.maxHeight, 198);
+  assert.ok(landscape.imageWidth >= 285);
+
+  const portrait = computeMindMapPageLayout(900, 1400);
+  assert.equal(portrait.orientation, 'portrait');
+  assert.equal(portrait.pageWidth, 210);
+  assert.equal(portrait.pageHeight, 297);
+  assert.equal(portrait.maxWidth, 198);
+  assert.equal(portrait.maxHeight, 285);
+  assert.ok(portrait.imageHeight >= 284);
+});
+
+test('les exemples utilisent une tabulation sans barre verticale bleue ni excès de couleur', async () => {
+  const examplesOnlyLesson: Lesson = {
+    ...sampleLesson,
+    id: 'pdf-sober-examples',
+    blocks: [
+      {
+        id: 'kv',
+        type: 'key_value_list',
+        content: {
+          title: 'Catégories',
+          rows: [{ key: 'La routine', it: 'svegliarsi, alzarsi' }]
+        }
+      },
+      {
+        id: 'ex',
+        type: 'example_list',
+        content: {
+          title: 'Exemples d’utilisation',
+          examples: [{ it: 'Mi sveglio alle sette.', fr: 'Je me réveille à sept heures.' }]
+        }
+      }
+    ]
+  };
+
+  const doc = await createLessonPdf(examplesOnlyLesson, { logoDataUrl: null });
+  const pagesContent = (doc.internal.pages || []).filter(Boolean).join('\n');
+  const bodyContent = pagesContent.slice(pagesContent.indexOf('(1. Catégories)'));
+
+  // Aucune barre ni texte bleu vif (#2B6CB0 -> 0.169 0.424 0.69) sur les exemples
+  assert.doesNotMatch(bodyContent, /0\.169\s+0\.424\s+0\.69\s+(?:rg|RG)/);
+  assert.doesNotMatch(bodyContent, /0\.17\s+0\.42\s+0\.69\s+(?:rg|RG)/);
+  // Le titre reste aligné à gauche (MARGIN=20mm -> ~56.69pt) tandis que l'exemple est tabulé (MARGIN+7=27mm -> ~76.54pt)
+  assert.match(pagesContent, /56\.69\d*\s+[\d.]+\s+Td\s*\n\s*\(1\. Catégories\)/);
+  assert.match(pagesContent, /76\.53\d*\s+[\d.]+\s+Td\s*\n\s*\(Mi\)/);
+});
+
+test('l’en-tête répété d’un tableau sur la page 2 démarre sous le trait d’en-tête sans chevauchement', async () => {
+  const manyVocab = Array.from({ length: 80 }, (_, index) => ({
+    it: `vocabolo italiano ${index + 1}`,
+    fr: `mot français ${index + 1}`
+  }));
+  const longLesson: Lesson = {
+    ...sampleLesson,
+    id: 'pdf-long-table',
+    blocks: [
+      { id: 'vocab', type: 'vocab_cards', content: { title: 'Vocabulaire long', items: manyVocab } }
+    ]
+  };
+
+  const doc = await createLessonPdf(longLesson, { logoDataUrl: null });
+  assert.ok(doc.getNumberOfPages() >= 2);
+  const page2Stream = (doc.internal.pages[2] as unknown as string[]).join('\n');
+  // Le trait d'en-tête est à y=16.5mm (~795.12pt depuis le bas).
+  // L'en-tête navy du tableau sur la page 2 doit démarrer à TOP_CONTENT=26mm (~768.19pt), jamais au-dessus de 795pt.
+  const navyHeaderRectMatch = page2Stream.match(/0\.04\d*\s+0\.16\d*\s+0\.26\d*\s+rg\s*\n\s*[\d.]+\s+([\d.]+)\s+[\d.]+\s+-[\d.]+\s+re/);
+  assert.ok(navyHeaderRectMatch, 'Rectangle d’en-tête navy introuvable sur la page 2');
+  const headerRectTopPt = Number(navyHeaderRectMatch[1]);
+  assert.ok(headerRectTopPt < 780, `L’en-tête du tableau (${headerRectTopPt}pt) ne doit pas chevaucher la ligne d’en-tête à ~795pt`);
 });

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { Header } from './components/Header';
 import { Sidebar } from './components/Sidebar';
@@ -33,7 +33,7 @@ import { getLibraryTargetTab } from './utils/pedagogicalLibrary';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { dataService } from './services/dataService';
 import { authService, AuthUser } from './services/authService';
-import { supabaseService } from './services/supabaseService';
+import { supabaseService, isSupabaseNetworkError } from './services/supabaseService';
 import { ClassRoom, Exam, Student, Evaluation } from './types';
 
 let initialCloudSyncPromise: Promise<boolean> | null = null;
@@ -44,6 +44,9 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState<boolean>(true);
   const [initialDataReady, setInitialDataReady] = useState<boolean>(false);
   const [initialDataError, setInitialDataError] = useState<string | null>(null);
+  const [sessionRestoreError, setSessionRestoreError] = useState<string | null>(null);
+  const [sessionRetryNonce, setSessionRetryNonce] = useState<number>(0);
+  const hydratedSessionUserIdRef = useRef<string | null>(null);
   const [currentTab, setCurrentTab] = useState<string>('dashboard');
   const [isPublicMode, setIsPublicMode] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
@@ -116,7 +119,11 @@ export default function App() {
       if (!synced) throw new Error('Les données Supabase n’ont pas été chargées.');
       reloadData();
     }).catch(err => {
-      console.error('Initial Supabase sync failed:', err);
+      if (isSupabaseNetworkError(err)) {
+        console.warn('Initial Supabase sync unavailable (network):', err);
+      } else {
+        console.error('Initial Supabase sync failed:', err);
+      }
       setInitialDataError(err instanceof Error ? err.message : 'Connexion Supabase impossible.');
     }).finally(() => setInitialDataReady(true));
 
@@ -126,10 +133,15 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!initialDataReady) return;
+    if (!initialDataReady || initialDataError) {
+      if (initialDataError) setAuthLoading(false);
+      return;
+    }
 
     const client = supabaseService.getClient();
     if (!client) {
+      hydratedSessionUserIdRef.current = null;
+      setSessionRestoreError(null);
       setSession(null);
       setCurrentUser(null);
       setAuthLoading(false);
@@ -144,24 +156,51 @@ export default function App() {
       setSession(nextSession);
 
       if (!nextSession) {
+        hydratedSessionUserIdRef.current = null;
+        setSessionRestoreError(null);
         authService.clearCurrentUser();
         setCurrentUser(null);
         setAuthLoading(false);
         return;
       }
 
-      setAuthLoading(true);
+      const hasActiveUserForSession =
+        Boolean(authService.getCurrentUser()) &&
+        hydratedSessionUserIdRef.current === nextSession.user.id;
+
+      if (!hasActiveUserForSession) {
+        setAuthLoading(true);
+      }
+      setSessionRestoreError(null);
+
       try {
         const user = await authService.restoreFromSupabaseSession(nextSession);
-        if (isMounted && currentRequestId === requestId) setCurrentUser(user);
+        if (isMounted && currentRequestId === requestId) {
+          hydratedSessionUserIdRef.current = nextSession.user.id;
+          setSessionRestoreError(null);
+          setCurrentUser(user);
+        }
       } catch (error) {
+        if (isSupabaseNetworkError(error)) {
+          console.warn('Restauration de la session Supabase différée (réseau indisponible) :', error);
+          if (isMounted && currentRequestId === requestId && !hasActiveUserForSession) {
+            setSessionRestoreError(
+              error instanceof Error
+                ? error.message
+                : 'Impossible de joindre Supabase pour vérifier votre session.'
+            );
+          }
+          return;
+        }
         console.error('Impossible de restaurer le profil de la session Supabase :', error);
         if (isMounted && currentRequestId === requestId) {
+          hydratedSessionUserIdRef.current = null;
+          setSessionRestoreError(null);
           setCurrentUser(null);
           setSession(null);
         }
         await client.auth.signOut().catch(signOutError => {
-          console.error('Impossible de fermer la session Supabase invalide :', signOutError);
+          console.warn('Impossible de fermer la session Supabase invalide :', signOutError);
         });
       } finally {
         if (isMounted && currentRequestId === requestId) setAuthLoading(false);
@@ -178,9 +217,14 @@ export default function App() {
         void applySession(null);
         return;
       }
+      const hasActiveUserForSession =
+        Boolean(authService.getCurrentUser()) &&
+        hydratedSessionUserIdRef.current === nextSession.user.id;
       if (isMounted) {
         setSession(nextSession);
-        setAuthLoading(true);
+        if (!hasActiveUserForSession) {
+          setAuthLoading(true);
+        }
       }
       window.setTimeout(() => {
         if (isMounted) void applySession(nextSession);
@@ -191,8 +235,22 @@ export default function App() {
       if (error) throw error;
       return applySession(data.session);
     }).catch(error => {
+      if (isSupabaseNetworkError(error)) {
+        console.warn('Récupération de la session Supabase différée (réseau indisponible) :', error);
+        if (isMounted) {
+          setSessionRestoreError(
+            error instanceof Error
+              ? error.message
+              : 'Impossible de joindre Supabase pour vérifier votre session.'
+          );
+          setAuthLoading(false);
+        }
+        return;
+      }
       console.error('Impossible de récupérer la session Supabase au démarrage :', error);
       if (isMounted) {
+        hydratedSessionUserIdRef.current = null;
+        setSessionRestoreError(null);
         authService.clearCurrentUser();
         setSession(null);
         setCurrentUser(null);
@@ -204,10 +262,10 @@ export default function App() {
       isMounted = false;
       subscription.unsubscribe();
     };
-  }, [initialDataReady]);
+  }, [initialDataReady, initialDataError, sessionRetryNonce]);
 
   useEffect(() => {
-    if (!initialDataReady || authLoading) return;
+    if (!initialDataReady || initialDataError || authLoading || sessionRestoreError) return;
     const targetAuthKey = session?.user?.id || 'anon';
     if (supabaseService.getLastImportedAuthKey() === targetAuthKey) return;
 
@@ -223,7 +281,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [initialDataReady, authLoading, session?.user?.id]);
+  }, [initialDataReady, initialDataError, authLoading, sessionRestoreError, session?.user?.id]);
 
   // 1. Si l'élève a scanné le Code QR -> Afficher la Fiche Officielle en lecture seule
   const urlParams = new URLSearchParams(window.location.search);
@@ -303,6 +361,50 @@ export default function App() {
     );
   }
 
+  const handleLogout = async () => {
+    setAuthLoading(true);
+    setSessionRestoreError(null);
+    hydratedSessionUserIdRef.current = null;
+    await authService.logout();
+    setSession(null);
+    setCurrentUser(null);
+    setAuthLoading(false);
+  };
+
+  if (sessionRestoreError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
+        <div className="w-full max-w-xl rounded-2xl bg-white p-6 text-center shadow-sm">
+          <h1 className="text-lg font-bold text-slate-900">Connexion Supabase interrompue</h1>
+          <p className="mt-3 text-sm text-slate-600">{sessionRestoreError}</p>
+          <p className="mt-2 text-sm text-slate-600">Votre session est conservée. Vérifiez votre connexion internet puis réessayez.</p>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white"
+              onClick={() => {
+                setSessionRestoreError(null);
+                setAuthLoading(true);
+                setSessionRetryNonce(n => n + 1);
+              }}
+            >
+              Réessayer
+            </button>
+            <button
+              type="button"
+              className="rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700"
+              onClick={() => {
+                void handleLogout();
+              }}
+            >
+              Se déconnecter
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // Attendre la vérification de session avant de protéger les vues privées.
   if (authLoading) {
     return (
@@ -324,14 +426,6 @@ export default function App() {
       </div>
     );
   }
-
-  const handleLogout = async () => {
-    setAuthLoading(true);
-    await authService.logout();
-    setSession(null);
-    setCurrentUser(null);
-    setAuthLoading(false);
-  };
 
   // 3. Si l'utilisateur est un Étudiant -> Afficher son Espace Étudiant dédié
   if (currentUser.role === 'student') {

@@ -132,6 +132,35 @@ export function isSupabaseMissingTableError(
   return message.toLowerCase().includes(tableName.toLowerCase());
 }
 
+export class SupabaseNetworkError extends Error {
+  public readonly isNetworkError = true;
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'SupabaseNetworkError';
+  }
+}
+
+export function isSupabaseNetworkError(error: unknown): boolean {
+  if (!error) return false;
+  if (error instanceof SupabaseNetworkError) return true;
+  if (typeof error === 'object' && (error as { isNetworkError?: boolean }).isNetworkError === true) {
+    return true;
+  }
+  const parts: string[] = [];
+  if (typeof error === 'string') {
+    parts.push(error);
+  } else if (typeof error === 'object') {
+    const record = error as { name?: unknown; message?: unknown; details?: unknown; cause?: unknown };
+    if (typeof record.name === 'string') parts.push(record.name);
+    if (typeof record.message === 'string') parts.push(record.message);
+    if (typeof record.details === 'string') parts.push(record.details);
+    if (record.cause && isSupabaseNetworkError(record.cause)) return true;
+  }
+  const text = parts.join(' ');
+  return /failed to fetch|fetch failed|networkerror|network request failed|load failed|err_network|err_internet_disconnected|network connection was lost|internet connection appears to be offline/i.test(text);
+}
+
 class SupabaseService {
   private client: SupabaseClient | null = null;
   private currentConfig: SupabaseConfig = this.loadConfig();
@@ -140,6 +169,30 @@ class SupabaseService {
   private quizSecurityWarning: string | null = null;
   private antiCheatSettings: AntiCheatSettings = { ...DEFAULT_ANTI_CHEAT_SETTINGS };
   private antiCheatMigrationWarning: string | null = null;
+  private networkRetryDelaysMs: number[] = [250, 600];
+
+  private async executeWithNetworkRetry<T extends { error: any }>(
+    operation: () => PromiseLike<T>
+  ): Promise<T> {
+    const maxAttempts = 1 + this.networkRetryDelaysMs.length;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        const result = await operation();
+        if (!result?.error || !isSupabaseNetworkError(result.error) || attempt === maxAttempts - 1) {
+          return result;
+        }
+      } catch (thrown) {
+        if (!isSupabaseNetworkError(thrown) || attempt === maxAttempts - 1) {
+          return { data: null, error: thrown } as unknown as T;
+        }
+      }
+      const delayMs = this.networkRetryDelaysMs[attempt] ?? 0;
+      if (delayMs > 0) {
+        await new Promise(resolve => setTimeout(resolve, delayMs));
+      }
+    }
+    return operation();
+  }
 
   public getLastImportedAuthKey(): string | null {
     return this.lastImportedAuthKey;
@@ -278,7 +331,7 @@ class SupabaseService {
     return Boolean(
       url && 
       anonKey && 
-      !url.includes('your-project-id') &&
+      !url.includes('your-project') &&
       !url.includes('placeholder') &&
       url.startsWith('https://')
     );
@@ -307,10 +360,17 @@ class SupabaseService {
   public async getCurrentStaffContext(): Promise<StaffContext | null> {
     const client = this.getClient();
     if (!client) throw new Error('La connexion Supabase est indisponible.');
-    const { data, error } = await client.rpc('get_current_staff_context');
+    const { data, error } = await this.executeWithNetworkRetry(() =>
+      client.rpc('get_current_staff_context')
+    );
     if (error) {
       if (isSupabaseMissingRpcError(error, 'get_current_staff_context')) return null;
-      throw new Error(`Contexte du personnel indisponible : ${error.message}`);
+      const errorMessage = error.message || String(error);
+      const message = `Contexte du personnel indisponible : ${errorMessage}`;
+      if (isSupabaseNetworkError(error)) {
+        throw new SupabaseNetworkError(message);
+      }
+      throw new Error(message);
     }
     if (data === null) return null;
     if (typeof data !== 'object' || Array.isArray(data)) {
@@ -540,18 +600,22 @@ class SupabaseService {
     let studentError: any = null;
     const normalizedEmail = email.trim().toLowerCase();
 
-    const res = await client
-      .from('students')
-      .select('id, class_id, first_name, last_name, gender, email, student_number, avatar_url, validation_status, created_at, updated_at')
-      .ilike('email', normalizedEmail.replace(/[\\%_]/g, '\\$&'))
-      .maybeSingle();
+    const res = await this.executeWithNetworkRetry(() =>
+      client
+        .from('students')
+        .select('id, class_id, first_name, last_name, gender, email, student_number, avatar_url, validation_status, created_at, updated_at')
+        .ilike('email', normalizedEmail.replace(/[\\%_]/g, '\\$&'))
+        .maybeSingle()
+    );
 
     if (res.error && (res.error.code === '42703' || res.error.message?.includes('validation_status'))) {
-      const fallbackRes = await client
-        .from('students')
-        .select('id, class_id, first_name, last_name, gender, email, student_number, avatar_url, created_at, updated_at')
-        .ilike('email', normalizedEmail.replace(/[\\%_]/g, '\\$&'))
-        .maybeSingle();
+      const fallbackRes = await this.executeWithNetworkRetry(() =>
+        client
+          .from('students')
+          .select('id, class_id, first_name, last_name, gender, email, student_number, avatar_url, created_at, updated_at')
+          .ilike('email', normalizedEmail.replace(/[\\%_]/g, '\\$&'))
+          .maybeSingle()
+      );
       student = fallbackRes.data ? { ...fallbackRes.data, validation_status: 'approved' } : null;
       studentError = fallbackRes.error;
     } else {
@@ -560,40 +624,59 @@ class SupabaseService {
     }
 
     if (studentError) {
-      await client.auth.signOut();
-      throw new Error(`Impossible de charger la fiche élève depuis Supabase : ${studentError.message}`);
+      const errMsg = studentError instanceof Error ? studentError.message : (studentError.message || String(studentError));
+      const message = `Impossible de charger la fiche élève depuis Supabase : ${errMsg}`;
+      if (isSupabaseNetworkError(studentError)) {
+        throw new SupabaseNetworkError(message);
+      }
+      await client.auth.signOut().catch(() => undefined);
+      throw new Error(message);
     }
     if (!student) {
-      await client.auth.signOut();
+      await client.auth.signOut().catch(() => undefined);
       throw new Error('Aucune fiche élève ne correspond à ce compte dans Supabase. Contactez votre enseignant.');
     }
     if (student.validation_status === 'pending') {
-      await client.auth.signOut();
+      await client.auth.signOut().catch(() => undefined);
       throw new Error('Votre inscription est en attente de validation par le professeur dans la base de données. Vous pourrez vous connecter dès son approbation.');
     }
     if (student.validation_status === 'rejected') {
-      await client.auth.signOut();
+      await client.auth.signOut().catch(() => undefined);
       throw new Error('Votre inscription a été refusée par le professeur dans la base de données. Veuillez contacter l’enseignant pour plus d’informations.');
     }
 
-    const { data: classroom, error: classError } = await client
-      .from('classes')
-      .select('name')
-      .eq('id', student.class_id)
-      .maybeSingle();
+    const { data: classroom, error: classError } = await this.executeWithNetworkRetry(() =>
+      client
+        .from('classes')
+        .select('name')
+        .eq('id', student.class_id)
+        .maybeSingle()
+    );
     if (classError) {
-      await client.auth.signOut();
-      throw new Error(`Impossible de charger la classe de l’élève : ${classError.message}`);
+      const errMsg = classError.message || String(classError);
+      const message = `Impossible de charger la classe de l’élève : ${errMsg}`;
+      if (isSupabaseNetworkError(classError)) {
+        throw new SupabaseNetworkError(message);
+      }
+      await client.auth.signOut().catch(() => undefined);
+      throw new Error(message);
     }
 
-    const { data: activeEnrollments, error: enrollmentError } = await client
-      .from('class_enrollments')
-      .select('class_id')
-      .eq('student_id', student.id)
-      .eq('status', 'active');
+    const { data: activeEnrollments, error: enrollmentError } = await this.executeWithNetworkRetry(() =>
+      client
+        .from('class_enrollments')
+        .select('class_id')
+        .eq('student_id', student.id)
+        .eq('status', 'active')
+    );
     if (enrollmentError) {
-      await client.auth.signOut();
-      throw new Error(`Impossible de charger les inscriptions de l’élève : ${enrollmentError.message}`);
+      const errMsg = enrollmentError.message || String(enrollmentError);
+      const message = `Impossible de charger les inscriptions de l’élève : ${errMsg}`;
+      if (isSupabaseNetworkError(enrollmentError)) {
+        throw new SupabaseNetworkError(message);
+      }
+      await client.auth.signOut().catch(() => undefined);
+      throw new Error(message);
     }
     return { ...student, class_name: classroom?.name, class_ids: (activeEnrollments || []).map(item => item.class_id) } as Student;
   }
