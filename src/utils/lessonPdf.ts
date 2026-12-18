@@ -15,7 +15,11 @@ const BRAND = {
   muted: [91, 107, 134] as [number, number, number],
   line: [205, 216, 226] as [number, number, number],
   softBlue: [239, 247, 253] as [number, number, number],
-  softTurquoise: [235, 249, 247] as [number, number, number]
+  softTurquoise: [235, 249, 247] as [number, number, number],
+  highlightYellow: [254, 240, 138] as [number, number, number],
+  highlightYellowInk: [92, 61, 0] as [number, number, number],
+  highlightGreen: [201, 241, 221] as [number, number, number],
+  highlightGreenInk: [8, 115, 70] as [number, number, number]
 };
 
 const PAGE_WIDTH = 210;
@@ -29,6 +33,13 @@ const FONT_BOLD = 'NotoSans-Bold';
 
 type RasterImageData = { data: string; width: number; height: number } | null;
 
+export type PdfHighlightKind = 'none' | 'yellow' | 'green';
+
+export interface PdfRichRun {
+  text: string;
+  highlight: PdfHighlightKind;
+}
+
 export interface LessonPdfOptions {
   avatarUrl?: string | null;
   displayName?: string;
@@ -37,14 +48,67 @@ export interface LessonPdfOptions {
   mindMapDataUrl?: string | null;
 }
 
-export function normalizePdfText(value: unknown): string {
-  return String(value ?? '')
+function normalizeInlinePdfChars(value: string): string {
+  return value
     .replace(/[\u200B-\u200D\uFEFF]/g, '')
     .replace(/[\u00A0\u202F]/g, ' ')
-    .replace(/[→⇒⟶➜]/g, ' devient ')
+    .replace(/[→⇒⟶➜]/g, ' devient ');
+}
+
+export function normalizePdfText(value: unknown): string {
+  return normalizeInlinePdfChars(String(value ?? ''))
     .replace(/[\t\r\n]+/g, ' ')
     .replace(/\s{2,}/g, ' ')
     .trim();
+}
+
+export function stripPdfMarkers(value: unknown): string {
+  return normalizePdfText(
+    String(value ?? '')
+      .replace(/==([^=\r\n]+)==/g, '$1')
+      .replace(/\+\+([^+\r\n]+)\+\+/g, '$1')
+      .replace(/==|\+\+/g, '')
+  );
+}
+
+export function parsePdfRichParagraphs(value: unknown): PdfRichRun[][] {
+  const normalized = normalizeInlinePdfChars(String(value ?? '')).replace(/\r\n?/g, '\n');
+  const rawLines = normalized.split('\n');
+  const paragraphs: PdfRichRun[][] = [];
+
+  for (const rawLine of rawLines) {
+    const trimmedLine = rawLine.replace(/\t+/g, ' ').replace(/ {2,}/g, ' ').trim();
+    if (!trimmedLine) {
+      if (paragraphs.length > 0 && paragraphs[paragraphs.length - 1].length > 0) {
+        paragraphs.push([]);
+      }
+      continue;
+    }
+
+    const parts = trimmedLine.split(/(==[^=\n]+==|\+\+[^+\n]+\+\+)/g);
+    const runs: PdfRichRun[] = [];
+    for (const part of parts) {
+      if (!part) continue;
+      if (part.startsWith('==') && part.endsWith('==') && part.length > 4) {
+        const inner = part.slice(2, -2);
+        if (inner) runs.push({ text: inner, highlight: 'yellow' });
+      } else if (part.startsWith('++') && part.endsWith('++') && part.length > 4) {
+        const inner = part.slice(2, -2);
+        if (inner) runs.push({ text: inner, highlight: 'green' });
+      } else {
+        const clean = part.replace(/==|\+\+/g, '');
+        if (clean) runs.push({ text: clean, highlight: 'none' });
+      }
+    }
+
+    if (runs.length > 0) paragraphs.push(runs);
+  }
+
+  while (paragraphs.length > 0 && paragraphs[paragraphs.length - 1].length === 0) {
+    paragraphs.pop();
+  }
+
+  return paragraphs;
 }
 
 function loadImageAsPng(source: string, circular = false): Promise<RasterImageData> {
@@ -144,10 +208,14 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
   (doc as any).setLanguage?.('fr-FR');
 
   let y = TOP_CONTENT;
-  const font = (bold = false) => doc.setFont(bold ? boldFont : regularFont, 'normal');
+  const font = (bold = false) => doc.setFont(bold ? boldFont : regularFont, bold && boldFont === 'helvetica' ? 'bold' : 'normal');
+  const measureText = (text: string, size: number, bold = false): number => {
+    font(bold); doc.setFontSize(size); doc.setCharSpace(0);
+    return doc.getTextWidth(text);
+  };
   const wrapped = (text: unknown, width = CONTENT_WIDTH, size = 10, bold = false): string[] => {
     font(bold); doc.setFontSize(size); doc.setCharSpace(0);
-    return doc.splitTextToSize(normalizePdfText(text), Math.max(10, width - 1)) as string[];
+    return doc.splitTextToSize(stripPdfMarkers(text), Math.max(10, width - 1)) as string[];
   };
   const pageBottom = FOOTER_Y - 4;
   const ensureSpace = (height: number) => {
@@ -155,15 +223,207 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
   };
   const addPageBreak = () => { doc.addPage(); y = TOP_CONTENT; };
 
+  type WrappedPiece = { text: string; highlight: PdfHighlightKind; bold: boolean; width: number; isSpace: boolean };
+  const wrapRichRuns = (runs: PdfRichRun[], width: number, size: number, baseBold: boolean): WrappedPiece[][] => {
+    const maxWidth = Math.max(10, width - 1);
+    const tokens: Array<{ kind: 'space'; highlight: PdfHighlightKind } | { kind: 'cluster'; pieces: WrappedPiece[] }> = [];
+    let cluster: WrappedPiece[] = [];
+    const flushCluster = () => {
+      if (cluster.length > 0) {
+        tokens.push({ kind: 'cluster', pieces: cluster });
+        cluster = [];
+      }
+    };
+
+    for (const run of runs) {
+      const parts = run.text.match(/\S+|\s+/g) || [];
+      for (const part of parts) {
+        if (/^\s+$/.test(part)) {
+          flushCluster();
+          if (tokens.length > 0 && tokens[tokens.length - 1].kind !== 'space') {
+            tokens.push({ kind: 'space', highlight: run.highlight });
+          }
+        } else {
+          const pieceBold = baseBold || run.highlight !== 'none';
+          cluster.push({
+            text: part,
+            highlight: run.highlight,
+            bold: pieceBold,
+            width: measureText(part, size, pieceBold),
+            isSpace: false
+          });
+        }
+      }
+    }
+    flushCluster();
+    if (tokens.length > 0 && tokens[tokens.length - 1].kind === 'space') {
+      tokens.pop();
+    }
+
+    const spaceWidth = measureText(' ', size, baseBold);
+    const lines: WrappedPiece[][] = [];
+    let currentLine: WrappedPiece[] = [];
+    let currentWidth = 0;
+    let pendingSpace: PdfHighlightKind | null = null;
+
+    for (const token of tokens) {
+      if (token.kind === 'space') {
+        if (currentLine.length > 0) pendingSpace = token.highlight;
+        continue;
+      }
+      const clusterWidth = token.pieces.reduce((sum, piece) => sum + piece.width, 0);
+      if (clusterWidth > maxWidth) {
+        if (currentLine.length > 0) {
+          lines.push(currentLine);
+          currentLine = [];
+          currentWidth = 0;
+          pendingSpace = null;
+        }
+        for (const piece of token.pieces) {
+          font(piece.bold); doc.setFontSize(size); doc.setCharSpace(0);
+          const chunks = doc.splitTextToSize(piece.text, maxWidth) as string[];
+          for (const chunk of chunks) {
+            lines.push([{
+              text: chunk,
+              highlight: piece.highlight,
+              bold: piece.bold,
+              width: measureText(chunk, size, piece.bold),
+              isSpace: false
+            }]);
+          }
+        }
+        continue;
+      }
+
+      const neededSpace = currentLine.length > 0 && pendingSpace !== null ? spaceWidth : 0;
+      if (currentLine.length > 0 && currentWidth + neededSpace + clusterWidth > maxWidth) {
+        lines.push(currentLine);
+        currentLine = [...token.pieces];
+        currentWidth = clusterWidth;
+        pendingSpace = null;
+      } else {
+        if (neededSpace > 0) {
+          currentLine.push({ text: ' ', highlight: pendingSpace || 'none', bold: baseBold, width: spaceWidth, isSpace: true });
+          currentWidth += spaceWidth;
+        }
+        currentLine.push(...token.pieces);
+        currentWidth += clusterWidth;
+        pendingSpace = null;
+      }
+    }
+
+    if (currentLine.length > 0) lines.push(currentLine);
+    return lines;
+  };
+
+  const drawWrappedRichLine = (
+    line: WrappedPiece[],
+    x: number,
+    baselineY: number,
+    size: number,
+    color: [number, number, number]
+  ) => {
+    let cursorX = x;
+    for (let i = 0; i < line.length; i += 1) {
+      const piece = line[i];
+      const activeHighlight = piece.isSpace
+        ? (i > 0 && i < line.length - 1 && piece.highlight !== 'none' && line[i - 1].highlight === piece.highlight && line[i + 1].highlight === piece.highlight
+          ? piece.highlight
+          : 'none')
+        : piece.highlight;
+      if (activeHighlight !== 'none') {
+        const prevTight = i > 0 && (!line[i - 1].isSpace || line[i - 1].highlight === activeHighlight);
+        const nextTight = i < line.length - 1 && (!line[i + 1].isSpace || line[i + 1].highlight === activeHighlight);
+        const padLeft = prevTight ? 0.08 : 0.45;
+        const padRight = nextTight ? 0.08 : 0.45;
+        const fill = activeHighlight === 'yellow' ? BRAND.highlightYellow : BRAND.highlightGreen;
+        doc.setFillColor(...fill);
+        doc.roundedRect(cursorX - padLeft, baselineY - size * 0.305, piece.width + padLeft + padRight, size * 0.405, 0.7, 0.7, 'F');
+      }
+      cursorX += piece.width;
+    }
+
+    cursorX = x;
+    for (const piece of line) {
+      if (!piece.isSpace) {
+        const textColor = piece.highlight === 'yellow'
+          ? BRAND.highlightYellowInk
+          : piece.highlight === 'green'
+            ? BRAND.highlightGreenInk
+            : color;
+        font(piece.bold);
+        doc.setFontSize(size);
+        doc.setCharSpace(0);
+        doc.setTextColor(...textColor);
+        doc.text(piece.text, cursorX, baselineY);
+      }
+      cursorX += piece.width;
+    }
+  };
+
+  const addRichParagraph = (
+    text: unknown,
+    opts: { bold?: boolean; color?: [number, number, number]; size?: number; indent?: number; width?: number; lineHeight?: number; bottomGap?: number; paragraphGap?: number; titleFirstLine?: boolean } = {}
+  ) => {
+    const paragraphs = parsePdfRichParagraphs(text);
+    if (!paragraphs.length) return;
+    const size = opts.size || 10.5;
+    const lineHeight = opts.lineHeight || size * 0.46;
+    const x = MARGIN + (opts.indent || 0);
+    const width = opts.width ?? (CONTENT_WIDTH - (opts.indent || 0));
+    const paragraphGap = opts.paragraphGap ?? 2.2;
+    const bottomGap = opts.bottomGap ?? 3;
+    const color = opts.color || BRAND.ink;
+
+    const wrappedParagraphs = paragraphs.map((runs, index) => {
+      if (!runs.length) return { empty: true as const, lines: [] as WrappedPiece[][] };
+      const isHeadingLine = Boolean(
+        opts.titleFirstLine
+        && index === 0
+        && paragraphs.length > 1
+        && runs.map(r => r.text).join('').length <= 72
+      );
+      return {
+        empty: false as const,
+        isHeadingLine,
+        lines: wrapRichRuns(runs, width, size, isHeadingLine || Boolean(opts.bold))
+      };
+    });
+
+    const totalLines = wrappedParagraphs.reduce((sum, p) => sum + p.lines.length, 0);
+    const totalEmpty = wrappedParagraphs.filter(p => p.empty).length;
+    if (totalLines <= 4) {
+      ensureSpace(totalLines * lineHeight + totalEmpty * paragraphGap + bottomGap);
+    }
+
+    for (const block of wrappedParagraphs) {
+      if (block.empty) {
+        if (y > TOP_CONTENT) {
+          if (y + paragraphGap > pageBottom) {
+            doc.addPage();
+            y = TOP_CONTENT;
+          } else {
+            y += paragraphGap;
+          }
+        }
+        continue;
+      }
+      if (block.isHeadingLine) {
+        ensureSpace((block.lines.length + 2) * lineHeight + paragraphGap);
+      }
+      const lineColor = block.isHeadingLine ? BRAND.navy : color;
+      for (const line of block.lines) {
+        ensureSpace(lineHeight + 1);
+        drawWrappedRichLine(line, x, y, size, lineColor);
+        y += lineHeight;
+      }
+    }
+    y += bottomGap;
+  };
+
   const addParagraph = (text: unknown, opts: { bold?: boolean; color?: [number, number, number]; size?: number; indent?: number; italic?: boolean } = {}) => {
     if (text === undefined || text === null || String(text).trim() === '') return;
-    const size = opts.size || 10.5;
-    const x = MARGIN + (opts.indent || 0);
-    const lines = wrapped(text, CONTENT_WIDTH - (opts.indent || 0), size, opts.bold);
-    const lh = size * 0.46;
-    ensureSpace(lines.length * lh + 3);
-    font(Boolean(opts.bold)); doc.setFontSize(size); doc.setTextColor(...(opts.color || BRAND.ink));
-    doc.text(lines, x, y); y += lines.length * lh + 3;
+    addRichParagraph(text, opts);
   };
 
   const addHeading = (title: string, level = 1) => {
@@ -185,7 +445,9 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
       attention: { fill: [255, 247, 235] as [number, number, number], accent: BRAND.orange },
       exception: { fill: [255, 255, 255] as [number, number, number], accent: BRAND.orange }, retenir: { fill: BRAND.yellowPale, accent: BRAND.yellow }
     }[kind];
-    const lines = wrapped(text, CONTENT_WIDTH - 13, 9.7);
+    const paragraphs = parsePdfRichParagraphs(text).filter(p => p.length > 0);
+    const lines = paragraphs.flatMap(p => wrapRichRuns(p, CONTENT_WIDTH - 13, 9.7, false));
+    if (!lines.length) return;
     const height = 11 + lines.length * 4.5;
     ensureSpace(height + 5);
     doc.setFillColor(...colors.fill); doc.setDrawColor(...colors.accent); doc.setLineWidth(0.65);
@@ -193,14 +455,20 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
     doc.roundedRect(MARGIN, y - 2, CONTENT_WIDTH, height, 1.8, 1.8, 'FD');
     doc.setLineDashPattern([], 0);
     doc.setFillColor(...colors.accent); doc.rect(MARGIN, y - 2, 2, height, 'F');
-    font(true); doc.setFontSize(8.5); doc.setTextColor(...BRAND.navy); doc.text(title.toUpperCase(), MARGIN + 7, y + 4);
-    font(false); doc.setFontSize(9.7); doc.setTextColor(...BRAND.ink); doc.text(lines, MARGIN + 7, y + 9);
+    font(true); doc.setFontSize(8.5); doc.setTextColor(...BRAND.navy); doc.text(stripPdfMarkers(title).toUpperCase(), MARGIN + 7, y + 4);
+    lines.forEach((line, index) => {
+      drawWrappedRichLine(line, MARGIN + 7, y + 9 + index * 4.5, 9.7, BRAND.ink);
+    });
     y += height + 5;
   };
 
   const addRecap = (bullets: string[], model?: any) => {
-    const items = bullets.filter(Boolean).map(point => wrapped(point, CONTENT_WIDTH - 17, 9.8));
-    const modelLines = model ? wrapped(model.it || '', CONTENT_WIDTH - 17, 9.8, true) : [];
+    const items = bullets
+      .filter(Boolean)
+      .map(point => parsePdfRichParagraphs(point).filter(p => p.length > 0).flatMap(p => wrapRichRuns(p, CONTENT_WIDTH - 17, 9.8, false)));
+    const modelLines = model
+      ? parsePdfRichParagraphs(model.it || '').filter(p => p.length > 0).flatMap(p => wrapRichRuns(p, CONTENT_WIDTH - 34, 9.8, true))
+      : [];
     const height = 13 + items.reduce((sum, lines) => sum + Math.max(1, lines.length) * 4.5 + 1.5, 0) + (modelLines.length ? modelLines.length * 4.5 + 5 : 0);
     ensureSpace(height + 5);
     doc.setFillColor(...BRAND.yellowPale); doc.setDrawColor(...BRAND.yellow); doc.setLineWidth(0.55);
@@ -210,13 +478,18 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
     let itemY = y + 11;
     items.forEach(lines => {
       font(true); doc.setFontSize(10); doc.setTextColor(...BRAND.orange); doc.text('•', MARGIN + 8, itemY);
-      font(false); doc.setFontSize(9.8); doc.setTextColor(...BRAND.ink); doc.text(lines, MARGIN + 13, itemY);
-      itemY += lines.length * 4.5 + 1.5;
+      lines.forEach(line => {
+        drawWrappedRichLine(line, MARGIN + 13, itemY, 9.8, BRAND.ink);
+        itemY += 4.5;
+      });
+      itemY += 1.5;
     });
     if (modelLines.length) {
       font(true); doc.setFontSize(8.5); doc.setTextColor(...BRAND.muted); doc.text('FORMULE', MARGIN + 8, itemY + 1);
-      font(true); doc.setFontSize(9.8); doc.setTextColor(...BRAND.navy); doc.text(modelLines, MARGIN + 30, itemY + 1);
-      itemY += modelLines.length * 4.5;
+      modelLines.forEach(line => {
+        drawWrappedRichLine(line, MARGIN + 30, itemY + 1, 9.8, BRAND.navy);
+        itemY += 4.5;
+      });
     }
     y += height + 5;
   };
@@ -225,35 +498,40 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
     if (!lines?.length) return;
     addSection('Dialogue de départ', 1);
     lines.forEach((line: any) => {
-      const it = normalizePdfText(String(line.it || '').replace(/==|\+\+/g, ''));
-      const fr = normalizePdfText(line.fr || '');
-      const itLines = wrapped(it, CONTENT_WIDTH * 0.57, 10.2, true);
-      const frLines = wrapped(fr, CONTENT_WIDTH * 0.35, 9.2);
+      const itParagraphs = parsePdfRichParagraphs(line.it || '').filter(p => p.length > 0);
+      const itLines = itParagraphs.flatMap(p => wrapRichRuns(p, CONTENT_WIDTH * 0.57, 10.2, true));
+      const frLines = wrapped(line.fr || '', CONTENT_WIDTH * 0.35, 9.2);
       const h = Math.max(itLines.length * 4.6, frLines.length * 4.4) + 5;
       ensureSpace(h);
-      font(true); doc.setFontSize(8); doc.setTextColor(...BRAND.muted); doc.text(normalizePdfText(line.speaker || '—'), MARGIN, y);
-      font(true); doc.setFontSize(10.2); doc.setTextColor(...BRAND.navy); doc.text(itLines, MARGIN + 18, y);
+      font(true); doc.setFontSize(8); doc.setTextColor(...BRAND.muted); doc.text(stripPdfMarkers(line.speaker || '—'), MARGIN, y);
+      itLines.forEach((richLine, index) => {
+        drawWrappedRichLine(richLine, MARGIN + 18, y + index * 4.6, 10.2, BRAND.navy);
+      });
       font(false); doc.setFontSize(9.2); doc.setTextColor(...BRAND.muted); doc.text(frLines, MARGIN + CONTENT_WIDTH * 0.62, y);
       y += h + 2;
     });
   };
 
-  const addExample = (italian: unknown, french?: unknown) => {
-    if (!italian && !french) return;
-    const left = CONTENT_WIDTH * 0.57; const right = CONTENT_WIDTH * 0.35;
-    const itLines = wrapped(italian || '', left, 10.3, true); const frLines = wrapped(french || '', right, 9.2);
-    const h = Math.max(itLines.length * 4.6, frLines.length * 4.4) + 4;
-    ensureSpace(h);
-    font(true); doc.setFontSize(10.3); doc.setTextColor(...BRAND.navy); doc.text(itLines, MARGIN, y);
-    font(false); doc.setFontSize(9.2); doc.setTextColor(...BRAND.muted); doc.text(frLines, MARGIN + CONTENT_WIDTH * 0.62, y);
-    y += h + 2;
+  const addExample = (italian: unknown) => {
+    if (italian === undefined || italian === null || String(italian).trim() === '') return;
+    const raw = String(italian);
+    const isLongPassage = raw.includes('\n') || raw.length > 140;
+    addRichParagraph(italian, {
+      bold: !isLongPassage,
+      color: isLongPassage ? BRAND.ink : BRAND.navy,
+      size: isLongPassage ? 10.1 : 10.3,
+      lineHeight: isLongPassage ? 4.9 : 4.6,
+      bottomGap: isLongPassage ? 4.5 : 3,
+      paragraphGap: 2.5,
+      titleFirstLine: isLongPassage
+    });
   };
 
   const addVocabTable = (items: any[], title: string) => {
     if (!items?.length) return;
     addSection(title, 1);
     autoTable(doc, {
-      startY: y, head: [['Italien', 'Français']], body: items.map(item => [normalizePdfText(item.it), normalizePdfText(item.fr)]),
+      startY: y, head: [['Italien', 'Français']], body: items.map(item => [stripPdfMarkers(item.it), stripPdfMarkers(item.fr)]),
       theme: 'plain', margin: { left: MARGIN, right: MARGIN, bottom: 22 }, pageBreak: 'auto', rowPageBreak: 'avoid',
       styles: { font: regularFont, fontSize: 10, cellPadding: { top: 2.5, right: 2, bottom: 2.5, left: 2 }, textColor: BRAND.ink, lineColor: BRAND.line, lineWidth: 0.25 },
       headStyles: { font: boldFont, fillColor: BRAND.navy, textColor: [255, 255, 255], lineWidth: 0.45, lineColor: BRAND.navy },
@@ -268,7 +546,7 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
     const columns: string[] = content.columns || []; const rows = content.rows || [];
     if (!rows.length) return;
     autoTable(doc, {
-      startY: y, head: [[normalizePdfText(content.label || ''), ...columns.map(normalizePdfText)]], body: rows.map((row: any) => [normalizePdfText(row.label || ''), ...(row.cells || []).map(normalizePdfText)]),
+      startY: y, head: [[stripPdfMarkers(content.label || ''), ...columns.map(stripPdfMarkers)]], body: rows.map((row: any) => [stripPdfMarkers(row.label || ''), ...(row.cells || []).map(stripPdfMarkers)]),
       theme: 'plain', margin: { left: MARGIN, right: MARGIN, bottom: 22 }, rowPageBreak: 'avoid',
       styles: { font: regularFont, fontSize: 9.4, cellPadding: 2.5, textColor: BRAND.ink, lineColor: BRAND.line, lineWidth: 0.22 },
       headStyles: { font: boldFont, fillColor: BRAND.navy, textColor: [255, 255, 255], lineColor: BRAND.navy, lineWidth: 0.4 },
@@ -284,14 +562,14 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
     ensureSpace(12);
     let x = MARGIN;
     parts.forEach((part: any) => {
-      const text = normalizePdfText(part.text || part.hint || '');
+      const text = stripPdfMarkers(part.text || part.hint || '');
       if (!text) return;
       const color = part.kind === 'slot' ? BRAND.green : part.kind === 'operator' ? BRAND.muted : BRAND.orange;
       font(true); doc.setFontSize(13); doc.setTextColor(...color); doc.text(text, x, y);
       x += doc.getTextWidth(text) + 4;
     });
     y += 8;
-    (formula.examples || []).forEach((example: any) => addExample(example.it, example.fr));
+    (formula.examples || []).forEach((example: any) => addExample(example.it));
   };
 
   const addWritingWorkshop = (title: string) => {
@@ -311,7 +589,7 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
     addParagraph('Avant de lire la règle, note ce que tu observes dans le dialogue. Utilise tes mots : il n’y a pas une seule formulation attendue.', { size: 10 });
     const steps = block?.content?.steps || [];
     steps.slice(0, 6).forEach((step: any, index: number) => {
-      ensureSpace(25); font(true); doc.setFontSize(9.7); doc.setTextColor(...BRAND.navy); doc.text(`${index + 1}. ${normalizePdfText(step.prompt || 'Qu’observes-tu ?')}`, MARGIN, y);
+      ensureSpace(25); font(true); doc.setFontSize(9.7); doc.setTextColor(...BRAND.navy); doc.text(`${index + 1}. ${stripPdfMarkers(step.prompt || 'Qu’observes-tu ?')}`, MARGIN, y);
       for (let line = 0; line < 3; line += 1) { doc.setDrawColor(...BRAND.line); doc.setLineWidth(0.25); doc.line(MARGIN, y + 7 + line * 6, PAGE_WIDTH - MARGIN, y + 7 + line * 6); }
       y += 27;
     });
@@ -326,12 +604,12 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
     if (block.type === 'module') { addSection(`${sectionNo}. ${content.title || 'Module'}`, 1); courseBlocks(content.blocks || []).forEach(child => renderBlock(child, numbering)); return; }
     if (block.type === 'rules_table') { if (content.title) addSection(`${sectionNo}. ${content.title}`, 1); addRulesTable({ ...content, title: '' }); return; }
     if (block.type === 'formula') { addSection(`${sectionNo}. ${content.title || 'Formule générale'}`, 1); (content.formulas || []).forEach(addFormula); return; }
-    if (block.type === 'rule_cards') { (content.cards || []).forEach((card: any, index: number) => { addSection(`${sectionNo}.${index + 1} ${card.title || 'Règle'}`, 2); addParagraph(card.text); (card.examples || []).forEach((example: any) => addExample(example.it, example.fr)); }); return; }
+    if (block.type === 'rule_cards') { (content.cards || []).forEach((card: any, index: number) => { addSection(`${sectionNo}.${index + 1} ${card.title || 'Règle'}`, 2); addParagraph(card.text); (card.examples || []).forEach((example: any) => addExample(example.it)); }); return; }
     if (block.type === 'exceptions') { addSection(`${sectionNo}. ${content.title || 'Exceptions'}`, 1); (content.items || []).forEach((item: any) => { addCallout(item.rule || 'Exception', `${item.explanation || ''}${item.examples?.length ? ` ${item.examples.map((e: any) => e.it).join(' · ')}` : ''}`, 'exception'); }); return; }
     if (block.type === 'vocab_cards' || block.type === 'chips') { addVocabTable(content.items || [], `${sectionNo}. ${content.title || (block.type === 'vocab_cards' ? 'Vocabulaire essentiel' : 'Expressions utiles')}`); return; }
-    if (block.type === 'example_list') { const title = content.title || 'Exemples d’utilisation'; addSection(`${sectionNo}. ${title}`, 1); (content.examples || []).forEach((example: any) => addExample(example.it, example.fr)); return; }
-    if (block.type === 'steps_text') { addSection(`${sectionNo}. ${content.title || 'Étapes à suivre'}`, 1); (content.steps || []).forEach((step: any, index: number) => { addParagraph(`${index + 1}. ${step.title || step.it || ''}`, { bold: true, color: BRAND.navy }); if (step.it && step.title) addExample(step.it, step.fr); }); return; }
-    if (block.type === 'key_value_list') { if (content.title) addSection(`${sectionNo}. ${content.title}`, 1); (content.rows || []).forEach((row: any) => addExample(`${row.key || ''} : ${row.it || ''}`, row.fr)); return; }
+    if (block.type === 'example_list') { const title = content.title || 'Exemples d’utilisation'; addSection(`${sectionNo}. ${title}`, 1); (content.examples || []).forEach((example: any) => addExample(example.it)); return; }
+    if (block.type === 'steps_text') { addSection(`${sectionNo}. ${content.title || 'Étapes à suivre'}`, 1); (content.steps || []).forEach((step: any, index: number) => { addParagraph(`${index + 1}. ${step.title || step.it || ''}`, { bold: true, color: BRAND.navy }); if (step.it && step.title) addExample(step.it); }); return; }
+    if (block.type === 'key_value_list') { if (content.title) addSection(`${sectionNo}. ${content.title}`, 1); (content.rows || []).forEach((row: any) => addExample(`${row.key || ''} : ${row.it || ''}`)); return; }
     if (block.type === 'recap') { addRecap(content.bullets || [], content.model); return; }
     if (block.type === 'tip' || block.type === 'warning') { addCallout(block.type === 'tip' ? 'Conseil' : 'Attention', content.text, block.type === 'tip' ? 'conseil' : 'attention'); }
   };

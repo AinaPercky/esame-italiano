@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Lesson } from '../types/lessons';
-import { createLessonPdf, normalizePdfText } from './lessonPdf';
+import { createLessonPdf, normalizePdfText, parsePdfRichParagraphs, stripPdfMarkers } from './lessonPdf';
 
 const sampleLesson: Lesson = {
   id: 'pdf-test', slug: 'passato-prossimo', type: 'grammaire', level: 'A1', duration_min: 10,
@@ -36,4 +36,71 @@ test('intègre une image d’avatar et l’identité du profil dans le PDF', asy
   const withoutPhoto = await createLessonPdf(sampleLesson, { logoDataUrl: null, displayName: 'Aina Percky' });
   const withPhoto = await createLessonPdf(sampleLesson, { logoDataUrl: null, avatarDataUrl, displayName: 'Aina Percky' });
   assert.ok(withPhoto.output('arraybuffer').byteLength > withoutPhoto.output('arraybuffer').byteLength + 20);
+});
+
+test('parsePdfRichParagraphs et stripPdfMarkers suppriment == / ++ et conservent les sauts de paragraphe', () => {
+  assert.equal(stripPdfMarkers("C'==era== una ==bella== ++giornata++."), "C'era una bella giornata.");
+  const paragraphs = parsePdfRichParagraphs("LA MIA INFANZIA\n\n==Era== una fredda mattina e C'==era== neve.");
+  assert.equal(paragraphs.length, 3);
+  assert.deepEqual(paragraphs[0], [{ text: 'LA MIA INFANZIA', highlight: 'none' }]);
+  assert.deepEqual(paragraphs[1], []);
+  assert.deepEqual(paragraphs[2], [
+    { text: 'Era', highlight: 'yellow' },
+    { text: " una fredda mattina e C'", highlight: 'none' },
+    { text: 'era', highlight: 'yellow' },
+    { text: ' neve.', highlight: 'none' }
+  ]);
+});
+
+test('le PDF supprime les traductions françaises des exemples et surligne ==Era== sans afficher ==', async () => {
+  const lessonWithHighlights: Lesson = {
+    ...sampleLesson,
+    id: 'pdf-imperfetto',
+    slug: 'imperfetto-la-mia-infanzia',
+    title_it: "L'imperfetto",
+    title_fr: "L'imparfait",
+    blocks: [
+      { id: 'vocab', type: 'vocab_cards', content: { items: [{ it: 'la neve', fr: 'la neige' }] } },
+      {
+        id: 'rules',
+        type: 'rule_cards',
+        content: {
+          cards: [{
+            title: 'Actions contemporaines',
+            text: 'Deux actions en même temps.',
+            examples: [{
+              it: 'Mentre mia nonna cucinava, io giocavo con gli animali.',
+              fr: 'Pendant que ma grand-mère cuisinait, je jouais avec les animaux.'
+            }]
+          }]
+        }
+      },
+      {
+        id: 'texte',
+        type: 'example_list',
+        content: {
+          examples: [{
+            it: "LA MIA INFANZIA\n\n==Era== una fredda mattina invernale, le case ==erano== coperte di neve e C'==era== una maestra.",
+            fr: "MON ENFANCE C'était un froid matin d'hiver, les maisons étaient couvertes de neige."
+          }]
+        }
+      }
+    ]
+  };
+
+  const doc = await createLessonPdf(lessonWithHighlights, { logoDataUrl: null });
+  const pagesContent = (doc.internal.pages || []).filter(Boolean).join('\n');
+
+  assert.doesNotMatch(pagesContent, /==/);
+  assert.doesNotMatch(pagesContent, /MON ENFANCE/);
+  assert.doesNotMatch(pagesContent, /grand-mère/);
+  assert.match(pagesContent, /\(LA\)/);
+  assert.match(pagesContent, /\(MIA\)/);
+  assert.match(pagesContent, /\(INFANZIA\)/);
+  assert.match(pagesContent, /\(Mentre\)/);
+  assert.match(pagesContent, /\(Era\)/);
+  assert.match(pagesContent, /\(erano\)/);
+  assert.match(pagesContent, /la neige/);
+  // Yellow highlight fill color (#fef08a -> 254/255, 240/255, 138/255 rounded by jsPDF to 1. 0.94 0.54 rg)
+  assert.match(pagesContent, /(?:1\.|0\.996\d*)\s+0\.94\d*\s+0\.54\d*\s+rg/);
 });
