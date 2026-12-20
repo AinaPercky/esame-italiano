@@ -330,40 +330,66 @@ function splitConjugationEnding(value: string): { stem: string; ending: string }
   return null;
 }
 
-function collectTocEntries(blocks: LessonBlock[], numbering = { n: 0 }): string[] {
-  const entries: string[] = [];
-  for (const block of blocks) {
-    const content = block.content || {};
-    if (block.type === 'dialogue' || block.type === 'discovery' || block.type === 'tip' || block.type === 'warning') continue;
-    if (block.type === 'recap') {
-      entries.push('À retenir');
-      continue;
-    }
-    if (block.type === 'key_value_list' && !content.title) continue;
-    numbering.n += 1;
-    const sectionNo = numbering.n;
+type SectionPath = number[];
+
+export interface LessonPdfSection {
+  block: LessonBlock;
+  path: SectionPath;
+}
+
+function isNumberedBlock(block: LessonBlock): boolean {
+  if (block.type === 'dialogue' || block.type === 'discovery' || block.type === 'tip' || block.type === 'warning' || block.type === 'recap') return false;
+  return !(block.type === 'key_value_list' && !block.content?.title);
+}
+
+function sectionTitle(block: LessonBlock): string {
+  const content = block.content || {};
+  if (block.type === 'module') return stripPdfMarkers(content.title || 'Module');
+  if (block.type === 'rules_table') return stripPdfMarkers(content.title || 'Tableau de synthèse');
+  if (block.type === 'formula') return stripPdfMarkers(content.title || 'Formule générale');
+  if (block.type === 'rule_cards') return stripPdfMarkers(content.title || content.cards?.[0]?.title || 'Règles d’emploi');
+  if (block.type === 'exceptions') return stripPdfMarkers(content.title || 'Exceptions');
+  if (block.type === 'vocab_cards' || block.type === 'chips') return stripPdfMarkers(content.title || (block.type === 'vocab_cards' ? 'Vocabulaire essentiel' : 'Expressions utiles'));
+  if (block.type === 'example_list') return stripPdfMarkers(content.title || 'Exemples d’utilisation');
+  if (block.type === 'steps_text') return stripPdfMarkers(content.title || 'Étapes à suivre');
+  return stripPdfMarkers(content.title || 'Section');
+}
+
+function sectionNumber(path: SectionPath): string {
+  return path.join('.');
+}
+
+function formatSectionHeading(path: SectionPath, title: string): string {
+  return `${sectionNumber(path)}${path.length === 1 ? '. ' : ' '}${title}`;
+}
+
+function buildSectionPlan(blocks: LessonBlock[], parentPath: SectionPath = []): LessonPdfSection[] {
+  const sections: LessonPdfSection[] = [];
+  let localIndex = 0;
+  for (const block of orderedCourseBlocks(blocks)) {
+    if (!isNumberedBlock(block)) continue;
+    const path = [...parentPath, ++localIndex];
+    sections.push({ block, path });
     if (block.type === 'module') {
-      entries.push(`${sectionNo}. ${stripPdfMarkers(content.title || 'Module')}`);
-      entries.push(...collectTocEntries(courseBlocks(content.blocks || []), numbering));
-    } else if (block.type === 'rules_table') {
-      entries.push(`${sectionNo}. ${stripPdfMarkers(content.title || 'Tableau de synthèse')}`);
-    } else if (block.type === 'formula') {
-      entries.push(`${sectionNo}. ${stripPdfMarkers(content.title || 'Formule générale')}`);
-    } else if (block.type === 'rule_cards') {
-      const label = stripPdfMarkers(content.title || content.cards?.[0]?.title || 'Règles d’emploi');
-      entries.push(`${sectionNo}. ${label}`);
-    } else if (block.type === 'exceptions') {
-      entries.push(`${sectionNo}. ${stripPdfMarkers(content.title || 'Exceptions')}`);
-    } else if (block.type === 'vocab_cards' || block.type === 'chips') {
-      entries.push(`${sectionNo}. ${stripPdfMarkers(content.title || (block.type === 'vocab_cards' ? 'Vocabulaire essentiel' : 'Expressions utiles'))}`);
-    } else if (block.type === 'example_list') {
-      entries.push(`${sectionNo}. ${stripPdfMarkers(content.title || 'Exemples d’utilisation')}`);
-    } else if (block.type === 'steps_text') {
-      entries.push(`${sectionNo}. ${stripPdfMarkers(content.title || 'Étapes à suivre')}`);
-    } else if (block.type === 'key_value_list') {
-      entries.push(`${sectionNo}. ${stripPdfMarkers(content.title)}`);
+      sections.push(...buildSectionPlan(block.content?.blocks || [], path));
     }
   }
+  return sections;
+}
+
+export function collectTocEntries(blocks: LessonBlock[]): string[] {
+  const entries: string[] = [];
+  for (const section of buildSectionPlan(blocks)) {
+    const { block, path } = section;
+    const number = sectionNumber(path);
+    entries.push(formatSectionHeading(path, sectionTitle(block)));
+    if (block.type === 'rule_cards') {
+      (block.content?.cards || []).forEach((card: any, index: number) => {
+        entries.push(formatSectionHeading([...path, index + 1], stripPdfMarkers(card.title || 'Règle')));
+      });
+    }
+  }
+  if (blocks.some(block => block.type === 'recap')) entries.push('À retenir');
   return entries;
 }
 
@@ -1227,7 +1253,7 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
     y += boxHeight + 5.5;
   };
 
-  const renderBlock = (block: LessonBlock, numbering: { n: number }) => {
+  const renderBlock = (block: LessonBlock, path: SectionPath) => {
     const content = block.content || {};
     if (block.type === 'dialogue') { addDialogue(content.lines || []); return; }
     if (block.type === 'discovery') { addDiscoveries(block); return; }
@@ -1240,22 +1266,25 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
       (content.rows || []).forEach((row: any) => addExample(row.it || '', row.key || ''));
       return;
     }
-    numbering.n += 1;
-    const sectionNo = numbering.n;
-    if (block.type === 'module') { addSection(`${sectionNo}. ${content.title || 'Module'}`, 1); courseBlocks(content.blocks || []).forEach(child => renderBlock(child, numbering)); return; }
-    if (block.type === 'rules_table') { addRulesTable(content, `${sectionNo}. ${content.title || 'Tableau de synthèse'}`); return; }
-    if (block.type === 'formula') { addSection(`${sectionNo}. ${content.title || 'Formule générale'}`, 1); (content.formulas || []).forEach(addFormula); return; }
+    const sectionNo = sectionNumber(path);
+    if (block.type === 'module') {
+      addSection(formatSectionHeading(path, content.title || 'Module'), 1);
+      renderCourseBlocks(content.blocks || [], path);
+      return;
+    }
+    if (block.type === 'rules_table') { addRulesTable(content, formatSectionHeading(path, content.title || 'Tableau de synthèse')); return; }
+    if (block.type === 'formula') { addSection(formatSectionHeading(path, content.title || 'Formule générale'), 1); (content.formulas || []).forEach(addFormula); return; }
     if (block.type === 'rule_cards') {
-      if (content.title) addSection(`${sectionNo}. ${content.title}`, 1);
+      if (content.title) addSection(formatSectionHeading(path, content.title), 1);
       (content.cards || []).forEach((card: any, index: number) => {
-        addSection(`${sectionNo}.${index + 1} ${card.title || 'Règle'}`, 2);
+        addSection(formatSectionHeading([...path, index + 1], card.title || 'Règle'), 2);
         addParagraph(card.text);
         (card.examples || []).forEach((example: any) => addExample(example.it));
       });
       return;
     }
     if (block.type === 'exceptions') {
-      addSection(`${sectionNo}. ${content.title || 'Exceptions'}`, 1);
+      addSection(formatSectionHeading(path, content.title || 'Exceptions'), 1);
       (content.items || []).forEach((item: any) => {
         addCallout(
           item.rule || 'Exception',
@@ -1266,17 +1295,17 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
       return;
     }
     if (block.type === 'vocab_cards' || block.type === 'chips') {
-      addVocabTable(content.items || [], `${sectionNo}. ${content.title || (block.type === 'vocab_cards' ? 'Vocabulaire essentiel' : 'Expressions utiles')}`);
+      addVocabTable(content.items || [], formatSectionHeading(path, content.title || (block.type === 'vocab_cards' ? 'Vocabulaire essentiel' : 'Expressions utiles')));
       return;
     }
     if (block.type === 'example_list') {
       const title = content.title || 'Exemples d’utilisation';
-      addSection(`${sectionNo}. ${title}`, 1);
+      addSection(formatSectionHeading(path, title), 1);
       (content.examples || []).forEach((example: any) => addExample(example.it));
       return;
     }
     if (block.type === 'steps_text') {
-      addSection(`${sectionNo}. ${content.title || 'Étapes à suivre'}`, 1);
+      addSection(formatSectionHeading(path, content.title || 'Étapes à suivre'), 1);
       (content.steps || []).forEach((step: any, index: number) => {
         addParagraph(`${index + 1}. ${step.title || step.it || ''}`, { bold: true, color: BRAND.navy });
         if (step.it && step.title) addExample(step.it);
@@ -1284,10 +1313,21 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
       return;
     }
     if (block.type === 'key_value_list') {
-      addSection(`${sectionNo}. ${content.title}`, 1);
+      addSection(formatSectionHeading(path, content.title), 1);
       (content.rows || []).forEach((row: any) => addExample(row.it || '', row.key || ''));
     }
   };
+
+  function renderCourseBlocks(blocks: LessonBlock[], parentPath: SectionPath = []): void {
+    let localIndex = 0;
+    for (const block of orderedCourseBlocks(blocks)) {
+      if (isNumberedBlock(block)) {
+        renderBlock(block, [...parentPath, ++localIndex]);
+      } else {
+        renderBlock(block, parentPath);
+      }
+    }
+  }
 
   // Page 1 — En-tête épuré, objectif, mini-sommaire et démarrage direct du contenu.
   const orderedBlocks = orderedCourseBlocks(lesson.blocks || []);
@@ -1310,8 +1350,7 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
   addMiniSommaire(collectTocEntries(orderedBlocks));
 
   // Les blocs dialogue/discovery restent interactifs dans l’application, mais ne sont pas imprimés.
-  const numbering = { n: 0 };
-  orderedBlocks.forEach(block => renderBlock(block, numbering));
+  renderCourseBlocks(orderedBlocks);
   if (y <= TOP_CONTENT + 5) addParagraph('Le contenu pédagogique de cette leçon sera bientôt disponible.');
 
   let mindMapPage: number | null = null;
