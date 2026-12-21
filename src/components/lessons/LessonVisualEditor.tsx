@@ -319,7 +319,17 @@ export const LessonVisualEditor: React.FC<Props> = ({ draft, onChange }) => {
   };
 
   const addBlock = (type: LessonBlockType) => {
-    update({ blocks: [...draft.blocks, { type, content: clone(blockTemplates[type]), position: draft.blocks.length }] });
+    const hasManualPdfOrder = draft.blocks.some(block => Number.isFinite(block.content?.pdf?.order));
+    const added: LessonBlock = { type, content: clone(blockTemplates[type]), position: draft.blocks.length };
+    const nextBlocks = [...draft.blocks, added];
+    update({
+      blocks: hasManualPdfOrder
+        ? nextBlocks.map((block, order) => ({
+            ...block,
+            content: { ...block.content, pdf: { ...(block.content?.pdf || {}), order } }
+          }))
+        : nextBlocks
+    });
   };
   const moveBlock = (index: number, delta: number) => {
     const target = index + delta;
