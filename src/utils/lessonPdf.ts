@@ -1338,10 +1338,13 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
     }
     if (block.type === 'steps_text') {
       if (heading) addSection(heading, 1);
-      (content.steps || []).forEach((step: any, index: number) => {
+      const listCounters: number[] = [];
+      (content.steps || []).forEach((step: any) => {
         const level = Math.min(3, Math.max(0, Number(step.pdfLevel) || 0));
+        listCounters.length = level + 1;
+        listCounters[level] = (listCounters[level] || 0) + 1;
         const marker = step.pdfMarker || 'number';
-        const prefix = formatPdfListPrefix(index, marker);
+        const prefix = formatPdfListPrefix(listCounters[level] - 1, marker);
         addParagraph(`${prefix ? prefix + ' ' : ''}${step.title ? stripLeadingSectionNumber(step.title) : step.it || ''}`, { bold: true, color: BRAND.navy, indent: level * 5 });
         if (step.it && step.title) addExample(step.it);
       });

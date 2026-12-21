@@ -19,7 +19,7 @@ Le panneau **Structure du PDF** est disponible dans l'éditeur visuel de leçon.
 - **Ajouter un titre** crée un conteneur de section. Utiliser « Ajouter une sous-section » pour créer un niveau inférieur.
 - **Titre affiché dans le PDF** permet de définir le libellé éditorial du titre sans remplacer le contenu pédagogique du bloc.
 - **Afficher ce titre dans le PDF** permet de masquer uniquement l'en-tête imprimé. Le contenu du bloc reste conservé.
-- Les flèches haut/bas réorganisent les titres et sections sans glisser-déposer.
+- Les flèches haut/bas réorganisent les titres et sections sans glisser-déposer. Les flèches gauche/droite permettent de sortir une section de son parent ou de l'imbriquer sous une section précédente.
 - La suppression d'un élément retire le bloc correspondant du contenu de la leçon. Une confirmation est demandée, en particulier si une section contient des sous-sections.
 
 ### Convention de numérotation des titres
