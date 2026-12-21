@@ -129,3 +129,17 @@ test('si la leçon contient déjà un dialogue source, un example_list adjacent 
     assert.equal(screens[2].block.id, 'extra-examples');
   }
 });
+
+test('buildScreens place toujours À retenir (recap) en dernier écran de cours avant done', () => {
+  const screens = buildScreens(makeLesson([
+    dialogue,
+    { id: 'recap-early', type: 'recap', content: { bullets: ['Synthèse'] } },
+    { id: 'formula', type: 'formula', content: {} },
+    { id: 'examples', type: 'example_list', content: {} }
+  ], 'direct'));
+  const partIds = screens
+    .filter((screen): screen is Extract<typeof screen, { kind: 'part' }> => screen.kind === 'part')
+    .map(screen => screen.block.id);
+  assert.deepEqual(partIds, ['formula', 'examples', 'recap-early']);
+  assert.equal(screens[screens.length - 1].kind, 'done');
+});

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Lesson } from '../types/lessons';
 import { collectTocEntries, computeMindMapPageLayout, createLessonPdf, formatPdfListPrefix, normalizePdfText, parsePdfRichParagraphs, stripPdfMarkers } from './lessonPdf';
+import { addSubtitleToBlocks, moveRuleCardsToSection } from './lessonPdfStructure';
 
 const sampleLesson: Lesson = {
   id: 'pdf-test', slug: 'passato-prossimo', type: 'grammaire', level: 'A1', duration_min: 10,
@@ -379,4 +380,133 @@ test('un titre masqué ne consomme pas de numéro de section', () => {
     { id: 'visible', type: 'example_list', content: { title: 'Visible' } }
   ]);
   assert.deepEqual(entries, ['1. Visible']);
+});
+
+test('les sous-titres imbriqués via pdf.level produisent 1., 1.1, 1.1.1 dans le sommaire et le PDF', async () => {
+  const lessonWithNestedSubtitles: Lesson = {
+    ...sampleLesson,
+    id: 'pdf-nested-subtitles',
+    blocks: [
+      { id: 't1', type: 'vocab_cards', content: { title: 'Base lexicale', pdf: { order: 0, level: 0 }, items: [{ it: 'casa', fr: 'maison' }] } },
+      { id: 't1-1', type: 'formula', content: { title: 'Structure dérivée', pdf: { order: 1, level: 1 }, formulas: [] } },
+      { id: 't1-1-1', type: 'example_list', content: { title: 'Application précise', pdf: { order: 2, level: 2 }, examples: [{ it: 'A casa mia.' }] } }
+    ]
+  };
+
+  assert.deepEqual(collectTocEntries(lessonWithNestedSubtitles.blocks), [
+    '1. Base lexicale',
+    '1.1 Structure dérivée',
+    '1.1.1 Application précise'
+  ]);
+
+  const doc = await createLessonPdf(lessonWithNestedSubtitles, { logoDataUrl: null });
+  const pagesContent = (doc.internal.pages || []).filter(Boolean).join('\n');
+  assert.match(pagesContent, /\(1\.1 Structure dérivée\)/);
+  assert.match(pagesContent, /\(1\.1\.1 Application précise\)/);
+});
+
+test('collectTocEntries et createLessonPdf restent synchronisés après déplacement de cartes rule_cards dans un sous-titre', async () => {
+  const baseBlocks: Lesson['blocks'] = [
+    { id: 's1', type: 'module', content: { title: 'Intro', blocks: [], pdf: { order: 0, level: 0 } } },
+    { id: 's2', type: 'module', content: { title: 'Il pronome NE', blocks: [], pdf: { order: 1, level: 0 } } },
+    {
+      id: 'ci',
+      type: 'rule_cards',
+      content: {
+        title: 'Il pronome CI',
+        pdf: { order: 2, level: 0 },
+        cards: [
+          { title: 'Le pronom CI', text: 'Présentation', examples: [{ it: 'Ci vado.' }] },
+          { title: 'ci = qui, in questo posto', text: 'Lieu', examples: [{ it: 'Ci abito.' }] },
+          { title: 'ci = a questa cosa', text: 'Chose', examples: [{ it: 'Ci credo.' }] }
+        ]
+      }
+    }
+  ];
+
+  // Avant déplacement : le sous-titre suit 3.3 -> 3.4
+  const withSubtitle = addSubtitleToBlocks(baseBlocks, [2], 'ci-regles', "Règles d'emploi");
+  assert.deepEqual(collectTocEntries(withSubtitle), [
+    '1. Intro',
+    '2. Il pronome NE',
+    '3. Il pronome CI',
+    '3.1 Le pronom CI',
+    '3.2 ci = qui, in questo posto',
+    '3.3 ci = a questa cosa',
+    "3.4 Règles d'emploi"
+  ]);
+
+  // Après déplacement : 3.1 + 3.2 -> 3.2.1, 3.2.2 sans titre dupliqué
+  const movedBlocks = moveRuleCardsToSection(withSubtitle, [2], [1, 2], [3], idx => `moved-${idx}`);
+  assert.deepEqual(collectTocEntries(movedBlocks), [
+    '1. Intro',
+    '2. Il pronome NE',
+    '3. Il pronome CI',
+    '3.1 Le pronom CI',
+    "3.2 Règles d'emploi",
+    '3.2.1 ci = qui, in questo posto',
+    '3.2.2 ci = a questa cosa'
+  ]);
+
+  const doc = await createLessonPdf(
+    { ...sampleLesson, id: 'pdf-ci-sync', blocks: movedBlocks },
+    { logoDataUrl: null }
+  );
+  const pagesContent = (doc.internal.pages || []).filter(Boolean).join('\n');
+  assert.match(pagesContent, /\(3\.2 Règles d'emploi\)/);
+  assert.match(pagesContent, /\(3\.2\.1 ci = qui, in questo posto\)/);
+  assert.match(pagesContent, /\(Ci\)/);
+  assert.match(pagesContent, /\(abito\.\)/);
+  // Aucun doublon de titre (1 dans le sommaire + 1 dans le corps = 2 occurrences maximum)
+  assert.equal((pagesContent.match(/\(3\.2\.1 ci = qui, in questo posto\)/g) || []).length, 2);
+});
+
+test('createLessonPdf place toujours À retenir après toutes les sections, même si recap est imbriqué ou placé en premier', async () => {
+  const reorderedLesson: Lesson = {
+    ...sampleLesson,
+    id: 'pdf-recap-always-last',
+    blocks: [
+      { id: 'recap-top', type: 'recap', content: { bullets: ['Synthèse finale.'], pdf: { order: 0 } } },
+      {
+        id: 'sec-1',
+        type: 'module',
+        content: {
+          title: 'Première section',
+          pdf: { order: 1, level: 0 },
+          blocks: [
+            { id: 'recap-inner', type: 'recap', content: { bullets: ['Note finale imbriquée.'], pdf: { order: 0 } } },
+            { id: 'ex-1', type: 'example_list', content: { title: 'Exemples 1', examples: [{ it: 'Uno.' }], pdf: { order: 1 } } }
+          ]
+        }
+      },
+      {
+        id: 'sec-2',
+        type: 'module',
+        content: {
+          title: 'Dernière section ajoutée',
+          pdf: { order: 2, level: 0 },
+          blocks: [
+            { id: 'ex-2', type: 'example_list', content: { title: 'Exemples 2', examples: [{ it: 'Due.' }], pdf: { order: 0 } } }
+          ]
+        }
+      }
+    ]
+  };
+
+  assert.deepEqual(collectTocEntries(reorderedLesson.blocks), [
+    '1. Première section',
+    '1.1 Exemples 1',
+    '2. Dernière section ajoutée',
+    '2.1 Exemples 2',
+    'À retenir'
+  ]);
+
+  const doc = await createLessonPdf(reorderedLesson, { logoDataUrl: null });
+  const pagesContent = (doc.internal.pages || []).filter(Boolean).join('\n');
+  const lastSectionIdx = pagesContent.lastIndexOf('(2.1 Exemples 2)');
+  const recapTopIdx = pagesContent.indexOf('(Synthèse)');
+  const recapInnerIdx = pagesContent.indexOf('(imbriquée.)');
+  assert.ok(lastSectionIdx >= 0);
+  assert.ok(recapTopIdx > lastSectionIdx, 'Le bloc recap racine doit apparaître après la dernière section');
+  assert.ok(recapInnerIdx > lastSectionIdx, 'Le bloc recap imbriqué doit apparaître après la dernière section');
 });

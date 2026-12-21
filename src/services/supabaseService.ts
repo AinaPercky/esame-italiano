@@ -2198,6 +2198,137 @@ class SupabaseService {
     }
   }
 
+  private static readonly QUIZ_SUBMISSIONS_PUBLIC_COLUMNS =
+    'id,quiz_id,quiz_title,student_id,student_name,student_number,class_id,class_name,started_at,submitted_at,answers,score,max_score,score_20,status,feedback,date,attempt_number,launch_id,attendance_status,retry_grant_id,is_counted';
+
+  private isStatementTimeoutError(error: any): boolean {
+    if (!error) return false;
+    return (
+      error.code === '57014' ||
+      /canceling statement due to statement timeout|statement timeout/i.test(String(error.message || ''))
+    );
+  }
+
+  private async fetchQuizSubmissionsPaginated(
+    client: SupabaseClient,
+    initialPageSize = 150
+  ): Promise<{ data: any[]; error: any }> {
+    const rows: any[] = [];
+    let offset = 0;
+    let pageSize = initialPageSize;
+
+    while (true) {
+      const { data, error } = await client
+        .from('quiz_submissions')
+        .select(SupabaseService.QUIZ_SUBMISSIONS_PUBLIC_COLUMNS)
+        .order('id', { ascending: true })
+        .range(offset, offset + pageSize - 1);
+
+      if (error) {
+        if (this.isStatementTimeoutError(error) && pageSize > 25) {
+          pageSize = Math.max(25, Math.floor(pageSize / 3));
+          console.warn(`[Supabase] Timeout sur quiz_submissions (offset ${offset}), nouvelle tentative par lots de ${pageSize}.`);
+          continue;
+        }
+        if (this.isStatementTimeoutError(error) && rows.length > 0) {
+          console.warn(`[Supabase] Chargement partiel de quiz_submissions (${rows.length} résultats) suite à un timeout.`);
+          return { data: rows, error: null };
+        }
+        return { data: rows, error };
+      }
+
+      const page = Array.isArray(data) ? data : [];
+      rows.push(...page);
+      if (page.length < pageSize) break;
+      offset += page.length;
+    }
+
+    return { data: rows, error: null };
+  }
+
+  private async fetchTeacherQuizSubmissionsPageRpc(
+    client: SupabaseClient,
+    pageSize = 75
+  ): Promise<{ data: any[]; error: any }> {
+    const rows: any[] = [];
+    let offset = 0;
+
+    while (true) {
+      const { data, error } = await client.rpc('get_teacher_quiz_submissions_page', {
+        p_limit: pageSize,
+        p_offset: offset
+      });
+      if (error) return { data: rows, error };
+      const page = Array.isArray(data) ? data : [];
+      rows.push(...page);
+      if (page.length < pageSize) break;
+      offset += page.length;
+    }
+
+    return { data: rows, error: null };
+  }
+
+  private async fetchTeacherQuizSubmissions(
+    client: SupabaseClient
+  ): Promise<{ data: any[]; error: any }> {
+    const directRpc = await client.rpc('get_teacher_quiz_submissions');
+    if (!directRpc.error) {
+      return { data: Array.isArray(directRpc.data) ? directRpc.data : [], error: null };
+    }
+
+    if (!this.isStatementTimeoutError(directRpc.error)) {
+      return { data: [], error: directRpc.error };
+    }
+
+    console.warn(
+      '[Supabase] get_teacher_quiz_submissions a expiré (statement timeout), tentative de chargement paginé.'
+    );
+
+    const pagedRpc = await this.fetchTeacherQuizSubmissionsPageRpc(client, 75);
+    if (!pagedRpc.error) {
+      return pagedRpc;
+    }
+
+    if (!isSupabaseMissingRpcError(pagedRpc.error)) {
+      console.warn('[Supabase] RPC paginée indisponible ou expirée :', pagedRpc.error.message);
+    }
+
+    // Repli allégé : colonnes publiques triées par clé primaire (sans le gros JSONB questions_snapshot)
+    // pour éviter de bloquer le démarrage de l'application.
+    console.warn(
+      '[Supabase] Bascule vers le chargement allégé paginé de quiz_submissions (sans questions_snapshot).'
+    );
+    const lightweight = await this.fetchQuizSubmissionsPaginated(client, 150);
+    if (lightweight.error && this.isStatementTimeoutError(lightweight.error)) {
+      console.warn(
+        '[Supabase] Impossible de charger quiz_submissions avant le timeout :',
+        lightweight.error.message
+      );
+      return { data: lightweight.data || [], error: null };
+    }
+    return lightweight;
+  }
+
+  private async fetchStudentQuizSubmissions(
+    client: SupabaseClient
+  ): Promise<{ data: any[]; error: any }> {
+    const res = await client
+      .from('quiz_submissions')
+      .select(SupabaseService.QUIZ_SUBMISSIONS_PUBLIC_COLUMNS);
+    if (!res.error) {
+      return { data: Array.isArray(res.data) ? res.data : [], error: null };
+    }
+    if (!this.isStatementTimeoutError(res.error)) {
+      return { data: [], error: res.error };
+    }
+    console.warn('[Supabase] Timeout sur les résultats quiz élève, bascule vers le chargement paginé.');
+    const paged = await this.fetchQuizSubmissionsPaginated(client, 100);
+    if (paged.error && this.isStatementTimeoutError(paged.error)) {
+      return { data: paged.data || [], error: null };
+    }
+    return paged;
+  }
+
   /**
    * Importe les données depuis Supabase vers l'application locale
    */
@@ -2270,9 +2401,9 @@ class SupabaseService {
       const detailsRequest = isStudentSession ? emptyRows : isAuthenticated ? client.from('evaluation_details').select('evaluation_id,rubric_id,is_validated,awarded_points,error_note') : emptyRows;
       const passOrderRequest = isStudentSession ? emptyRows : isAuthenticated ? client.from('exam_pass_order').select('id,exam_id,student_id,position,status,created_at') : emptyRows;
       const quizSubmissionsRequest = isTeacher
-        ? client.rpc('get_teacher_quiz_submissions')
+        ? this.fetchTeacherQuizSubmissions(client)
         : isAuthenticated
-          ? client.from('quiz_submissions').select('id,quiz_id,quiz_title,student_id,student_name,student_number,class_id,class_name,started_at,submitted_at,answers,score,max_score,score_20,status,feedback,date,attempt_number,launch_id,attendance_status,retry_grant_id,is_counted')
+          ? this.fetchStudentQuizSubmissions(client)
           : emptyRequest;
       // The student roster RPC exposes only classmate names and identifiers,
       // never e-mail addresses or private profile fields.

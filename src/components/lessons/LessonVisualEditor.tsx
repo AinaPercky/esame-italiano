@@ -226,13 +226,13 @@ const DiscoveryQuestionEditor: React.FC<{ content: any; onChange: (content: any)
 
   return <section className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="text-sm font-bold text-slate-900">Constructeur de questionnaire</h4><p className="text-xs text-slate-500">Ajoutez des questions de formats différents dans le même questionnaire.</p></div>
-      <span className="rounded-full bg-[#e6f0f7] px-3 py-1 text-xs font-bold text-[#072a3f]">{steps.length} question(s)</span></div>
+      <span className="text-xs font-bold text-[#072a3f]">{steps.length} question{steps.length > 1 ? 's' : ''}</span></div>
     {steps.map((step, index) => <article key={step.id || index} className="space-y-3 rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2"><h5 className="text-xs font-bold uppercase tracking-wide text-slate-500">Question {index + 1}</h5>
-        <div className="flex gap-1">
-          <button type="button" disabled={index === 0} onClick={() => onChange({ ...content, steps: steps.map((s, i) => i === index - 1 ? steps[index] : i === index ? steps[index - 1] : s) })} className="h-8 w-8 rounded-lg border border-slate-200 disabled:opacity-30"><ArrowUp size={14} className="mx-auto" /></button>
-          <button type="button" disabled={index === steps.length - 1} onClick={() => onChange({ ...content, steps: steps.map((s, i) => i === index + 1 ? steps[index] : i === index ? steps[index + 1] : s) })} className="h-8 w-8 rounded-lg border border-slate-200 disabled:opacity-30"><ArrowDown size={14} className="mx-auto" /></button>
-          <button type="button" onClick={() => onChange({ ...content, steps: steps.filter((_, i) => i !== index) })} className="h-8 w-8 rounded-lg border border-rose-200 text-rose-700"><Trash2 size={14} className="mx-auto" /></button>
+        <div className="flex gap-1.5">
+          <button type="button" aria-label={`Monter question ${index + 1}`} disabled={index === 0} onClick={() => onChange({ ...content, steps: steps.map((s, i) => i === index - 1 ? steps[index] : i === index ? steps[index - 1] : s) })} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-200 disabled:opacity-30"><ArrowUp size={15} /></button>
+          <button type="button" aria-label={`Descendre question ${index + 1}`} disabled={index === steps.length - 1} onClick={() => onChange({ ...content, steps: steps.map((s, i) => i === index + 1 ? steps[index] : i === index ? steps[index + 1] : s) })} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-200 disabled:opacity-30"><ArrowDown size={15} /></button>
+          <button type="button" aria-label={`Supprimer question ${index + 1}`} onClick={() => onChange({ ...content, steps: steps.filter((_, i) => i !== index) })} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-rose-200 text-rose-700"><Trash2 size={15} /></button>
         </div>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -281,10 +281,10 @@ export const LessonVisualEditor: React.FC<Props> = ({ draft, onChange }) => {
           </div>
           {value.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 bg-white px-3 py-3 text-xs text-slate-500">Aucun élément pour le moment. Utilisez « Ajouter » pour commencer.</p>}
           {value.map((item, index) => (
-            <div key={index} className="relative rounded-xl border border-slate-200 bg-white p-3 pr-11">
+            <div key={index} className="relative rounded-xl border border-slate-200 bg-white p-3 pr-12">
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">{humanize(label)} · {index + 1}</span>
-                <button type="button" aria-label={`Supprimer ${humanize(label)} ${index + 1}`} onClick={() => updateBlock(blockIndex, { ...block, content: setAtPath(block.content, path, value.filter((_: any, i: number) => i !== index)) })} className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"><Trash2 size={15} /></button>
+                <button type="button" aria-label={`Supprimer ${humanize(label)} ${index + 1}`} onClick={() => updateBlock(blockIndex, { ...block, content: setAtPath(block.content, path, value.filter((_: any, i: number) => i !== index)) })} className="absolute right-1.5 top-1.5 inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"><Trash2 size={15} /></button>
               </div>
               {renderNode(item, [...path, index], String(index), depth + 1, blockIndex, block)}
             </div>
@@ -293,7 +293,11 @@ export const LessonVisualEditor: React.FC<Props> = ({ draft, onChange }) => {
       );
     }
     if (value && typeof value === 'object') {
-      const entries = Object.entries(value);
+      const entries = Object.entries(value).filter(([key]) => {
+        // Les réglages PDF (pdf, pdfLevel, pdfMarker) sont gérés dans « Structure du PDF », y compris dans les sous-sections.
+        if (key === 'pdf' || key === 'pdfLevel' || key === 'pdfMarker') return false;
+        return true;
+      });
       return (
         <div key={pathKey} className={depth === 0 ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 gap-3 sm:grid-cols-2'}>
           {entries.map(([key, child]) => {
@@ -406,18 +410,25 @@ export const LessonVisualEditor: React.FC<Props> = ({ draft, onChange }) => {
       <section className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div><h3 className="text-sm font-bold text-slate-900">Contenu pédagogique</h3><p className="text-xs text-slate-500">Chaque partie est un bloc indépendant que vous pouvez compléter et réorganiser.</p></div>
-          <span className="rounded-full bg-[#e6f0f7] px-3 py-1 text-xs font-bold text-[#072a3f]">{draft.blocks.length} partie(s)</span>
+          <span className="text-xs font-bold text-[#072a3f]">{draft.blocks.length} partie{draft.blocks.length > 1 ? 's' : ''}</span>
         </div>
         {draft.blocks.map((block, index) => {
           return (
             <article key={block.id || index} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
               <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-3 py-3 sm:px-4">
-                <div className="flex min-w-0 items-center gap-2"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#e6f0f7] text-[#0b3c5d]"><Rows3 size={16} /></span><div className="min-w-0"><h4 className="truncate text-sm font-bold text-slate-900">{blockLabels[block.type] || humanize(block.type)}</h4><p className="text-[11px] text-slate-500">Partie {index + 1} · {block.type}</p></div></div>
-                <div className="flex items-center gap-1">
-                  <button type="button" disabled={index === 0} aria-label="Monter la partie" onClick={() => moveBlock(index, -1)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-35"><ArrowUp size={15} /></button>
-                  <button type="button" disabled={index === draft.blocks.length - 1} aria-label="Descendre la partie" onClick={() => moveBlock(index, 1)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-35"><ArrowDown size={15} /></button>
-                  <button type="button" aria-label="Dupliquer la partie" onClick={() => update({ blocks: [...draft.blocks.slice(0,index+1), { ...clone(block), id: undefined }, ...draft.blocks.slice(index+1)] })} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"><Copy size={15} /></button>
-                  <button type="button" aria-label="Supprimer la partie" onClick={() => update({ blocks: draft.blocks.filter((_, i) => i !== index).map((item, position) => ({ ...item, position })) })} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-rose-200 bg-white text-rose-700 hover:bg-rose-50"><Trash2 size={15} /></button>
+                <div className="flex min-w-0 items-center gap-2"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e6f0f7] text-[#0b3c5d]"><Rows3 size={16} /></span><div className="min-w-0"><h4 className="truncate text-sm font-bold text-slate-900">{blockLabels[block.type] || humanize(block.type)}</h4><p className="text-[11px] text-slate-500">Partie {index + 1} · {block.type}</p></div></div>
+                <div className="flex items-center gap-1.5">
+                  <button type="button" disabled={index === 0} aria-label="Monter la partie" onClick={() => moveBlock(index, -1)} className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-35"><ArrowUp size={15} /></button>
+                  <button type="button" disabled={index === draft.blocks.length - 1} aria-label="Descendre la partie" onClick={() => moveBlock(index, 1)} className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-35"><ArrowDown size={15} /></button>
+                  <button type="button" aria-label="Dupliquer la partie" onClick={() => {
+                    const cloned = clone(block);
+                    if (cloned.content?.pdf && typeof cloned.content.pdf === 'object') {
+                      const { order: _ignored, ...restPdf } = cloned.content.pdf;
+                      cloned.content.pdf = restPdf;
+                    }
+                    update({ blocks: [...draft.blocks.slice(0, index + 1), { ...cloned, id: undefined }, ...draft.blocks.slice(index + 1)] });
+                  }} className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"><Copy size={15} /></button>
+                  <button type="button" aria-label="Supprimer la partie" onClick={() => update({ blocks: draft.blocks.filter((_, i) => i !== index).map((item, position) => ({ ...item, position })) })} className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-rose-200 bg-white text-rose-700 hover:bg-rose-50"><Trash2 size={15} /></button>
                 </div>
               </header>
               <div className="space-y-4 p-3 sm:p-4">

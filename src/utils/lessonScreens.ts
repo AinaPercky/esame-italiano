@@ -45,7 +45,11 @@ export function buildScreens(lesson: Lesson): LessonScreen[] {
 
   const dialogues = blocks.filter((block, index) => isIntroBlock(block, index));
   const discoveries = lesson.method === 'inductive' ? blocks.filter(block => block.type === 'discovery') : [];
-  const lessonParts = blocks.filter((block, index) => !isIntroBlock(block, index) && block.type !== 'discovery' && !CALLOUT_TYPES.has(block.type));
+  const rawLessonParts = blocks.filter((block, index) => !isIntroBlock(block, index) && block.type !== 'discovery' && !CALLOUT_TYPES.has(block.type));
+  const lessonParts = [
+    ...rawLessonParts.filter(block => block.type !== 'recap'),
+    ...rawLessonParts.filter(block => block.type === 'recap')
+  ];
   const totalSteps = discoveries.reduce((total, block) => total + (block.content?.steps?.length || 0), 0);
 
   const screens: LessonScreen[] = [];

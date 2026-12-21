@@ -1,6 +1,16 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Lesson, LessonBlock } from '../types/lessons';
+import {
+  collectRecapBlocks,
+  computeCourseBlockPaths,
+  computeRuleCardHierarchy,
+  formatPdfListPrefix,
+  isPdfHeadingBlock,
+  orderedCourseEntries,
+  type PdfHeadingConfig
+} from './lessonPdfStructure';
+export { formatPdfListPrefix };
 
 const BRAND = {
   navy: [11, 42, 66] as [number, number, number],          // #0B2A42
@@ -276,25 +286,8 @@ function courseBlocks(blocks: LessonBlock[] = []): LessonBlock[] {
   });
 }
 
-function blockRank(block: LessonBlock): number {
-  const ranks: Record<string, number> = {
-    vocab_cards: 1, chips: 1, rules_table: 2, formula: 3, rule_cards: 4, steps_text: 4,
-    exceptions: 5, example_list: 6, key_value_list: 6, tip: 7, warning: 7, recap: 8, module: 9
-  };
-  return ranks[block.type] ?? 8;
-}
-
 function orderedCourseBlocks(blocks: LessonBlock[] = []): LessonBlock[] {
-  const printable = blocks.filter(block => block.type !== 'dialogue' && block.type !== 'discovery');
-  const hasManualOrder = printable.some(block => Number.isFinite(block.content?.pdf?.order));
-  return printable.sort((a, b) => {
-    if (hasManualOrder) {
-      const aOrder = Number.isFinite(a.content?.pdf?.order) ? Number(a.content.pdf.order) : blockRank(a) * 1000;
-      const bOrder = Number.isFinite(b.content?.pdf?.order) ? Number(b.content.pdf.order) : blockRank(b) * 1000;
-      return aOrder - bOrder;
-    }
-    return blockRank(a) - blockRank(b);
-  });
+  return orderedCourseEntries(blocks).map(entry => entry.block);
 }
 
 function lessonTypeLabel(type: string): string {
@@ -345,8 +338,7 @@ export interface LessonPdfSection {
 }
 
 function isNumberedBlock(block: LessonBlock): boolean {
-  if (block.type === 'dialogue' || block.type === 'discovery' || block.type === 'tip' || block.type === 'warning' || block.type === 'recap') return false;
-  return !(block.type === 'key_value_list' && !block.content?.title);
+  return isPdfHeadingBlock(block);
 }
 
 function stripLeadingSectionNumber(value: unknown): string {
@@ -371,20 +363,11 @@ function sectionNumber(path: SectionPath): string {
   return path.join('.');
 }
 
-type PdfHeadingConfig = { numbering?: 'auto' | 'none' | 'custom'; customNumber?: string; title?: string; includeHeading?: boolean };
-
 function formatSectionHeading(path: SectionPath, title: string, config: PdfHeadingConfig = {}): string {
   const cleanTitle = stripLeadingSectionNumber(config.title || title);
   if (config.numbering === 'none') return cleanTitle;
   if (config.numbering === 'custom') return [String(config.customNumber || '').trim(), cleanTitle].filter(Boolean).join(' ');
   return `${sectionNumber(path)}${path.length === 1 ? '. ' : ' '}${cleanTitle}`;
-}
-
-export function formatPdfListPrefix(index: number, marker: 'number' | 'letter' | 'bullet' | 'none' = 'number'): string {
-  if (marker === 'bullet') return '•';
-  if (marker === 'none') return '';
-  if (marker === 'letter') return `${String.fromCharCode(97 + (Math.max(0, index) % 26))})`;
-  return `${Math.max(0, index) + 1}.`;
 }
 
 function getSectionHeading(block: LessonBlock, path: SectionPath, fallbackTitle: string): string {
@@ -394,11 +377,9 @@ function getSectionHeading(block: LessonBlock, path: SectionPath, fallbackTitle:
 
 function buildSectionPlan(blocks: LessonBlock[], parentPath: SectionPath = []): LessonPdfSection[] {
   const sections: LessonPdfSection[] = [];
-  let localIndex = 0;
-  for (const block of orderedCourseBlocks(blocks)) {
+  for (const { block, path } of computeCourseBlockPaths(blocks, parentPath)) {
     if (!isNumberedBlock(block)) continue;
     const visibleHeading = block.content?.pdf?.includeHeading !== false;
-    const path = visibleHeading ? [...parentPath, ++localIndex] : parentPath;
     if (visibleHeading) sections.push({ block, path });
     if (block.type === 'module') {
       sections.push(...buildSectionPlan(block.content?.blocks || [], path));
@@ -417,8 +398,16 @@ export function collectTocEntries(blocks: LessonBlock[]): string[] {
     const { block, path } = section;
     if (block.content?.pdf?.includeHeading !== false) entries.push(getSectionHeading(block, path, sectionTitle(block)));
     if (block.type === 'rule_cards') {
-      (block.content?.cards || []).forEach((card: any, index: number) => {
-        if (card.pdf?.includeHeading !== false) entries.push(formatSectionHeading([...path, index + 1], stripLeadingSectionNumber(card.title || 'Règle'), card.pdf || {}));
+      computeRuleCardHierarchy(block.content?.cards || [], path).forEach(cardNode => {
+        if (cardNode.isVisible) {
+          entries.push(
+            formatSectionHeading(
+              cardNode.pdfPath,
+              stripLeadingSectionNumber(cardNode.card?.title || 'Règle'),
+              cardNode.card?.pdf || {}
+            )
+          );
+        }
       });
     }
   }
@@ -834,11 +823,12 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
 
   const addHeading = (title: string, level = 1, minFollowingSpace?: number) => {
     if (!title?.trim()) return;
-    const size = level === 1 ? 16 : 13;
-    const lineHeight = level === 1 ? 6.2 : 5.2;
-    const lines = wrapped(title, CONTENT_WIDTH, size, true);
-    const topSpace = y > TOP_CONTENT + 2 ? (level === 1 ? 5.5 : 3.5) : 0;
-    const bottomSpace = level === 1 ? 2.5 : 2.0;
+    const size = level === 1 ? 16 : level === 2 ? 13 : 11.5;
+    const lineHeight = level === 1 ? 6.2 : level === 2 ? 5.2 : 4.7;
+    const indent = level >= 3 ? 3 : 0;
+    const lines = wrapped(title, CONTENT_WIDTH - indent, size, true);
+    const topSpace = y > TOP_CONTENT + 2 ? (level === 1 ? 5.5 : level === 2 ? 3.5 : 2.6) : 0;
+    const bottomSpace = level === 1 ? 2.5 : level === 2 ? 2.0 : 1.6;
     const guardFollow = minFollowingSpace ?? (level === 1 ? 24 : 18);
     // break-after: avoid — guarantee heading + its opening block stay together.
     ensureSpace(topSpace + lines.length * lineHeight + bottomSpace + guardFollow);
@@ -846,7 +836,7 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
     font(true);
     doc.setFontSize(size);
     doc.setTextColor(...(level === 1 ? BRAND.navy : BRAND.ink));
-    doc.text(lines, MARGIN, y);
+    doc.text(lines, MARGIN + indent, y);
     y += lines.length * lineHeight + bottomSpace;
   };
 
@@ -979,13 +969,13 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
     });
   };
 
-  const addVocabTable = (items: any[], title: string) => {
+  const addVocabTable = (items: any[], title: string, headingLevel = 1) => {
     if (!items?.length) return;
     const useFourColumns = items.length > 14;
     const estRows = useFourColumns ? Math.ceil(items.length / 2) : items.length;
     const estimatedHeight = 10 + estRows * 8;
     const isSmallTable = estRows <= 8 && estimatedHeight <= pageBottom - TOP_CONTENT - 8;
-    if (title) addSection(title, 1, isSmallTable ? estimatedHeight : 24);
+    if (title) addSection(title, headingLevel, isSmallTable ? estimatedHeight : 24);
 
     if (!useFourColumns) {
       autoTable(doc, {
@@ -1119,18 +1109,18 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
     y = (doc as any).lastAutoTable.finalY + 6.5;
   };
 
-  const addRulesTable = (content: any, sectionHeading?: string) => {
+  const addRulesTable = (content: any, sectionHeading?: string, headingLevel = 1) => {
     const columns: string[] = content.columns || [];
     const rows = content.rows || [];
     if (!rows.length) {
-      if (sectionHeading) addSection(sectionHeading, 1);
+      if (sectionHeading) addSection(sectionHeading, headingLevel);
       return;
     }
     const conjugationMode = isConjugationTable(content);
     const estimatedHeight = 10 + rows.length * 8;
     const isSmallTable = rows.length <= 8 && estimatedHeight <= pageBottom - TOP_CONTENT - 8;
     if (sectionHeading) {
-      addSection(sectionHeading, 1, isSmallTable ? estimatedHeight : 24);
+      addSection(sectionHeading, headingLevel, isSmallTable ? estimatedHeight : 24);
     } else if (isSmallTable) {
       ensureSpace(estimatedHeight);
     }
@@ -1290,7 +1280,7 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
     const content = block.content || {};
     if (block.type === 'dialogue') { addDialogue(content.lines || []); return; }
     if (block.type === 'discovery') { addDiscoveries(block); return; }
-    if (block.type === 'recap') { addRecap(content.bullets || [], content.model); return; }
+    if (block.type === 'recap') { return; }
     if (block.type === 'tip' || block.type === 'warning') {
       addCallout(block.type === 'tip' ? 'Conseil' : 'Attention', content.text, block.type === 'tip' ? 'conseil' : 'attention');
       return;
@@ -1300,24 +1290,32 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
       return;
     }
     const heading = getSectionHeading(block, path, sectionTitle(block));
+    const headingLevel = Math.min(3, Math.max(1, path.length || 1));
     if (block.type === 'module') {
-      if (heading) addSection(heading, 1);
+      if (heading) addSection(heading, headingLevel);
       renderCourseBlocks(content.blocks || [], path);
       return;
     }
-    if (block.type === 'rules_table') { addRulesTable(content, heading); return; }
-    if (block.type === 'formula') { if (heading) addSection(heading, 1); (content.formulas || []).forEach(addFormula); return; }
+    if (block.type === 'rules_table') { addRulesTable(content, heading, headingLevel); return; }
+    if (block.type === 'formula') { if (heading) addSection(heading, headingLevel); (content.formulas || []).forEach(addFormula); return; }
     if (block.type === 'rule_cards') {
-      if (heading) addSection(heading, 1);
-      (content.cards || []).forEach((card: any, index: number) => {
-        if (card.pdf?.includeHeading !== false) addSection(formatSectionHeading([...path, index + 1], stripLeadingSectionNumber(card.title || 'Règle'), card.pdf || {}), 2);
+      if (heading) addSection(heading, headingLevel);
+      computeRuleCardHierarchy(content.cards || [], path).forEach(cardNode => {
+        const card = cardNode.card;
+        if (cardNode.isVisible) {
+          const cardHeadingLevel = Math.min(3, Math.max(2, cardNode.pdfPath.length || headingLevel + 1));
+          addSection(
+            formatSectionHeading(cardNode.pdfPath, stripLeadingSectionNumber(card.title || 'Règle'), card.pdf || {}),
+            cardHeadingLevel
+          );
+        }
         addParagraph(card.text);
         (card.examples || []).forEach((example: any) => addExample(example.it));
       });
       return;
     }
     if (block.type === 'exceptions') {
-      if (heading) addSection(heading, 1);
+      if (heading) addSection(heading, headingLevel);
       (content.items || []).forEach((item: any) => {
         addCallout(
           item.rule || 'Exception',
@@ -1328,16 +1326,16 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
       return;
     }
     if (block.type === 'vocab_cards' || block.type === 'chips') {
-      addVocabTable(content.items || [], heading);
+      addVocabTable(content.items || [], heading, headingLevel);
       return;
     }
     if (block.type === 'example_list') {
-      if (heading) addSection(heading, 1);
+      if (heading) addSection(heading, headingLevel);
       (content.examples || []).forEach((example: any) => addExample(example.it));
       return;
     }
     if (block.type === 'steps_text') {
-      if (heading) addSection(heading, 1);
+      if (heading) addSection(heading, headingLevel);
       const listCounters: number[] = [];
       (content.steps || []).forEach((step: any) => {
         const level = Math.min(3, Math.max(0, Number(step.pdfLevel) || 0));
@@ -1351,19 +1349,14 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
       return;
     }
     if (block.type === 'key_value_list') {
-      if (heading) addSection(heading, 1);
+      if (heading) addSection(heading, headingLevel);
       (content.rows || []).forEach((row: any) => addExample(row.it || '', row.key || ''));
     }
   };
 
   function renderCourseBlocks(blocks: LessonBlock[], parentPath: SectionPath = []): void {
-    let localIndex = 0;
-    for (const block of orderedCourseBlocks(blocks)) {
-      if (isNumberedBlock(block) && block.content?.pdf?.includeHeading !== false) {
-        renderBlock(block, [...parentPath, ++localIndex]);
-      } else {
-        renderBlock(block, parentPath);
-      }
+    for (const { block, path } of computeCourseBlockPaths(blocks, parentPath)) {
+      renderBlock(block, path);
     }
   }
 
@@ -1389,6 +1382,11 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
 
   // Les blocs dialogue/discovery restent interactifs dans l’application, mais ne sont pas imprimés.
   renderCourseBlocks(orderedBlocks);
+  // Les blocs « À retenir » (recap), même imbriqués dans une section, sont toujours rendus en toute fin de cours, juste avant la carte mentale.
+  for (const recapBlock of collectRecapBlocks(orderedBlocks)) {
+    const recapContent = recapBlock.content || {};
+    addRecap(recapContent.bullets || [], recapContent.model);
+  }
   if (y <= TOP_CONTENT + 5) addParagraph('Le contenu pédagogique de cette leçon sera bientôt disponible.');
 
   let mindMapPage: number | null = null;
