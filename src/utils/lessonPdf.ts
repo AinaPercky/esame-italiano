@@ -342,6 +342,10 @@ function isNumberedBlock(block: LessonBlock): boolean {
   return !(block.type === 'key_value_list' && !block.content?.title);
 }
 
+function stripLeadingSectionNumber(value: unknown): string {
+  return stripPdfMarkers(value).replace(/^\\s*(?:\\d+(?:\\.\\d+)*[.)]?|\\(\\d+(?:\\.\\d+)*\\))\\s+/, '').trim();
+}
+
 function sectionTitle(block: LessonBlock): string {
   const content = block.content || {};
   if (block.type === 'module') return stripPdfMarkers(content.title || 'Module');
@@ -388,7 +392,7 @@ export function collectTocEntries(blocks: LessonBlock[]): string[] {
     entries.push(formatSectionHeading(path, sectionTitle(block)));
     if (block.type === 'rule_cards') {
       (block.content?.cards || []).forEach((card: any, index: number) => {
-        entries.push(formatSectionHeading([...path, index + 1], stripPdfMarkers(card.title || 'Règle')));
+        entries.push(formatSectionHeading([...path, index + 1], stripLeadingSectionNumber(card.title || 'Règle')));
       });
     }
   }
@@ -1280,7 +1284,7 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
     if (block.type === 'rule_cards') {
       addSection(formatSectionHeading(path, content.title || 'Règles d’emploi'), 1);
       (content.cards || []).forEach((card: any, index: number) => {
-        addSection(formatSectionHeading([...path, index + 1], card.title || 'Règle'), 2);
+        addSection(formatSectionHeading([...path, index + 1], stripLeadingSectionNumber(card.title || 'Règle')), 2);
         addParagraph(card.text);
         (card.examples || []).forEach((example: any) => addExample(example.it));
       });
