@@ -141,7 +141,7 @@ export const LessonPdfStructureEditor: React.FC<Props> = ({ draft, onChange }) =
     const updatedPrevious = { ...previous, content: { ...previous.content, blocks: nestedBlocks } };
     const remainingOrdered = ordered.filter(entry => entry.index !== index)
       .map(entry => entry.index === previousIndex ? updatedPrevious : entry.block);
-    const orderByBlock = new Map(remainingOrdered.map((block, order) => [block, order]));
+    const orderByBlock = new Map<LessonBlock, number>(remainingOrdered.map((block, order) => [block, order] as const));
     const next = siblings.map((block, i) => i === previousIndex ? updatedPrevious : block)
       .filter((_, i) => i !== index)
       .map(block => orderByBlock.has(block) ? withPdfOrder(block, orderByBlock.get(block)!) : block);
