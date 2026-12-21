@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowDown, ArrowUp, Heading1, ListTree, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Heading1, ListTree, Plus, Trash2 } from 'lucide-react';
 import type { LessonBlock, LessonDraft } from '../../types/lessons';
 
 type NumberingMode = 'auto' | 'none' | 'custom';
@@ -90,6 +90,44 @@ export const LessonPdfStructureEditor: React.FC<Props> = ({ draft, onChange }) =
     })));
   };
 
+  const indentBlock = (path: number[]) => {
+    const parentPath = path.slice(0, -1);
+    const index = path[path.length - 1];
+    const siblings = [...getBlocksAtPath(draft.blocks, parentPath)];
+    const selected = siblings[index];
+    const previous = siblings[index - 1];
+    if (!selected || !previous || previous.type !== 'module') return;
+    const updatedPrevious = {
+      ...previous,
+      content: { ...previous.content, blocks: [...(previous.content?.blocks || []), selected] }
+    };
+    const next = siblings
+      .map((block, i) => i === index - 1 ? updatedPrevious : block)
+      .filter((_, i) => i !== index)
+      .map((block, order) => ({ ...block, content: { ...block.content, pdf: { ...(block.content?.pdf || {}), order } } }));
+    updateSiblings(parentPath, next);
+  };
+
+  const outdentBlock = (path: number[]) => {
+    const parentPath = path.slice(0, -1);
+    if (!parentPath.length) return;
+    const index = path[path.length - 1];
+    const parentIndex = parentPath[parentPath.length - 1];
+    const grandPath = parentPath.slice(0, -1);
+    const parentSiblings = [...getBlocksAtPath(draft.blocks, parentPath)];
+    const selected = parentSiblings[index];
+    const grandSiblings = [...getBlocksAtPath(draft.blocks, grandPath)];
+    const parent = grandSiblings[parentIndex];
+    if (!selected || !parent || parent.type !== 'module') return;
+    const updatedParent = {
+      ...parent,
+      content: { ...parent.content, blocks: parentSiblings.filter((_, i) => i !== index) }
+    };
+    const next = grandSiblings.flatMap((block, i) => i === parentIndex ? [updatedParent, selected] : [block])
+      .map((block, order) => ({ ...block, content: { ...block.content, pdf: { ...(block.content?.pdf || {}), order } } }));
+    updateSiblings(grandPath, next);
+  };
+
   const addHeading = (parentPath: number[] = []) => {
     const siblings = getBlocksAtPath(draft.blocks, parentPath);
     const next = [...siblings, {
@@ -137,6 +175,8 @@ export const LessonPdfStructureEditor: React.FC<Props> = ({ draft, onChange }) =
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Titre {pathLabel(path)} · {labels[block.type] || block.type}</p>
                 <p className="truncate text-sm font-semibold text-slate-900">{title || 'Titre sans nom'}</p>
               </div>
+              <button type="button" className={buttonClass} aria-label={`Remonter le niveau du titre ${pathLabel(path)}`} onClick={() => outdentBlock(path)} disabled={parentPath.length === 0}><ArrowLeft size={14} /></button>
+              <button type="button" className={buttonClass} aria-label={`Indenter le titre ${pathLabel(path)}`} onClick={() => indentBlock(path)} disabled={index === 0 || blocks[index - 1]?.type !== 'module'}><ArrowRight size={14} /></button>
               <button type="button" className={buttonClass} aria-label={`Monter le titre ${pathLabel(path)}`} onClick={() => moveBlock(path, -1)} disabled={index === 0}><ArrowUp size={14} /></button>
               <button type="button" className={buttonClass} aria-label={`Descendre le titre ${pathLabel(path)}`} onClick={() => moveBlock(path, 1)} disabled={index === blocks.length - 1}><ArrowDown size={14} /></button>
               <button type="button" className={buttonClass + ' text-rose-700 hover:bg-rose-50'} aria-label={`Supprimer le titre ${pathLabel(path)}`} onClick={() => removeHeading(path)}><Trash2 size={14} /></button>
