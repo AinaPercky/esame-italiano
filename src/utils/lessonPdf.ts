@@ -343,7 +343,7 @@ function isNumberedBlock(block: LessonBlock): boolean {
 }
 
 function stripLeadingSectionNumber(value: unknown): string {
-  return stripPdfMarkers(value).replace(/^\\s*(?:\\d+(?:\\.\\d+)*[.)]?|\\(\\d+(?:\\.\\d+)*\\))\\s+/, '').trim();
+  return stripPdfMarkers(value).replace(/^\s*(?:\d+(?:\.\d+)*[.)]?|\(\d+(?:\.\d+)*\))\s+/, '').trim();
 }
 
 function sectionTitle(block: LessonBlock): string {
