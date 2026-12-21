@@ -1314,7 +1314,7 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
     if (block.type === 'steps_text') {
       addSection(formatSectionHeading(path, content.title || 'Étapes à suivre'), 1);
       (content.steps || []).forEach((step: any, index: number) => {
-        addParagraph(`${index + 1}. ${step.title || step.it || ''}`, { bold: true, color: BRAND.navy });
+        addParagraph(`${index + 1}. ${step.title ? stripLeadingSectionNumber(step.title) : step.it || ''}`, { bold: true, color: BRAND.navy });
         if (step.it && step.title) addExample(step.it);
       });
       return;
