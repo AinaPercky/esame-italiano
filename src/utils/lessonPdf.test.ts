@@ -79,6 +79,64 @@ test('numérote les modules et leurs sous-sections à partir de la hiérarchie r
   assert.doesNotMatch(pagesContent, /\(4\.5/);
 });
 
+test('garde le sommaire aligné avec les règles sans titre et les récapitulatifs imbriqués', async () => {
+  const lesson: Lesson = {
+    ...sampleLesson,
+    id: 'pdf-numbering-edge-cases',
+    blocks: [
+      {
+        id: 'rules',
+        type: 'rule_cards',
+        content: {
+          title: '   ',
+          cards: [
+            { title: '1. Première règle', text: 'Explication.' },
+            { title: '2) Deuxième règle', text: 'Autre explication.' }
+          ]
+        }
+      },
+      {
+        id: 'module',
+        type: 'module',
+        content: {
+          title: 'Module imbriqué',
+          blocks: [
+            { id: 'steps', type: 'steps_text', content: { title: 'Étapes', steps: [{ title: '1. Première étape', it: 'Prima fase.' }, { title: '2) Deuxième étape', it: 'Seconda fase.' }] } },
+            { id: 'examples', type: 'example_list', content: { title: 'Exemples', examples: [{ it: 'Ne ho due.' }] } },
+            { id: 'recap-nested', type: 'recap', content: { bullets: ['Récapitulatif du module.'] } }
+          ]
+        }
+      }
+    ]
+  };
+
+  assert.deepEqual(collectTocEntries(lesson.blocks), [
+    '1. Règles d’emploi',
+    '1.1 Première règle',
+    '1.2 Deuxième règle',
+    '2. Module imbriqué',
+    '2.1 Étapes',
+    '2.2 Exemples',
+    'À retenir'
+  ]);
+
+  const doc = await createLessonPdf(lesson, { logoDataUrl: null });
+  const pagesContent = (doc.internal.pages || []).filter(Boolean).join('\n');
+  assert.match(pagesContent, /\(1\. Règles d/);
+  assert.match(pagesContent, /emploi\) Tj/);
+  assert.match(pagesContent, /\(1\.1 Première règle\)/);
+  assert.match(pagesContent, /\(1\.2 Deuxième règle\)/);
+  assert.match(pagesContent, /\(Première\) Tj/);
+  assert.match(pagesContent, /\(étape\) Tj/);
+  assert.equal((pagesContent.match(/\(1\.\) Tj/g) || []).length, 1);
+  assert.equal((pagesContent.match(/\(2\.\) Tj/g) || []).length, 1);
+  assert.doesNotMatch(pagesContent, /\(2\) Tj/);
+  assert.match(pagesContent, /\(2\.2 Exemples\)/);
+  assert.match(pagesContent, /\(Récapitulatif\) Tj/);
+  assert.match(pagesContent, /\(du\) Tj/);
+  assert.match(pagesContent, /\(module\.\) Tj/);
+});
+
 test('normalise les caractères invisibles et les flèches qui ne sont pas disponibles dans la police PDF intégrée', () => {
   assert.equal(normalizePdfText('partire → essere\u00a0\u200b'), 'partire devient essere');
 });
