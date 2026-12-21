@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Lesson } from '../types/lessons';
-import { computeMindMapPageLayout, createLessonPdf, normalizePdfText, parsePdfRichParagraphs, stripPdfMarkers } from './lessonPdf';
+import { collectTocEntries, computeMindMapPageLayout, createLessonPdf, normalizePdfText, parsePdfRichParagraphs, stripPdfMarkers } from './lessonPdf';
 
 const sampleLesson: Lesson = {
   id: 'pdf-test', slug: 'passato-prossimo', type: 'grammaire', level: 'A1', duration_min: 10,
@@ -23,6 +23,60 @@ test('génère un PDF A4 non vide à partir des contenus de leçon et des module
   assert.ok(Math.abs(doc.internal.pageSize.getHeight() - 297) < 0.1);
   assert.ok(output.byteLength > 1000);
   assert.match(new TextDecoder().decode(output.slice(0, 8)), /^%PDF-/);
+});
+
+test('numérote les modules et leurs sous-sections à partir de la hiérarchie réelle', async () => {
+  const hierarchicalLesson: Lesson = {
+    ...sampleLesson,
+    id: 'pdf-hierarchy',
+    blocks: [
+      { id: 'vocab', type: 'vocab_cards', content: { title: 'Vocabulaire essentiel', items: [{ it: 'la posta', fr: 'la poste' }] } },
+      {
+        id: 'ne',
+        type: 'module',
+        content: {
+          title: 'Il pronome NE',
+          blocks: [
+            { id: 'ne-quantity', type: 'example_list', content: { title: 'Quantité ou nombre : ne', examples: [{ it: 'Ne ho due.' }] } },
+            { id: 'ne-total', type: 'example_list', content: { title: 'Totalité : lo, la, li, le', examples: [{ it: 'Li conosco tutti.' }] } }
+          ]
+        }
+      },
+      {
+        id: 'ci',
+        type: 'module',
+        content: {
+          title: 'Le pronom ci',
+          blocks: [
+            { id: 'ci-place', type: 'example_list', content: { title: 'ci = qui, in questo posto', examples: [{ it: 'Ci vado.' }] } },
+            { id: 'ci-thing', type: 'example_list', content: { title: 'ci = a questa cosa', examples: [{ it: 'Ci penso io.' }] } }
+          ]
+        }
+      },
+      { id: 'recap', type: 'recap', content: { bullets: ['Ne indique une quantité.'] } }
+    ]
+  };
+
+  assert.deepEqual(collectTocEntries(hierarchicalLesson.blocks), [
+    '1. Vocabulaire essentiel',
+    '2. Il pronome NE',
+    '2.1 Quantité ou nombre : ne',
+    '2.2 Totalité : lo, la, li, le',
+    '3. Le pronom ci',
+    '3.1 ci = qui, in questo posto',
+    '3.2 ci = a questa cosa',
+    'À retenir'
+  ]);
+
+  const doc = await createLessonPdf(hierarchicalLesson, { logoDataUrl: null });
+  const pagesContent = (doc.internal.pages || []).filter(Boolean).join('\n');
+  assert.match(pagesContent, /\(2\.1 Quantité ou nombre : ne\)/);
+  assert.match(pagesContent, /\(2\.2 Totalité : lo, la, li, le\)/);
+  assert.match(pagesContent, /\(3\.1 ci = qui, in questo posto\)/);
+  assert.match(pagesContent, /\(3\.2 ci = a questa cosa\)/);
+  assert.doesNotMatch(pagesContent, /\(3\.1 Quantité ou nombre/);
+  assert.doesNotMatch(pagesContent, /\(4\.1 Le pronom ci/);
+  assert.doesNotMatch(pagesContent, /\(4\.5/);
 });
 
 test('normalise les caractères invisibles et les flèches qui ne sont pas disponibles dans la police PDF intégrée', () => {
