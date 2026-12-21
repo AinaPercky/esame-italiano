@@ -119,11 +119,11 @@ test('garde le sommaire aligné avec les règles sans titre et les récapitulati
 
   const doc = await createLessonPdf(lesson, { logoDataUrl: null });
   const pagesContent = (doc.internal.pages || []).filter(Boolean).join('\n');
-  assert.match(pagesContent, /\(1\\. Règles d’emploi\)/);
-  assert.match(pagesContent, /\(1\\.1 Première règle\)/);
-  assert.match(pagesContent, /\(1\\.2 Deuxième règle\)/);
-  assert.match(pagesContent, /\(2\\.1 Exemples\)/);
-  assert.match(pagesContent, /\(Récapitulatif du module\\.\)/);
+  assert.match(pagesContent, /\(1\. Règles d’emploi\)/);
+  assert.match(pagesContent, /\(1\.1 Première règle\)/);
+  assert.match(pagesContent, /\(1\.2 Deuxième règle\)/);
+  assert.match(pagesContent, /\(2\.1 Exemples\)/);
+  assert.match(pagesContent, /\(Récapitulatif du module\.\)/);
 });
 
 test('normalise les caractères invisibles et les flèches qui ne sont pas disponibles dans la police PDF intégrée', () => {
