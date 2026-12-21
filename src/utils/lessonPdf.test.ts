@@ -79,6 +79,53 @@ test('numérote les modules et leurs sous-sections à partir de la hiérarchie r
   assert.doesNotMatch(pagesContent, /\(4\.5/);
 });
 
+test('garde le sommaire aligné avec les règles sans titre et les récapitulatifs imbriqués', async () => {
+  const lesson: Lesson = {
+    ...sampleLesson,
+    id: 'pdf-numbering-edge-cases',
+    blocks: [
+      {
+        id: 'rules',
+        type: 'rule_cards',
+        content: {
+          cards: [
+            { title: 'Première règle', text: 'Explication.' },
+            { title: 'Deuxième règle', text: 'Autre explication.' }
+          ]
+        }
+      },
+      {
+        id: 'module',
+        type: 'module',
+        content: {
+          title: 'Module imbriqué',
+          blocks: [
+            { id: 'examples', type: 'example_list', content: { title: 'Exemples', examples: [{ it: 'Ne ho due.' }] } },
+            { id: 'recap-nested', type: 'recap', content: { bullets: ['Récapitulatif du module.'] } }
+          ]
+        }
+      }
+    ]
+  };
+
+  assert.deepEqual(collectTocEntries(lesson.blocks), [
+    '1. Règles d’emploi',
+    '1.1 Première règle',
+    '1.2 Deuxième règle',
+    '2. Module imbriqué',
+    '2.1 Exemples',
+    'À retenir'
+  ]);
+
+  const doc = await createLessonPdf(lesson, { logoDataUrl: null });
+  const pagesContent = (doc.internal.pages || []).filter(Boolean).join('\\n');
+  assert.match(pagesContent, /\\(1\\. Règles d’emploi\\)/);
+  assert.match(pagesContent, /\\(1\\.1 Première règle\\)/);
+  assert.match(pagesContent, /\\(1\\.2 Deuxième règle\\)/);
+  assert.match(pagesContent, /\\(2\\.1 Exemples\\)/);
+  assert.match(pagesContent, /\\(Récapitulatif du module\\.\\)/);
+});
+
 test('normalise les caractères invisibles et les flèches qui ne sont pas disponibles dans la police PDF intégrée', () => {
   assert.equal(normalizePdfText('partire → essere\u00a0\u200b'), 'partire devient essere');
 });
