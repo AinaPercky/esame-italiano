@@ -346,3 +346,22 @@ test('l’en-tête répété d’un tableau sur la page 2 démarre sous le trait
   const headerRectTopPt = Number(navyHeaderRectMatch[1]);
   assert.ok(headerRectTopPt < 780, `L’en-tête du tableau (${headerRectTopPt}pt) ne doit pas chevaucher la ligne d’en-tête à ~795pt`);
 });
+
+test('respecte les titres PDF personnalisés, masqués et l’ordre manuel', () => {
+  const entries = collectTocEntries([
+    { id: 'second', type: 'example_list', content: { title: 'Exemples', pdf: { order: 2, title: 'Illustrations', numbering: 'custom', customNumber: 'B.1' }, examples: [] } },
+    { id: 'first', type: 'formula', content: { title: 'Formule', pdf: { order: 1, title: 'Construction', numbering: 'none' }, formulas: [] } },
+    { id: 'hidden', type: 'rules_table', content: { title: 'Tableau caché', pdf: { order: 3, includeHeading: false }, columns: [], rows: [] } }
+  ]);
+  assert.deepEqual(entries, ['Construction', 'B.1 Illustrations']);
+});
+
+test('les sous-sections de cartes de règles acceptent une numérotation personnalisée', () => {
+  const entries = collectTocEntries([
+    { id: 'rules', type: 'rule_cards', content: { title: 'Règles', cards: [
+      { title: 'Première règle', pdf: { numbering: 'custom', customNumber: 'A)' } },
+      { title: 'Deuxième règle', pdf: { numbering: 'none' } }
+    ] } }
+  ]);
+  assert.deepEqual(entries, ['1. Règles', 'A) Première règle', 'Deuxième règle']);
+});
