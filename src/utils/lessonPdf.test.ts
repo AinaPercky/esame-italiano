@@ -100,6 +100,7 @@ test('garde le sommaire aligné avec les règles sans titre et les récapitulati
         content: {
           title: 'Module imbriqué',
           blocks: [
+            { id: 'steps', type: 'steps_text', content: { title: 'Étapes', steps: [{ title: '1. Première étape', it: 'Prima fase.' }, { title: '2) Deuxième étape', it: 'Seconda fase.' }] } },
             { id: 'examples', type: 'example_list', content: { title: 'Exemples', examples: [{ it: 'Ne ho due.' }] } },
             { id: 'recap-nested', type: 'recap', content: { bullets: ['Récapitulatif du module.'] } }
           ]
@@ -113,7 +114,8 @@ test('garde le sommaire aligné avec les règles sans titre et les récapitulati
     '1.1 Première règle',
     '1.2 Deuxième règle',
     '2. Module imbriqué',
-    '2.1 Exemples',
+    '2.1 Étapes',
+    '2.2 Exemples',
     'À retenir'
   ]);
 
@@ -121,7 +123,10 @@ test('garde le sommaire aligné avec les règles sans titre et les récapitulati
   const pagesContent = (doc.internal.pages || []).filter(Boolean).join('\n');
   assert.match(pagesContent, /\(1\.1 Première règle\)/);
   assert.match(pagesContent, /\(1\.2 Deuxième règle\)/);
-  assert.match(pagesContent, /\(2\.1 Exemples\)/);
+  assert.match(pagesContent, /\(1\. Première étape\)/);
+  assert.match(pagesContent, /\(2\. Deuxième étape\)/);
+  assert.doesNotMatch(pagesContent, /\(1\. 1\. Première étape\)/);
+  assert.match(pagesContent, /\(2\.2 Exemples\)/);
   assert.match(pagesContent, /\(Récapitulatif du module\.\)/);
 });
 
