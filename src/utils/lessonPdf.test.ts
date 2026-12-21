@@ -129,7 +129,9 @@ test('garde le sommaire aligné avec les règles sans titre et les récapitulati
   assert.equal((pagesContent.match(/\(2\.\) Tj/g) || []).length, 1);
   assert.doesNotMatch(pagesContent, /\(2\) Tj/);
   assert.match(pagesContent, /\(2\.2 Exemples\)/);
-  assert.match(pagesContent, /\(Récapitulatif du module\.\)/);
+  assert.match(pagesContent, /\(Récapitulatif\) Tj/);
+  assert.match(pagesContent, /\(du\) Tj/);
+  assert.match(pagesContent, /\(module\.\) Tj/);
 });
 
 test('normalise les caractères invisibles et les flèches qui ne sont pas disponibles dans la police PDF intégrée', () => {
