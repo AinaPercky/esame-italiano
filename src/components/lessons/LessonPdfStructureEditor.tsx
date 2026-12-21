@@ -3,7 +3,6 @@ import { ArrowDown, ArrowUp, Heading1, ListTree, Plus, Trash2 } from 'lucide-rea
 import type { LessonBlock, LessonDraft } from '../../types/lessons';
 
 type NumberingMode = 'auto' | 'none' | 'custom';
-type ListMarker = 'number' | 'letter' | 'bullet' | 'none';
 
 type Props = {
   draft: LessonDraft;
@@ -100,7 +99,10 @@ export const LessonPdfStructureEditor: React.FC<Props> = ({ draft, onChange }) =
         blocks: [],
         pdf: { numbering: 'auto' as NumberingMode, includeHeading: true, order: siblings.length }
       }
-    }];
+    }].map((block, order) => ({
+      ...block,
+      content: { ...block.content, pdf: { ...(block.content?.pdf || {}), order } }
+    }));
     updateSiblings(parentPath, next);
   };
 

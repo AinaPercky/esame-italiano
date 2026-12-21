@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Lesson } from '../types/lessons';
-import { collectTocEntries, computeMindMapPageLayout, createLessonPdf, normalizePdfText, parsePdfRichParagraphs, stripPdfMarkers } from './lessonPdf';
+import { collectTocEntries, computeMindMapPageLayout, createLessonPdf, formatPdfListPrefix, normalizePdfText, parsePdfRichParagraphs, stripPdfMarkers } from './lessonPdf';
 
 const sampleLesson: Lesson = {
   id: 'pdf-test', slug: 'passato-prossimo', type: 'grammaire', level: 'A1', duration_min: 10,
@@ -364,4 +364,19 @@ test('les sous-sections de cartes de règles acceptent une numérotation personn
     ] } }
   ]);
   assert.deepEqual(entries, ['1. Règles', 'A) Première règle', 'Deuxième règle']);
+});
+
+test('formate les marqueurs des listes multiniveaux', () => {
+  assert.equal(formatPdfListPrefix(0, 'number'), '1.');
+  assert.equal(formatPdfListPrefix(1, 'letter'), 'b)');
+  assert.equal(formatPdfListPrefix(0, 'bullet'), '•');
+  assert.equal(formatPdfListPrefix(0, 'none'), '');
+});
+
+test('un titre masqué ne consomme pas de numéro de section', () => {
+  const entries = collectTocEntries([
+    { id: 'hidden', type: 'formula', content: { title: 'Masqué', pdf: { includeHeading: false } } },
+    { id: 'visible', type: 'example_list', content: { title: 'Visible' } }
+  ]);
+  assert.deepEqual(entries, ['1. Visible']);
 });

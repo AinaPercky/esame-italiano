@@ -380,6 +380,13 @@ function formatSectionHeading(path: SectionPath, title: string, config: PdfHeadi
   return `${sectionNumber(path)}${path.length === 1 ? '. ' : ' '}${cleanTitle}`;
 }
 
+export function formatPdfListPrefix(index: number, marker: 'number' | 'letter' | 'bullet' | 'none' = 'number'): string {
+  if (marker === 'bullet') return '•';
+  if (marker === 'none') return '';
+  if (marker === 'letter') return `${String.fromCharCode(97 + (Math.max(0, index) % 26))})`;
+  return `${Math.max(0, index) + 1}.`;
+}
+
 function getSectionHeading(block: LessonBlock, path: SectionPath, fallbackTitle: string): string {
   const config = (block.content?.pdf || {}) as PdfHeadingConfig;
   return config.includeHeading === false ? '' : formatSectionHeading(path, fallbackTitle, config);
@@ -390,8 +397,9 @@ function buildSectionPlan(blocks: LessonBlock[], parentPath: SectionPath = []): 
   let localIndex = 0;
   for (const block of orderedCourseBlocks(blocks)) {
     if (!isNumberedBlock(block)) continue;
-    const path = [...parentPath, ++localIndex];
-    sections.push({ block, path });
+    const visibleHeading = block.content?.pdf?.includeHeading !== false;
+    const path = visibleHeading ? [...parentPath, ++localIndex] : parentPath;
+    if (visibleHeading) sections.push({ block, path });
     if (block.type === 'module') {
       sections.push(...buildSectionPlan(block.content?.blocks || [], path));
     }
@@ -977,7 +985,7 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
     const estRows = useFourColumns ? Math.ceil(items.length / 2) : items.length;
     const estimatedHeight = 10 + estRows * 8;
     const isSmallTable = estRows <= 8 && estimatedHeight <= pageBottom - TOP_CONTENT - 8;
-    addSection(title, 1, isSmallTable ? estimatedHeight : 24);
+    if (title) addSection(title, 1, isSmallTable ? estimatedHeight : 24);
 
     if (!useFourColumns) {
       autoTable(doc, {
@@ -1291,7 +1299,6 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
       (content.rows || []).forEach((row: any) => addExample(row.it || '', row.key || ''));
       return;
     }
-    const sectionNo = sectionNumber(path);
     const heading = getSectionHeading(block, path, sectionTitle(block));
     if (block.type === 'module') {
       if (heading) addSection(heading, 1);
@@ -1325,7 +1332,6 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
       return;
     }
     if (block.type === 'example_list') {
-      const title = content.title || 'Exemples d’utilisation';
       if (heading) addSection(heading, 1);
       (content.examples || []).forEach((example: any) => addExample(example.it));
       return;
@@ -1335,7 +1341,7 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
       (content.steps || []).forEach((step: any, index: number) => {
         const level = Math.min(3, Math.max(0, Number(step.pdfLevel) || 0));
         const marker = step.pdfMarker || 'number';
-        const prefix = marker === 'bullet' ? '•' : marker === 'letter' ? `${String.fromCharCode(97 + (index % 26))})` : marker === 'none' ? '' : `${index + 1}.`;
+        const prefix = formatPdfListPrefix(index, marker);
         addParagraph(`${prefix ? prefix + ' ' : ''}${step.title ? stripLeadingSectionNumber(step.title) : step.it || ''}`, { bold: true, color: BRAND.navy, indent: level * 5 });
         if (step.it && step.title) addExample(step.it);
       });
@@ -1350,7 +1356,7 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
   function renderCourseBlocks(blocks: LessonBlock[], parentPath: SectionPath = []): void {
     let localIndex = 0;
     for (const block of orderedCourseBlocks(blocks)) {
-      if (isNumberedBlock(block)) {
+      if (isNumberedBlock(block) && block.content?.pdf?.includeHeading !== false) {
         renderBlock(block, [...parentPath, ++localIndex]);
       } else {
         renderBlock(block, parentPath);

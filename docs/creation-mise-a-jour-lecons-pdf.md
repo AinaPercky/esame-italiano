@@ -44,7 +44,7 @@ Pour un bloc **Étapes / liste**, le panneau propose des réglages par élément
 - **Puce** : `•`.
 - **Aucun** : élément sans marqueur.
 
-Les éléments peuvent être ajoutés, supprimés et déplacés avec les boutons dédiés. Les niveaux servent à visualiser la relation parent/enfant ; ils n'altèrent pas le texte italien ou français.
+Les éléments peuvent être ajoutés, supprimés et déplacés avec les boutons dédiés. Les niveaux servent à visualiser la relation parent/enfant ; ils n'altèrent pas le texte italien ou français. Les éléments d'un même bloc conservent leur ordre de saisie ; le marqueur alphabétique recommence à « a) » pour chaque bloc.
 
 Exemple :
 
