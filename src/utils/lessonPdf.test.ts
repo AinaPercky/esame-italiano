@@ -123,9 +123,11 @@ test('garde le sommaire aligné avec les règles sans titre et les récapitulati
   const pagesContent = (doc.internal.pages || []).filter(Boolean).join('\n');
   assert.match(pagesContent, /\(1\.1 Première règle\)/);
   assert.match(pagesContent, /\(1\.2 Deuxième règle\)/);
-  assert.match(pagesContent, /\(1\. Première étape\)/);
-  assert.match(pagesContent, /\(2\. Deuxième étape\)/);
-  assert.doesNotMatch(pagesContent, /\(1\. 1\. Première étape\)/);
+  assert.match(pagesContent, /\(Première\) Tj/);
+  assert.match(pagesContent, /\(étape\) Tj/);
+  assert.equal((pagesContent.match(/\(1\.\) Tj/g) || []).length, 1);
+  assert.equal((pagesContent.match(/\(2\.\) Tj/g) || []).length, 1);
+  assert.doesNotMatch(pagesContent, /\(2\) Tj/);
   assert.match(pagesContent, /\(2\.2 Exemples\)/);
   assert.match(pagesContent, /\(Récapitulatif du module\.\)/);
 });
