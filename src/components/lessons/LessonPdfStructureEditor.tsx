@@ -179,7 +179,7 @@ export const LessonPdfStructureEditor: React.FC<Props> = ({ draft, onChange }) =
               <button type="button" className={buttonClass} aria-label={`Indenter le titre ${pathLabel(path)}`} onClick={() => indentBlock(path)} disabled={index === 0 || blocks[index - 1]?.type !== 'module'}><ArrowRight size={14} /></button>
               <button type="button" className={buttonClass} aria-label={`Monter le titre ${pathLabel(path)}`} onClick={() => moveBlock(path, -1)} disabled={index === 0}><ArrowUp size={14} /></button>
               <button type="button" className={buttonClass} aria-label={`Descendre le titre ${pathLabel(path)}`} onClick={() => moveBlock(path, 1)} disabled={index === blocks.length - 1}><ArrowDown size={14} /></button>
-              <button type="button" className={buttonClass + ' text-rose-700 hover:bg-rose-50'} aria-label={`Supprimer le titre ${pathLabel(path)}`} onClick={() => removeHeading(path)}><Trash2 size={14} /></button>
+              <button type="button" className={buttonClass + ' text-rose-700 hover:bg-rose-50'} aria-label={`Supprimer le bloc ${pathLabel(path)}`} onClick={() => removeHeading(path)}><Trash2 size={14} /></button>
             </div>
             <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2">
               <label className="block sm:col-span-2">
