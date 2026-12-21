@@ -347,7 +347,7 @@ function sectionTitle(block: LessonBlock): string {
   if (block.type === 'module') return stripPdfMarkers(content.title || 'Module');
   if (block.type === 'rules_table') return stripPdfMarkers(content.title || 'Tableau de synthèse');
   if (block.type === 'formula') return stripPdfMarkers(content.title || 'Formule générale');
-  if (block.type === 'rule_cards') return stripPdfMarkers(content.title || content.cards?.[0]?.title || 'Règles d’emploi');
+  if (block.type === 'rule_cards') return stripPdfMarkers(content.title || 'Règles d’emploi');
   if (block.type === 'exceptions') return stripPdfMarkers(content.title || 'Exceptions');
   if (block.type === 'vocab_cards' || block.type === 'chips') return stripPdfMarkers(content.title || (block.type === 'vocab_cards' ? 'Vocabulaire essentiel' : 'Expressions utiles'));
   if (block.type === 'example_list') return stripPdfMarkers(content.title || 'Exemples d’utilisation');
@@ -377,11 +377,14 @@ function buildSectionPlan(blocks: LessonBlock[], parentPath: SectionPath = []): 
   return sections;
 }
 
+function containsRecap(blocks: LessonBlock[]): boolean {
+  return blocks.some(block => block.type === 'recap' || (block.type === 'module' && containsRecap(block.content?.blocks || [])));
+}
+
 export function collectTocEntries(blocks: LessonBlock[]): string[] {
   const entries: string[] = [];
   for (const section of buildSectionPlan(blocks)) {
     const { block, path } = section;
-    const number = sectionNumber(path);
     entries.push(formatSectionHeading(path, sectionTitle(block)));
     if (block.type === 'rule_cards') {
       (block.content?.cards || []).forEach((card: any, index: number) => {
@@ -389,7 +392,7 @@ export function collectTocEntries(blocks: LessonBlock[]): string[] {
       });
     }
   }
-  if (blocks.some(block => block.type === 'recap')) entries.push('À retenir');
+  if (containsRecap(blocks)) entries.push('À retenir');
   return entries;
 }
 
@@ -1275,7 +1278,7 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
     if (block.type === 'rules_table') { addRulesTable(content, formatSectionHeading(path, content.title || 'Tableau de synthèse')); return; }
     if (block.type === 'formula') { addSection(formatSectionHeading(path, content.title || 'Formule générale'), 1); (content.formulas || []).forEach(addFormula); return; }
     if (block.type === 'rule_cards') {
-      if (content.title) addSection(formatSectionHeading(path, content.title), 1);
+      addSection(formatSectionHeading(path, content.title || 'Règles d’emploi'), 1);
       (content.cards || []).forEach((card: any, index: number) => {
         addSection(formatSectionHeading([...path, index + 1], card.title || 'Règle'), 2);
         addParagraph(card.text);
