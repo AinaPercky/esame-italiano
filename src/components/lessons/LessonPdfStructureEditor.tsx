@@ -97,9 +97,13 @@ export const LessonPdfStructureEditor: React.FC<Props> = ({ draft, onChange }) =
     const selected = siblings[index];
     const previous = siblings[index - 1];
     if (!selected || !previous || previous.type !== 'module') return;
+    const nestedBlocks = [...(previous.content?.blocks || []), selected].map((block, order) => ({
+      ...block,
+      content: { ...block.content, pdf: { ...(block.content?.pdf || {}), order } }
+    }));
     const updatedPrevious = {
       ...previous,
-      content: { ...previous.content, blocks: [...(previous.content?.blocks || []), selected] }
+      content: { ...previous.content, blocks: nestedBlocks }
     };
     const next = siblings
       .map((block, i) => i === index - 1 ? updatedPrevious : block)
@@ -119,9 +123,13 @@ export const LessonPdfStructureEditor: React.FC<Props> = ({ draft, onChange }) =
     const grandSiblings = [...getBlocksAtPath(draft.blocks, grandPath)];
     const parent = grandSiblings[parentIndex];
     if (!selected || !parent || parent.type !== 'module') return;
+    const remainingChildren = parentSiblings.filter((_, i) => i !== index).map((block, order) => ({
+      ...block,
+      content: { ...block.content, pdf: { ...(block.content?.pdf || {}), order } }
+    }));
     const updatedParent = {
       ...parent,
-      content: { ...parent.content, blocks: parentSiblings.filter((_, i) => i !== index) }
+      content: { ...parent.content, blocks: remainingChildren }
     };
     const next = grandSiblings.flatMap((block, i) => i === parentIndex ? [updatedParent, selected] : [block])
       .map((block, order) => ({ ...block, content: { ...block.content, pdf: { ...(block.content?.pdf || {}), order } } }));
