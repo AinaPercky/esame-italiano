@@ -88,6 +88,7 @@ test('garde le sommaire aligné avec les règles sans titre et les récapitulati
         id: 'rules',
         type: 'rule_cards',
         content: {
+          title: '   ',
           cards: [
             { title: '1. Première règle', text: 'Explication.' },
             { title: '2) Deuxième règle', text: 'Autre explication.' }
@@ -121,6 +122,7 @@ test('garde le sommaire aligné avec les règles sans titre et les récapitulati
 
   const doc = await createLessonPdf(lesson, { logoDataUrl: null });
   const pagesContent = (doc.internal.pages || []).filter(Boolean).join('\n');
+  assert.match(pagesContent, /\(1\. Règles d’emploi\) Tj/);
   assert.match(pagesContent, /\(1\.1 Première règle\)/);
   assert.match(pagesContent, /\(1\.2 Deuxième règle\)/);
   assert.match(pagesContent, /\(Première\) Tj/);
