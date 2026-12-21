@@ -17,24 +17,148 @@
       "sort_order": "Ordre de présentation dans la liste des leçons.",
       "access": "free ou pass selon les règles d’accès du projet.",
       "quiz_ref": "Référence facultative d’un quiz existant, sinon null.",
-      "blocks": "Blocs de contenu affichés dans l’ordre donné. Chaque bloc a type et content; id sert aux références entre blocs."
+      "blocks": "Blocs de contenu affichés dans l’ordre donné. Chaque bloc a type et content; id sert aux références entre blocs. Les blocs dialogue/discovery restent interactifs (non imprimés dans le PDF). Les blocs recap (« À retenir ») sont toujours replacés en toute fin de leçon. Chaque bloc imprimable accepte content.pdf pour piloter son titre, sa numérotation, son ordre et son imbrication."
     },
     "blockTypes": {
-      "dialogue": "content.lines[]: speaker, side (left/right), it, fr; les marqueurs ==mot== et ++mot++ sont visuels et ne sont pas lus par la synthèse vocale.",
-      "vocab_cards": "content.items[]: it et fr; cartes de vocabulaire avec lecture audio.",
-      "rules_table": "content.title facultatif, label, columns[] et rows[] avec label et cells[]. Bloc de règle révélé après le quiz inductif.",
-      "rule_cards": "content.cards[]: title, text et examples[] (it/fr). Règles sous forme de fiches.",
-      "example_list": "content.examples[]: it et fr; liste d’exemples audio.",
-      "steps_text": "content.steps[]: title, it et fr; séquence explicative.",
-      "key_value_list": "content.rows[]: key, it et fr; liste de correspondances.",
-      "chips": "content.items[]: it et fr; mots ou expressions sous forme de pastilles.",
-      "tip": "content.text: conseil pédagogique; révélé après le quiz inductif.",
-      "warning": "content.text: avertissement; révélé après le quiz inductif.",
-      "recap": "content.bullets[] et model facultatif (it/fr); synthèse affichée après le quiz inductif.",
-      "formula": "content.title et formulas[]: label, parts[] (text, kind=slot/fixed/operator, hint facultatif), examples[]. Révélé après le quiz inductif.",
-      "exceptions": "content.title et items[]: rule, explanation, examples[]. Révélé après le quiz inductif.",
-      "discovery": "content.steps[]: quiz guidé; id, kind, prompt, data, hints (maximum 3), ok, ko et insight.",
-      "module": "content.title, emoji facultatif, tag_type facultatif et blocks[] imbriqués."
+      "dialogue": "content.lines[]: speaker, side (left/right), it, fr; les marqueurs ==mot== et ++mot++ sont visuels et ne sont pas lus par la synthèse vocale. Interactif dans l’application, non imprimé dans le PDF.",
+      "vocab_cards": "content.items[]: it et fr; cartes de vocabulaire avec lecture audio. Accepte content.title et content.pdf.",
+      "rules_table": "content.title facultatif, label, columns[] et rows[] avec label et cells[]. Bloc de règle révélé après le quiz inductif. Accepte content.pdf.",
+      "rule_cards": "content.title facultatif, content.pdf facultatif et content.cards[]: title, text, examples[] (it/fr) et pdf facultatif par carte (level 0..2, title, numbering, customNumber, includeHeading). Les cartes visibles de niveau 0 s’incrémentent sous le titre du bloc et sont synchronisées avec tout sous-titre frère suivant.",
+      "example_list": "content.title facultatif, content.pdf facultatif et content.examples[]: it et fr; liste d’exemples audio (italien seul dans le PDF).",
+      "steps_text": "content.title facultatif, content.pdf facultatif et content.steps[]: title, it, fr, pdfLevel (0..3) et pdfMarker (number | letter | bullet | none). Permet de créer de vraies listes à plusieurs niveaux (jusqu’à 4 niveaux) dans l’application et le PDF.",
+      "key_value_list": "content.title facultatif, content.pdf facultatif et content.rows[]: key, it et fr; liste de correspondances (ne consomme pas de numéro si title est absent).",
+      "chips": "content.title facultatif, content.pdf facultatif et content.items[]: it et fr; mots ou expressions sous forme de pastilles.",
+      "tip": "content.text: conseil pédagogique; révélé après le quiz inductif. Ne consomme pas de numéro dans le PDF.",
+      "warning": "content.text: avertissement; révélé après le quiz inductif. Ne consomme pas de numéro dans le PDF.",
+      "recap": "content.bullets[] et model facultatif (it/fr); synthèse « À retenir » affichée après le quiz inductif. Toujours forcé à la toute fin de la leçon (avant la carte mentale dans le PDF), même s’il est placé au début du JSON ou imbriqué dans un module.",
+      "formula": "content.title, content.pdf facultatif et formulas[]: label, parts[] (text, kind=slot/fixed/operator, hint facultatif), examples[]. Révélé après le quiz inductif.",
+      "exceptions": "content.title, content.pdf facultatif et items[]: rule, explanation, examples[]. Révélé après le quiz inductif.",
+      "discovery": "content.steps[]: quiz guidé; id, kind, prompt, data, hints (maximum 3), ok, ko et insight. Interactif dans l’application, non imprimé dans le PDF.",
+      "module": "content.title, emoji facultatif, tag_type facultatif, content.pdf facultatif et content.blocks[] imbriqués. Sert de conteneur hiérarchique naturel pour regrouper titres, sous-titres et sous-sous-titres."
+    },
+    "pdfStructureAndHierarchy": {
+      "overview": "Le PDF, son mini-sommaire et l’éditeur « Structure du PDF » partagent un même moteur hiérarchique : Titre (niveau 1 : 1., 2., 3.), Sous-titre (niveau 2 : 1.1, 1.2, 3.2), Sous-sous-titre (niveau 3 : 1.1.1, 3.2.1) et niveau 4 (1.1.1.1). Les numéros sont calculés dynamiquement selon l’ordre et le niveau effectif.",
+      "pdfObjectFields": {
+        "order": "Nombre entier facultatif (ex. 0, 1, 2). Dès qu’un bloc frère possède pdf.order, tous les frères sont triés selon cet ordre croissant. Sans order manuel, l’ordre par type est utilisé (vocab_cards/chips -> rules_table -> formula -> rule_cards/steps_text -> exceptions -> example_list/key_value_list -> tip/warning -> module -> recap).",
+        "level": "Nombre entier de 0 à 3 indiquant la profondeur relative par rapport au parent courant : 0 = niveau du parent (ex. 1. à la racine, ou 1.1 dans un module 1.), 1 = un niveau plus profond (ex. 1.1 à la racine, ou 1.1.1 dans un module 1.), 2 = deux niveaux plus profond (ex. 1.1.1), 3 = trois niveaux plus profond (ex. 1.1.1.1). La valeur effective est automatiquement bornée au parent précédent existant : on ne peut pas sauter de 1. à 1.1.1 sans niveau 2.",
+        "title": "Chaîne facultative remplaçant uniquement le titre affiché dans le PDF et le sommaire (sans modifier content.title affiché dans l’application interactive).",
+        "numbering": "Mode de numérotation : 'auto' (défaut, ex. 1., 1.1, 1.1.1), 'none' (titre visible sans numéro), ou 'custom' (utilise customNumber).",
+        "customNumber": "Chaîne utilisée uniquement si numbering = 'custom' (ex. 'A.2', '3 bis', 'Remarque').",
+        "includeHeading": "Booléen (défaut true). Si false, le titre du bloc est masqué dans le PDF et le sommaire et ne consomme pas de numéro (son contenu reste imprimé)."
+      },
+      "nestingMethods": {
+        "methodModule": "Imbrication structurelle (recommandée) : placer des blocs (dont d’autres modules) dans module.content.blocks[]. Un bloc de niveau 0 dans un module 1. devient 1.1 ; un bloc de niveau 0 dans ce sous-module devient 1.1.1.",
+        "methodFlatLevel": "Imbrication par niveau sur blocs frères : laisser les blocs au même tableau blocks[] et définir content.pdf.level (0 pour titre, 1 pour sous-titre, 2 pour sous-sous-titre, 3 pour niveau 4). Fonctionne sur tous les types de blocs titrés (module, rules_table, formula, rule_cards, steps_text, exceptions, example_list, vocab_cards, chips, key_value_list avec titre).",
+        "combination": "Les deux méthodes peuvent être combinées : dans un module numéroté 2., un enfant avec pdf.level = 0 devient 2.1 et un frère suivant avec pdf.level = 1 devient 2.1.1.",
+        "leadingNumberCleanup": "Tout préfixe numérique manuel en début de titre (ex. '1. ', '2.3 ', '4) ') est nettoyé automatiquement avant l’application de la numérotation PDF afin d’éviter les doublons comme '1. 1. Formation'."
+      },
+      "ruleCardsHierarchy": {
+        "cardPdfFields": "Chaque carte de rule_cards.content.cards[] accepte un objet pdf facultatif avec : level (0 à 2 relatif au bloc rule_cards), title (remplace le titre PDF de la carte), numbering ('auto' | 'none' | 'custom'), customNumber, et includeHeading (true/false).",
+        "automaticNumberSync": "Les cartes visibles de niveau 0 d’un bloc rule_cards consomment réellement des numéros enfants (ex. sous '3. Il pronome CI', 5 cartes visibles occupent 3.1 à 3.5). Tout sous-titre frère suivant au niveau 1 (ex. un module 'Règles d’emploi' avec pdf.level = 1) continue automatiquement la séquence à 3.6 au lieu de collisionner sur 3.1.",
+        "moveCardAsSubSubTitle": "Pour placer des règles sous un sous-titre (ex. transformer 3.2 à 3.5 en 3.2.1 à 3.2.4 sous '3.2 Règles d’emploi'), créez un bloc module ('Règles d’emploi', pdf.level = 1) après le rule_cards (ne laissez dans le rule_cards parent que 3.1), puis placez dans module.content.blocks[] un bloc rule_cards à 1 carte par règle avec content.title = titre de la règle, content.pdf = { level: 0, numbering: 'auto', includeHeading: true } et card.pdf.includeHeading = false. Résultat : 3. Il pronome CI -> 3.1 Le pronom CI -> 3.2 Règles d’emploi -> 3.2.1 ... 3.2.4, sans doublon de titre PDF ni perte de texte/exemples (card.title reste affiché dans l’app interactive)."
+      },
+      "multiLevelLists": {
+        "blockType": "steps_text (content.steps[])",
+        "stepFields": {
+          "title": "Libellé principal de l’élément de liste (nettoyé automatiquement d’un préfixe numérique manuel existant en mode auto).",
+          "it": "Exemple ou phrase en italien (affiché sous le libellé dans le PDF s’il est renseigné avec title ; sinon utilisé comme texte de ligne).",
+          "fr": "Traduction française affichée dans l’application interactive (retirée automatiquement des exemples PDF pour garder une fiche sobre).",
+          "pdfLevel": "Profondeur d’indentation de 0 à 3 (0 = niveau 1, 1 = niveau 2, 2 = niveau 3, 3 = niveau 4). Toute valeur hors plage est bornée automatiquement.",
+          "pdfMarker": "Marqueur affiché au début de la ligne : 'number' (1., 2., 3. — défaut), 'letter' (a), b), c)), 'bullet' (•) ou 'none' (aucun marqueur)."
+        },
+        "counterBehavior": "Chaque changement vers un niveau supérieur (ex. retour de niveau 1 à niveau 0) réinitialise automatiquement les compteurs des niveaux enfants (les lettres repartent à a) sous l’élément 2.)."
+      },
+      "hiddenAndNonHeadingBlocks": {
+        "notPrinted": "dialogue et discovery ne sont jamais imprimés dans le PDF.",
+        "noNumberConsumed": "tip, warning, recap et key_value_list sans content.title ne consomment pas de numéro de section.",
+        "hiddenHeading": "Si content.pdf.includeHeading = false sur un bloc titré, le titre est masqué dans le sommaire et le corps et ne consomme pas de numéro. Pour un rule_cards masqué, ses cartes visibles continuent proprement le compteur du niveau courant."
+      },
+      "fixedClosingElements": {
+        "recap": "Tous les blocs type='recap' (« À retenir »), qu’ils soient placés au début de blocks[], au milieu avec un pdf.order bas, ou imbriqués dans un module, sont automatiquement déplacés et rendus en toute fin de cours (PDF, sommaire, éditeur de structure et vue élève).",
+        "mindMap": "Si la leçon possède une carte mentale (mind_map_url), celle-ci est toujours ajoutée sur la toute dernière page du PDF, en pleine page A4 (orientation automatique paysage ou portrait selon le ratio), sans titre ni en-tête."
+      },
+      "minimalExamples": {
+        "titreSousTitreSousSousTitre": [
+          {
+            "id": "titre-1",
+            "type": "module",
+            "content": {
+              "title": "Les pronoms",
+              "pdf": { "order": 0, "level": 0, "numbering": "auto", "includeHeading": true },
+              "blocks": [
+                {
+                  "id": "sous-titre-1-1",
+                  "type": "module",
+                  "content": {
+                    "title": "Pronoms directs",
+                    "pdf": { "order": 0, "level": 0 },
+                    "blocks": [
+                      {
+                        "id": "sous-sous-titre-1-1-1",
+                        "type": "example_list",
+                        "content": {
+                          "title": "Singulier",
+                          "pdf": { "order": 0, "level": 0 },
+                          "examples": [{ "it": "Lo vedo.", "fr": "Je le vois." }]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "listeMultiniveaux": {
+          "id": "etapes-multiniveaux",
+          "type": "steps_text",
+          "content": {
+            "title": "Méthode en 2 étapes",
+            "pdf": { "order": 1, "level": 0 },
+            "steps": [
+              { "title": "Identifier le verbe", "it": "Parlare", "fr": "Parler", "pdfLevel": 0, "pdfMarker": "number" },
+              { "title": "Choisir le radical", "it": "parl-", "fr": "radical", "pdfLevel": 1, "pdfMarker": "letter" },
+              { "title": "Ajouter la terminaison", "it": "-o, -i, -a", "fr": "au présent", "pdfLevel": 1, "pdfMarker": "letter" },
+              { "title": "Attention à l’exception", "it": "andare → vado", "fr": "verbe irrégulier", "pdfLevel": 2, "pdfMarker": "bullet" },
+              { "title": "Vérifier l’accord", "it": "Parliamo italiano.", "fr": "Nous parlons italien.", "pdfLevel": 0, "pdfMarker": "number" }
+            ]
+          }
+        },
+        "reglesDeplaceesEnSousSousTitres": [
+          {
+            "id": "ci",
+            "type": "rule_cards",
+            "content": {
+              "title": "Il pronome CI",
+              "pdf": { "order": 2, "level": 0 },
+              "cards": [
+                { "title": "Le pronom CI", "text": "Présentation générale.", "examples": [{ "it": "Ci vado.", "fr": "J’y vais." }], "pdf": { "level": 0, "includeHeading": true } }
+              ]
+            }
+          },
+          {
+            "id": "ci-regles",
+            "type": "module",
+            "content": {
+              "title": "Règles d’emploi",
+              "pdf": { "order": 3, "level": 1 },
+              "blocks": [
+                {
+                  "id": "ci-lieu",
+                  "type": "rule_cards",
+                  "content": {
+                    "title": "ci = qui, in questo posto",
+                    "pdf": { "order": 0, "level": 0, "numbering": "auto", "includeHeading": true },
+                    "cards": [
+                      { "title": "ci = qui, in questo posto", "text": "Exprime un lieu.", "examples": [{ "it": "Ci resto.", "fr": "J’y reste." }], "pdf": { "includeHeading": false } }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
     },
     "discoveryKinds": {
       "choose": "data.options[] avec text (ou short_text), correct (booléen) et reply facultatif.",
@@ -52,7 +176,7 @@
     },
     "references": "Pour relier une étape à un bloc, utiliser son id source dans data.source ou data.formula_block. Les identifiants alias sont remplacés par des UUID lors de la sauvegarde et les références sont remappées.",
     "correctAnswers": "Pour choose, guess_meaning, compare, build_formula et group, marquer la bonne option avec correct=true et les distracteurs avec correct=false. Pour free_text, préciser correct_answer ou accepted_answers[] pour comparer les phrases complètes. Pour reorder, préciser correct_order[].",
-    "publishing": "Garder status=draft pendant l’édition et la vérification; publier depuis l’administration une fois la leçon validée."
+    "publishing": "Garder status=draft pendant l’édition et la vérification; publier depuis l’administration une fois la leçon validée. L’onglet « Structure du PDF » permet ensuite d’ajuster visuellement l’ordre, les niveaux, les sous-titres, le déplacement de règles et les listes multiniveaux sans éditer le JSON brut."
   },
   "slug": "modele-lecon-complet-a-personnaliser",
   "type": "grammaire",
@@ -421,6 +545,12 @@
       "id": "grammar-cards",
       "type": "rule_cards",
       "content": {
+        "title": "Règles d’emploi",
+        "pdf": {
+          "numbering": "auto",
+          "includeHeading": true,
+          "level": 0
+        },
         "cards": [
           {
             "title": "Ordre",
@@ -430,7 +560,12 @@
                 "it": "Te lo porto.",
                 "fr": "Je te l’apporte."
               }
-            ]
+            ],
+            "pdf": {
+              "level": 0,
+              "numbering": "auto",
+              "includeHeading": true
+            }
           },
           {
             "title": "Formes",
@@ -440,7 +575,12 @@
                 "it": "Me le lasci.",
                 "fr": "Tu me les laisses."
               }
-            ]
+            ],
+            "pdf": {
+              "level": 0,
+              "numbering": "auto",
+              "includeHeading": true
+            }
           }
         ]
       }
@@ -449,21 +589,47 @@
       "id": "grammar-steps",
       "type": "steps_text",
       "content": {
+        "title": "Méthode étape par étape",
+        "pdf": {
+          "numbering": "auto",
+          "includeHeading": true,
+          "level": 0
+        },
         "steps": [
           {
-            "title": "1. Trouver le destinataire",
+            "title": "Trouver le destinataire",
             "it": "a me → mi",
-            "fr": "à moi → me"
+            "fr": "à moi → me",
+            "pdfLevel": 0,
+            "pdfMarker": "number"
           },
           {
-            "title": "2. Trouver l’objet",
+            "title": "Adapter la voyelle finale",
+            "it": "mi → me",
+            "fr": "devant lo, la, li, le",
+            "pdfLevel": 1,
+            "pdfMarker": "letter"
+          },
+          {
+            "title": "Identifier le pronom direct",
             "it": "il libro → lo",
-            "fr": "le livre → le"
+            "fr": "le livre → le",
+            "pdfLevel": 1,
+            "pdfMarker": "letter"
           },
           {
-            "title": "3. Réunir les pronoms",
+            "title": "Point d’attention",
+            "it": "gli + lo → glielo",
+            "fr": "un seul mot à la 3e personne",
+            "pdfLevel": 2,
+            "pdfMarker": "bullet"
+          },
+          {
+            "title": "Réunir les pronoms",
             "it": "mi + lo → me lo",
-            "fr": "mi + lo → me lo"
+            "fr": "mi + lo → me lo",
+            "pdfLevel": 0,
+            "pdfMarker": "number"
           }
         ]
       }
@@ -582,34 +748,46 @@
       }
     },
     {
-      "id": "lesson-recap",
-      "type": "recap",
-      "content": {
-        "bullets": [
-          "Le pronom indirect vient avant le pronom direct.",
-          "mi et ti deviennent me et te devant lo/la/li/le."
-        ],
-        "model": {
-          "it": "Te lo porto.",
-          "fr": "Je te l’apporte."
-        }
-      }
-    },
-    {
       "id": "practice-module",
       "type": "module",
       "content": {
         "title": "Exemples complémentaires",
         "emoji": "📘",
         "tag_type": "theme",
+        "pdf": {
+          "numbering": "auto",
+          "includeHeading": true,
+          "level": 0
+        },
         "blocks": [
           {
-            "type": "example_list",
+            "id": "practice-submodule",
+            "type": "module",
             "content": {
-              "examples": [
+              "title": "À l’oral",
+              "pdf": {
+                "numbering": "auto",
+                "includeHeading": true,
+                "level": 0
+              },
+              "blocks": [
                 {
-                  "it": "Me lo spieghi?",
-                  "fr": "Tu me l’expliques ?"
+                  "id": "practice-sub-examples",
+                  "type": "example_list",
+                  "content": {
+                    "title": "Questions courantes",
+                    "pdf": {
+                      "numbering": "auto",
+                      "includeHeading": true,
+                      "level": 0
+                    },
+                    "examples": [
+                      {
+                        "it": "Me lo spieghi?",
+                        "fr": "Tu me l’expliques ?"
+                      }
+                    ]
+                  }
                 }
               ]
             }
@@ -621,6 +799,20 @@
             }
           }
         ]
+      }
+    },
+    {
+      "id": "lesson-recap",
+      "type": "recap",
+      "content": {
+        "bullets": [
+          "Le pronom indirect vient avant le pronom direct.",
+          "mi et ti deviennent me et te devant lo/la/li/le."
+        ],
+        "model": {
+          "it": "Te lo porto.",
+          "fr": "Je te l’apporte."
+        }
       }
     }
   ]
