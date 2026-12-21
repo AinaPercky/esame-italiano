@@ -49,7 +49,7 @@ function pathLabel(path: number[]): string {
 }
 
 function fallbackTitle(block: LessonBlock): string {
-  return String(block.content?.pdf?.title ?? block.content?.title ?? labels[block.type] ?? 'Section');
+  return String(block.content?.pdf?.title || block.content?.title || labels[block.type] || 'Section');
 }
 
 function pdfBlockRank(block: LessonBlock): number {
