@@ -89,8 +89,8 @@ test('garde le sommaire aligné avec les règles sans titre et les récapitulati
         type: 'rule_cards',
         content: {
           cards: [
-            { title: 'Première règle', text: 'Explication.' },
-            { title: 'Deuxième règle', text: 'Autre explication.' }
+            { title: '1. Première règle', text: 'Explication.' },
+            { title: '2) Deuxième règle', text: 'Autre explication.' }
           ]
         }
       },
