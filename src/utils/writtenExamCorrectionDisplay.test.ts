@@ -182,4 +182,43 @@ describe('writtenExamCorrectionDisplay', () => {
     }
   });
 
+  it('builds expression_ecrite breakdown preserving multiline text and counting words/chars', () => {
+    const essay = 'Caro Marco,\n\nOggi ti scrivo da Roma.\nA presto!';
+    const filled = buildWrittenQuestionCorrectionBreakdown(
+      {
+        id: 'w-ee',
+        question_type: 'expression_ecrite',
+        prompt: 'Scrivi una lettera.',
+        points: 10,
+        manual_review: true,
+        public_data: {}
+      },
+      essay
+    );
+    assert.equal(filled.type, 'expression_ecrite');
+    if (filled.type === 'expression_ecrite') {
+      assert.equal(filled.hasResponse, true);
+      assert.equal(filled.studentText, essay);
+      assert.equal(filled.wordCount, 9);
+      assert.equal(filled.charCount, essay.length);
+    }
+
+    const empty = buildWrittenQuestionCorrectionBreakdown(
+      {
+        id: 'w-ee-empty',
+        question_type: 'expression_ecrite',
+        prompt: 'Scrivi una lettera.',
+        points: 10,
+        manual_review: true,
+        public_data: {}
+      },
+      '   '
+    );
+    assert.equal(empty.type, 'expression_ecrite');
+    if (empty.type === 'expression_ecrite') {
+      assert.equal(empty.hasResponse, false);
+      assert.equal(empty.wordCount, 0);
+    }
+  });
+
 });

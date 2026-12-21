@@ -2,11 +2,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BookOpen, CheckCircle2, Clock, FileText, Lock, Play, Save, ShieldAlert, Send, ChevronRight, ChevronDown, RotateCcw, CalendarDays } from 'lucide-react';
 import { writtenExamService } from '../services/writtenExamService';
 import type { AuthUser } from '../services/authService';
-import { applyWrittenExamOrder, WrittenAttempt, getTimedQuestionIndex, getTimedQuestionRemainingSeconds, getWrittenQuestionTimeLimit, shouldDisqualifyWrittenExamVisibilityChange } from '../utils/writtenExam';
+import { applyWrittenExamOrder, captureLiveExpressionAnswer, WrittenAttempt, getTimedQuestionIndex, getTimedQuestionRemainingSeconds, getWrittenQuestionTimeLimit, isExpressionEcriteQuestion, shouldDisqualifyWrittenExamVisibilityChange } from '../utils/writtenExam';
 import { QuizClozeInput, parseQuestionClozePrompt } from '../components/QuizClozeInput';
 import { QuizReorderList } from '../components/QuizReorderList';
 import { VerbesTrousQuestion } from '../components/verbesTrous/VerbesTrousQuestion';
 import { MotsTrousQuestion } from '../components/motsTrous/MotsTrousQuestion';
+import { ExpressionEcriteInput } from '../components/ExpressionEcriteInput';
 import { WrittenExamStudentCopy } from '../components/WrittenExamStudentCopy';
 import {
   isTimerBeepEnabled,
@@ -61,9 +62,11 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
   const submitLock = useRef(false);
   const violationPendingRef = useRef(false);
   const advancingRef = useRef(false);
+  const expressionTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const questionDeadlineRef = useRef(0);
   const [integrityDisqualified, setIntegrityDisqualified] = useState(false);
   const [integrityWarning, setIntegrityWarning] = useState('');
+  const [autoSavedNotice, setAutoSavedNotice] = useState('');
   const [incompleteConfirmation, setIncompleteConfirmation] = useState<number | null>(null);
   const [corrections, setCorrections] = useState<Record<string, any[]>>({});
   const [correctionOpen, setCorrectionOpen] = useState<string | null>(null);
@@ -113,11 +116,32 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
     }).finally(() => setSaving(false));
   }, [attempt, submitted]);
 
+  const flushLiveExpressionAnswer = useCallback((questionId?: string, persistIndex?: number): string | undefined => {
+    if (!questionId) return undefined;
+    const liveEl = expressionTextareaRef.current;
+    if (!liveEl) {
+      const existing = answersRef.current[questionId];
+      return typeof existing === 'string' ? existing : undefined;
+    }
+    const liveText = liveEl.value;
+    const next = captureLiveExpressionAnswer(answersRef.current, questionId, liveText);
+    if (next !== answersRef.current) {
+      answersRef.current = next;
+      setAnswers(next);
+      persistLocalAnswers(next, persistIndex ?? index);
+    }
+    return liveText;
+  }, [index, persistLocalAnswers]);
+
   const finish = useCallback(async (violationReason?: 'visibility_hidden' | 'window_blur') => {
     if (!attempt || submitLock.current || submitted) return;
     submitLock.current = true;
     setSubmitting(true);
     try {
+      const currentQuestion = flat[index]?.question;
+      if (isExpressionEcriteQuestion(currentQuestion)) {
+        flushLiveExpressionAnswer(currentQuestion.id, index);
+      }
       if (violationReason) {
         await writtenExamService.flagIntegrityViolation(attempt.attempt_id, violationReason, { page: 'written-exam', userAgent: navigator.userAgent });
         setIntegrityDisqualified(true);
@@ -127,6 +151,7 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
       await deleteWrittenExamDraft(attempt.attempt_id);
       submitPendingRef.current = false;
       setIncompleteConfirmation(null);
+      setAutoSavedNotice('');
       setSubmitted(true);
       setAttempt(null);
       onFullscreenChange?.(false);
@@ -137,7 +162,7 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
       submitLock.current = false;
       violationPendingRef.current = false;
     } finally { setSubmitting(false); }
-  }, [attempt, onFullscreenChange, refresh, submitted]);
+  }, [attempt, flat, flushLiveExpressionAnswer, index, onFullscreenChange, refresh, submitted]);
 
   useEffect(() => {
     if (!attempt || submitted) return;
@@ -158,9 +183,17 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
     advancingRef.current = true;
     setValidating(true);
     try {
-      await localSaveQueueRef.current;
       const currentQuestion = flat[index]?.question;
       if (!currentQuestion) return;
+      if (isExpressionEcriteQuestion(currentQuestion)) {
+        const liveText = flushLiveExpressionAnswer(currentQuestion.id, index) ?? '';
+        await localSaveQueueRef.current;
+        await writtenExamService
+          .saveQuestionAnswer(attempt.attempt_id, currentQuestion.id, liveText, false)
+          .catch(() => {});
+      } else {
+        await localSaveQueueRef.current;
+      }
       const progress = await writtenExamService.advanceQuestion(attempt.attempt_id, currentQuestion.id);
       if (!progress.advanced) throw new Error('La progression de l’examen n’a pas été confirmée par le serveur.');
       timerStartedAtRef.current = progress.question_timer_started_at || timerStartedAtRef.current;
@@ -171,23 +204,38 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
       setQuestionSeconds(remaining);
       questionDeadlineRef.current = Date.now() + remaining * 1000;
       persistLocalAnswers(answersRef.current, nextActiveIndex);
+      setAutoSavedNotice('');
       setError('');
     } catch (e) { setError(e instanceof Error ? e.message : 'La progression vers la question suivante a échoué.'); }
     finally { advancingRef.current = false; setValidating(false); }
-  }, [attempt, flat, index, orderedSections, persistLocalAnswers, questionSeconds, submitted]);
+  }, [attempt, flat, flushLiveExpressionAnswer, index, orderedSections, persistLocalAnswers, questionSeconds, submitted]);
 
   useEffect(() => {
     if (!attempt || submitted || flat.length === 0 || !timerStartedAtRef.current) return;
     const update = () => {
       const activeIndex = getTimedQuestionIndex(orderedSections, timerStartedAtRef.current);
       if (activeIndex >= flat.length) {
+        const lastQuestion = flat[index]?.question;
+        if (isExpressionEcriteQuestion(lastQuestion)) {
+          flushLiveExpressionAnswer(lastQuestion.id, index);
+        }
         setQuestionSeconds(0);
         void finish();
         return;
       }
       if (activeIndex > index && !advancingRef.current) {
+        const expiredQuestion = flat[index]?.question;
+        if (isExpressionEcriteQuestion(expiredQuestion)) {
+          const liveText = flushLiveExpressionAnswer(expiredQuestion.id, activeIndex) ?? '';
+          persistLocalAnswers(answersRef.current, activeIndex);
+          void writtenExamService
+            .saveQuestionAnswer(attempt.attempt_id, expiredQuestion.id, liveText, false)
+            .catch(() => {});
+          setAutoSavedNotice('Temps écoulé : votre texte d’expression écrite a été enregistré automatiquement.');
+        } else {
+          persistLocalAnswers(answersRef.current, activeIndex);
+        }
         setIndex(activeIndex);
-        persistLocalAnswers(answersRef.current, activeIndex);
       }
       const remaining = getTimedQuestionRemainingSeconds(orderedSections, activeIndex, timerStartedAtRef.current);
       setQuestionSeconds(remaining);
@@ -196,7 +244,7 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
     update();
     const id = window.setInterval(update, 500);
     return () => window.clearInterval(id);
-  }, [attempt, finish, flat.length, index, orderedSections, persistLocalAnswers, submitted]);
+  }, [attempt, finish, flat, flushLiveExpressionAnswer, index, orderedSections, persistLocalAnswers, submitted]);
 
   useAssessmentTimerBeeper({
     active: Boolean(attempt && !submitted && current),
@@ -244,8 +292,8 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
     const blur = () => { if (!isMobileDevice && tabSwitchMonitoringEnabled) scheduleViolationCheck('window_blur'); };
     const focus = () => clearViolationTimer();
     const log = (type: string) => { void writtenExamService.logIntegrity(attempt.attempt_id, type, { page: 'written-exam' }).catch(() => {}); };
-    const copy = () => log('copy_attempt');
-    const paste = () => log('paste_attempt');
+    const copy = (event: ClipboardEvent) => { if (!event.defaultPrevented) log('copy_attempt'); };
+    const paste = (event: ClipboardEvent) => { if (!event.defaultPrevented) log('paste_attempt'); };
     const offline = () => log('connection_lost');
     const online = () => { log('connection_restored'); if (submitPendingRef.current) void finish(); };
     if (tabSwitchMonitoringEnabled) {
@@ -302,6 +350,7 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
       setSubmitted(false);
       setIncompleteConfirmation(null);
       setIntegrityWarning('');
+      setAutoSavedNotice('');
     } catch (e) {
       onFullscreenChange?.(false);
       setError(e instanceof Error ? e.message : 'Impossible de démarrer cet examen.');
@@ -309,7 +358,12 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
   };
 
   const updateAnswer = (questionId: string, value: any) => {
-    if (questionSeconds <= 0 || advancingRef.current || submitLock.current) return;
+    const targetQuestion = flat.find((item) => item.question.id === questionId)?.question;
+    if (isExpressionEcriteQuestion(targetQuestion)) {
+      if (advancingRef.current || submitLock.current) return;
+    } else if (questionSeconds <= 0 || advancingRef.current || submitLock.current) {
+      return;
+    }
     const next = { ...answersRef.current, [questionId]: value };
     answersRef.current = next;
     setAnswers(next);
@@ -317,6 +371,10 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
   };
 
   const requestFinish = () => {
+    const currentQuestion = flat[index]?.question;
+    if (isExpressionEcriteQuestion(currentQuestion)) {
+      flushLiveExpressionAnswer(currentQuestion.id, index);
+    }
     const missing = flat.reduce((total, item) => {
       const q = item.question;
       if (q.type === 'verbes_trous') {
@@ -328,6 +386,10 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
         const phrases = q.public_data?.mots_trous?.phrases || [];
         const response = parseMotsTrousAnswers(answersRef.current[q.id], phrases);
         return total + phrases.filter((phrase: any) => !response[String(phrase.id)]).length;
+      }
+      if (q.type === 'expression_ecrite') {
+        const val = answersRef.current[q.id];
+        return total + (typeof val === 'string' && val.trim().length > 0 ? 0 : 1);
       }
       return total;
     }, 0);
@@ -417,6 +479,12 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
             {error && (
               <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800 sm:text-sm">
                 {error}
+              </div>
+            )}
+            {autoSavedNotice && (
+              <div role="status" className="flex items-center gap-2 rounded-2xl border border-[#b9d8c9] bg-[#f6fbf8] px-4 py-3 text-xs font-semibold text-[#176b45]">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>{autoSavedNotice}</span>
               </div>
             )}
             {integrityWarning && (
@@ -565,6 +633,23 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
                 answer={typeof answers[q.id] === 'string' ? answers[q.id] : JSON.stringify(answers[q.id] || {})}
                 onChange={value => updateAnswer(q.id, value)}
                 mode="exam"
+              />
+            )}
+            {q.type === 'expression_ecrite' && (
+              <ExpressionEcriteInput
+                value={typeof answers[q.id] === 'string' ? answers[q.id] : ''}
+                onChange={value => updateAnswer(q.id, value)}
+                textareaRef={expressionTextareaRef}
+                disabled={questionSeconds <= 0 || submitting}
+                onBlockedClipboard={(eventType) => {
+                  void writtenExamService
+                    .logIntegrity(attempt.attempt_id, eventType, {
+                      page: 'written-exam',
+                      question_id: q.id,
+                      question_type: 'expression_ecrite'
+                    })
+                    .catch(() => {});
+                }}
               />
             )}
           </div>

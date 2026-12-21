@@ -45,3 +45,29 @@ test('written exam accepts every declared text alternative and preserves partial
  assert.equal(getWrittenQuestionAutoScore(multi, ['IO SONO', 'possiedo']), 4);
  assert.equal(getWrittenQuestionAutoScore(multi, ['sono', 'wrong']), 2);
 });
+
+test('expression_ecrite always scores 0 automatically and generates teacher PDF with multiline essay', () => {
+ const essay = 'Paragraphe 1: Ho visitato Firenze.\n\nParagraphe 2: La cucina era fantastica.';
+ const question = {
+  id: 'q-ee', question_key: 'q-ee', question_type: 'expression_ecrite',
+  prompt: 'Racconta un viaggio.', points: 15, manual_review: true, public_data: {},
+  written_exam_answer_keys: [{ answer_key: {} }]
+ };
+ assert.equal(getWrittenQuestionAutoScore(question, essay), 0);
+
+ const attempt = {
+  students: { first_name: 'Luca', last_name: 'Bianchi' },
+  submitted_at: '2026-12-21T10:00:00.000Z',
+  raw_score: 12, raw_max: 15, normalized_score: 80,
+  answers: { 'q-ee': essay },
+  manual_scores: { 'q-ee': 12 },
+  order_manifest: { sections: ['s1'], questions: { s1: ['q-ee'] } },
+  written_exam_section_results: [{ section_id: 's1', raw_score: 12, raw_max: 15 }]
+ };
+ const pdf = createWrittenExamCopyPdf(attempt, {
+  title: 'Test expression',
+  written_exam_sections: [{ id: 's1', title: 'Expression écrite', written_exam_questions: [question] }]
+ });
+ assert.ok(pdf.output('arraybuffer').byteLength > 1000);
+ assert.equal(attempt.answers['q-ee'], essay);
+});

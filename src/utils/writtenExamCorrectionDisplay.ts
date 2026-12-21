@@ -1,9 +1,25 @@
 import { QuizQuestion } from '../types';
 import {
   buildQuestionCorrectionBreakdown,
+  hasStudentResponse,
   type QuestionCorrectionBreakdown
 } from './quizManualCorrectionDisplay';
-import { hasPendingExpressionWritingScore } from './writtenExam';
+import {
+  countExpressionEcriteWords,
+  hasPendingExpressionWritingScore
+} from './writtenExam';
+
+export interface ExpressionEcriteCorrectionBreakdown {
+  type: 'expression_ecrite';
+  hasResponse: boolean;
+  studentText: string;
+  wordCount: number;
+  charCount: number;
+}
+
+export type WrittenQuestionCorrectionBreakdown =
+  | QuestionCorrectionBreakdown
+  | ExpressionEcriteCorrectionBreakdown;
 
 export interface OrderedWrittenQuestion {
   question: any;
@@ -198,7 +214,23 @@ export function toQuizQuestionFromWritten(question: any): QuizQuestion {
 export function buildWrittenQuestionCorrectionBreakdown(
   question: any,
   rawAnswer: unknown
-): QuestionCorrectionBreakdown {
+): WrittenQuestionCorrectionBreakdown {
+  if (question?.question_type === 'expression_ecrite') {
+    const studentText =
+      rawAnswer === null || rawAnswer === undefined
+        ? ''
+        : typeof rawAnswer === 'string'
+          ? rawAnswer
+          : String(rawAnswer);
+    const hasResponse = hasStudentResponse(studentText);
+    return {
+      type: 'expression_ecrite',
+      hasResponse,
+      studentText,
+      wordCount: countExpressionEcriteWords(studentText),
+      charCount: studentText.length
+    };
+  }
   return buildQuestionCorrectionBreakdown(toQuizQuestionFromWritten(question), rawAnswer);
 }
 

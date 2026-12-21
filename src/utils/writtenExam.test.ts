@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { A1_TEMPLATE, L135_TEMPLATE, createWrittenExamFromTemplate, createQuestion, createSection, getWrittenExamTotals, validateWrittenExam, applyWrittenExamOrder, getWrittenQuestionTimeLimit, getTimedQuestionIndex, getTimedQuestionRemainingSeconds, formatWrittenExamTimeSaveError, shouldDisqualifyWrittenExamVisibilityChange, hasPendingExpressionWritingScore, getWrittenAttemptCorrectionStatus, groupWrittenExamIntegrityEvents } from './writtenExam';
+import { readFileSync } from 'node:fs';
+import { A1_TEMPLATE, L135_TEMPLATE, DEFAULT_WRITTEN_EXPRESSION_TIME_LIMIT_SECONDS, createWrittenExamFromTemplate, createQuestion, createSection, getWrittenExamTotals, validateWrittenExam, applyWrittenExamOrder, getWrittenQuestionTimeLimit, getTimedQuestionIndex, getTimedQuestionRemainingSeconds, formatWrittenExamSaveError, formatWrittenExamTimeSaveError, shouldDisqualifyWrittenExamVisibilityChange, hasPendingExpressionWritingScore, getWrittenAttemptCorrectionStatus, groupWrittenExamIntegrityEvents, isExpressionEcriteQuestion, countExpressionEcriteWords, formatWrittenDurationLabel, captureLiveExpressionAnswer, stripWrittenExamJsonComments, parseWrittenExamImport } from './writtenExam';
 
 test('the two built-in JSON templates create independent new exams, not persisted exam records',()=>{
  const a1=createWrittenExamFromTemplate(A1_TEMPLATE);
@@ -97,6 +98,11 @@ test('missing per-question timer RPC error gives migration and safe re-save inst
  assert.match(message,/brouillon du sujet a déjà été enregistré/);
  assert.match(message,/réenregistrez ce même sujet/);
  assert.equal(formatWrittenExamTimeSaveError({message:'Erreur réseau'}),'Erreur réseau');
+ assert.match(
+  formatWrittenExamSaveError({message:'new row for relation "written_exam_questions" violates check constraint "written_exam_questions_question_type_check"'}),
+  /20261221150000_written_exam_expression_ecrite\.sql/
+ );
+ assert.equal(formatWrittenExamSaveError({message:'Autre erreur'}),'Autre erreur');
 });
 test('validation rejects missing class, missing questions and invalid answer keys',()=>{
  const errors=validateWrittenExam({...A1_TEMPLATE,class_ids:[],sections:[createSection('Grammaire',5)]});
@@ -206,3 +212,115 @@ test('integrity events are attributed only to their own attempt',()=>{
  assert.deepEqual(grouped['other-attempt'].map(e=>e.id),['e3']);
  assert.equal(grouped['chris-attempt'],undefined);
 });
+
+test('expression_ecrite defaults, validation, mixed exam totals, and helper functions work properly',()=>{
+ const q1=createQuestion('expression_ecrite');
+ const q2=createQuestion('expression_ecrite');
+ assert.equal(q1.type,'expression_ecrite');
+ assert.equal(q1.time_limit_seconds,DEFAULT_WRITTEN_EXPRESSION_TIME_LIMIT_SECONDS);
+ assert.equal(q1.manual_review,true);
+ assert.equal(q1.points,10);
+ assert.equal(isExpressionEcriteQuestion(q1),true);
+ assert.equal(isExpressionEcriteQuestion({question_type:'expression_ecrite'}),true);
+ assert.equal(isExpressionEcriteQuestion({type:'text'}),false);
+ assert.equal(getWrittenQuestionTimeLimit({type:'expression_ecrite'}),900);
+
+ const section=createSection('Épreuve mixte');
+ section.questions=[
+  createQuestion('qcm'),
+  {...q1,prompt:'Rédigez une lettre formelle en italien.'},
+  {...q2,prompt:'Décrivez votre ville préférée en 15 lignes.',points:15,time_limit_seconds:1200}
+ ];
+ section.questions[0].options=[{id:'a',label:'A'},{id:'b',label:'B'}];
+ section.questions[0].answer_key={correctOptionId:'a'};
+ assert.deepEqual(validateWrittenExam({...A1_TEMPLATE,expression_writing_max_points:0,class_ids:['class-1'],sections:[section]}),[]);
+ assert.equal(getWrittenExamTotals({sections:[section],display_scale:100,expression_writing_max_points:0}).raw,26);
+
+ const invalidManual={...q1,manual_review:false};
+ section.questions=[invalidManual];
+ const errors=validateWrittenExam({...A1_TEMPLATE,expression_writing_max_points:0,class_ids:['class-1'],sections:[section]});
+ assert.ok(errors.some(e=>e.toLowerCase().includes('manuelle')));
+
+ assert.equal(countExpressionEcriteWords(''),0);
+ assert.equal(countExpressionEcriteWords('   \n\t  '),0);
+ assert.equal(countExpressionEcriteWords('Ciao a tutti!\nCome state oggi?'),6);
+ assert.equal(formatWrittenDurationLabel(45),'45 s');
+ assert.equal(formatWrittenDurationLabel(900),'15 min');
+ assert.equal(formatWrittenDurationLabel(930),'15 min 30 s');
+
+ const baseAnswers:Record<string,unknown>={other:'ok'};
+ assert.equal(captureLiveExpressionAnswer(baseAnswers,'q1',undefined),baseAnswers);
+ assert.equal(captureLiveExpressionAnswer({q1:'same'},'q1','same').q1,'same');
+ const captured=captureLiveExpressionAnswer(baseAnswers,'q1','Ligne 1\nLigne 2 complète');
+ assert.equal(captured.q1,'Ligne 1\nLigne 2 complète');
+ assert.equal(captured.other,'ok');
+});
+
+test('written-exam-import-template.jsonc parses cleanly, covers all 6 question types, and passes validation',()=>{
+ const raw=readFileSync(new URL('../data/written-exam-import-template.jsonc',import.meta.url),'utf8');
+ const stripped=raw.replace(/\/\*[\s\S]*?\*\//g,'').split('\n').map(line=>line.replace(/(^|\s)\/\/.*$/,'')).join('\n').replace(/,\s*([}\]])/g,'$1');
+ const parsed=JSON.parse(stripped);
+ assert.deepEqual(validateWrittenExam(parsed),[]);
+ const types=new Set<string>(parsed.sections.flatMap((s:any)=>s.questions.map((q:any)=>q.type)));
+ assert.deepEqual(
+  Array.from(types).sort(),
+  ['expression_ecrite','mots_trous','qcm','reorder','text','verbes_trous']
+ );
+ assert.equal(parsed.expression_writing_max_points,0);
+ assert.equal(getWrittenExamTotals(parsed).raw,46);
+ const essays=parsed.sections.flatMap((s:any)=>s.questions.filter((q:any)=>q.type==='expression_ecrite'));
+ assert.equal(essays.length,2);
+ assert.ok(essays.every((q:any)=>q.manual_review===true));
+});
+
+test('docs/examen-test-technique-complet.json is valid strict JSON covering all exam features',()=>{
+ const raw=readFileSync(new URL('../../docs/examen-test-technique-complet.json',import.meta.url),'utf8');
+ const parsed=JSON.parse(raw);
+ assert.deepEqual(validateWrittenExam(parsed),[]);
+ assert.equal(parsed.display_scale,100);
+ assert.equal(parsed.max_attempts,3);
+ assert.equal(parsed.integrity_settings.watermark,true);
+ assert.equal(parsed.sections.some((s:any)=>s.points===0),true);
+ assert.equal(parsed.sections.some((s:any)=>s.fixed_position===true),true);
+ assert.equal(parsed.sections.some((s:any)=>s.fixed_position===false),true);
+ assert.equal(parsed.sections.some((s:any)=>typeof s.support_url==='string'&&s.support_url.startsWith('https://')),true);
+ assert.equal(getWrittenExamTotals(parsed).raw,54);
+ const allQuestions=parsed.sections.flatMap((s:any)=>s.questions);
+ const types=new Set<string>(allQuestions.map((q:any)=>q.type));
+ assert.deepEqual(
+  Array.from(types).sort(),
+  ['expression_ecrite','mots_trous','qcm','reorder','text','verbes_trous']
+ );
+ assert.ok(allQuestions.some((q:any)=>q.type==='text'&&q.blank_count===3));
+ assert.ok(allQuestions.some((q:any)=>q.type==='text'&&q.manual_review===true));
+ assert.ok(allQuestions.some((q:any)=>q.type==='mots_trous'&&q.mots_trous.points_par_phrase===2));
+ const essays=allQuestions.filter((q:any)=>q.type==='expression_ecrite');
+ assert.equal(essays.length,2);
+ assert.ok(essays.some((q:any)=>q.time_limit_seconds===30));
+ assert.ok(essays.every((q:any)=>q.manual_review===true));
+});
+
+test('parseWrittenExamImport strips BOM/comments safely, filters fake class IDs, and summarizes totals',()=>{
+ const raw=readFileSync(new URL('../../docs/examen-test-technique-complet.json',import.meta.url),'utf8');
+ const defaults={...createWrittenExamFromTemplate(L135_TEMPLATE),title:'Nouvel examen',description:'',sections:[]};
+ const realClassId='11111111-1111-4111-8111-111111111111';
+ const withBom='\uFEFF'+raw;
+ const result=parseWrittenExamImport(withBom,defaults,[realClassId]);
+ assert.equal(result.sectionCount,3);
+ assert.equal(result.questionCount,10);
+ assert.equal(result.totalPoints,54);
+ assert.deepEqual(result.removedClassIds,['UUID_REEL_DE_CLASSE']);
+ assert.deepEqual(result.exam.class_ids,[]);
+ assert.deepEqual(validateWrittenExam({...result.exam,class_ids:[realClassId]}),[]);
+
+ const jsoncWithStringUrls='{\n // commentaire\n "title": "Test // keep /* keep */",\n "support_url": "https://example.com/a,b",\n "sections": [\n  { "title": "S1", "questions": [ { "type": "expression_ecrite", "prompt": "Test", "points": 10, "manual_review": false, }, ], },\n ],\n}';
+ const stripped=stripWrittenExamJsonComments(jsoncWithStringUrls);
+ const parsed=JSON.parse(stripped);
+ assert.equal(parsed.title,'Test // keep /* keep */');
+ assert.equal(parsed.support_url,'https://example.com/a,b');
+ const importedEssay=parseWrittenExamImport(jsoncWithStringUrls,defaults,[realClassId]);
+ assert.equal(importedEssay.exam.sections[0].questions[0].manual_review,true);
+ assert.equal(importedEssay.exam.sections[0].questions[0].time_limit_seconds,DEFAULT_WRITTEN_EXPRESSION_TIME_LIMIT_SECONDS);
+ assert.deepEqual(importedEssay.exam.sections[0].questions[0].answer_key,{});
+});
+

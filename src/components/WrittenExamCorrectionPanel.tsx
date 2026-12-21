@@ -62,7 +62,8 @@ const questionTypeLabel: Record<WrittenQuestionType, string> = {
   text: 'Réponse libre',
   reorder: 'Réordonnement',
   verbes_trous: 'Verbes à trous',
-  mots_trous: 'Mots à trous'
+  mots_trous: 'Mots à trous',
+  expression_ecrite: 'Expression écrite'
 };
 
 function attemptStatusLabel(attempt: any): string {
@@ -314,6 +315,13 @@ export const WrittenExamCorrectionPanel: React.FC<WrittenExamCorrectionPanelProp
   const questionStatus = (question: any): 'missing' | 'correct' | 'partial' | 'review' => {
     const rawAns = getWrittenAnswerValue(selectedAttempt, question);
     if (!hasStudentResponse(rawAns)) return 'missing';
+    if (
+      question?.question_type === 'expression_ecrite' &&
+      selectedAttempt?.manual_scores?.[question.id] === undefined &&
+      points[question.id] === undefined
+    ) {
+      return 'review';
+    }
     const auto = getWrittenQuestionAutoScore(question, rawAns);
     const raw = points[question.id];
     const awarded =
@@ -1407,6 +1415,13 @@ export const WrittenExamCorrectionPanel: React.FC<WrittenExamCorrectionPanelProp
                                         <AlertCircle className="h-3 w-3" />
                                         Sans réponse
                                       </span>
+                                    ) : breakdown.type === 'expression_ecrite' &&
+                                      selectedAttempt?.manual_scores?.[question.id] === undefined &&
+                                      !isChanged ? (
+                                      <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-900">
+                                        <PenLine className="h-3 w-3" />
+                                        À noter
+                                      </span>
                                     ) : (
                                       <span className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-800">
                                         <XCircle className="h-3 w-3" />
@@ -1821,6 +1836,35 @@ export const WrittenExamCorrectionPanel: React.FC<WrittenExamCorrectionPanelProp
                                         </div>
                                       ))}
                                     </div>
+                                  </div>
+                                )}
+
+                                {breakdown.type === 'expression_ecrite' && (
+                                  <div className="space-y-3">
+                                    <div className="overflow-hidden rounded-xl border border-[#d8e6ee] bg-white">
+                                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e3ecf2] bg-[#f8fbfd] px-4 py-2.5 text-xs">
+                                        <span className="font-bold uppercase tracking-wider text-[#46657a]">
+                                          Texte rédigé par l’élève
+                                        </span>
+                                        <span className="font-mono font-semibold tabular-nums text-[#0b3c5d]">
+                                          {breakdown.wordCount} mot{breakdown.wordCount > 1 ? 's' : ''} · {breakdown.charCount} caractère{breakdown.charCount > 1 ? 's' : ''}
+                                        </span>
+                                      </div>
+                                      <div className="max-h-[420px] overflow-y-auto p-4 sm:p-5">
+                                        {breakdown.hasResponse ? (
+                                          <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-[#072a3f] sm:text-base sm:leading-7">
+                                            {breakdown.studentText}
+                                          </p>
+                                        ) : (
+                                          <p className="text-sm italic text-slate-400">
+                                            Aucun texte saisi par l’élève.
+                                          </p>
+                                        )}
+                                      </div>
+                                    </div>
+                                    <p className="text-xs font-medium text-[#46657a]">
+                                      Correction manuelle obligatoire · Attribuez une note entre 0 et {formatPointsCompact(maximum)} pt{maximum > 1 ? 's' : ''} ci-dessous.
+                                    </p>
                                   </div>
                                 )}
 

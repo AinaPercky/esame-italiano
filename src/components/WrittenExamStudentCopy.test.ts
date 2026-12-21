@@ -19,3 +19,21 @@ test('student correction PDF contains the published correction and teacher-adjus
  assert.ok(bytes.byteLength>1000,'the student download should be a non-empty PDF');
  assert.equal(sections[0].questions[0].student_answer,'Ciao, vivo a Roma.','the published copy must preserve the exact original answer');
 });
+
+test('student correction PDF handles expression_ecrite multiline essays and manual grades',()=>{
+ const essay='Première partie de ma rédaction.\n\nDeuxième partie avec des détails complets.';
+ const sections=[{
+  section_title:'Expression écrite',
+  questions:[{
+   question_id:'q-ee',prompt:'Rédigez une dissertation.',type:'expression_ecrite',points:20,
+   student_answer:essay,manual_review:true,manual_score:16,
+   answer_key:{},public_data:{}
+  }]
+ }];
+ const pdf=createWrittenExamStudentCopyPdf({
+  sections,rawScore:16,rawMax:20,normalizedScore:80,displayScale:100,
+  title:'Esame B1',studentName:'Giulia Conti'
+ });
+ assert.ok(pdf.output('arraybuffer').byteLength>1000);
+ assert.equal(sections[0].questions[0].student_answer,essay);
+});

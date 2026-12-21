@@ -145,3 +145,40 @@ test('professeur : vérifie le verrouillage sans charger les copies complètes',
   assert.equal(await writtenExamService.hasAttempts('exam-2'), false);
   assert.equal(tableCalls[0].limit, 1);
 });
+
+test('professeur : saveDefinition force manual_review=true et answer_key vide pour expression_ecrite', async () => {
+  installSupabaseRpcFake();
+  const base = createWrittenExamFromTemplate(A1_TEMPLATE);
+  const exam = {
+    ...base,
+    id: undefined,
+    class_ids: ['class-1'],
+    expression_writing_max_points: 0 as const,
+    sections: [
+      {
+        id: 'sec-ee',
+        title: 'Expression écrite',
+        instructions: 'Rédigez un texte long.',
+        points: 10,
+        shuffle: true,
+        questions: [
+          {
+            id: 'q-ee-1',
+            type: 'expression_ecrite' as const,
+            prompt: 'Présentez votre parcours.',
+            points: 10,
+            manual_review: false,
+            answer_key: { acceptedAnswers: ['ne pas garder'] }
+          }
+        ]
+      }
+    ]
+  };
+  await writtenExamService.saveDefinition(exam);
+  const definition = calls[0].args.p_definition as any;
+  const savedQ = definition.sections[0].questions[0];
+  assert.equal(savedQ.type, 'expression_ecrite');
+  assert.equal(savedQ.manual_review, true);
+  assert.deepEqual(savedQ.answer_key, {});
+  assert.equal(savedQ.time_limit_seconds, 900);
+});

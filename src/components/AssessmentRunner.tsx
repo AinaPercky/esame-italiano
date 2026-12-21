@@ -36,6 +36,8 @@ export function getQuestionTypeLabel(type: string): string {
       return 'Banque de verbes et conjugaison';
     case 'mots_trous':
       return 'Mots à trous avec banque';
+    case 'expression_ecrite':
+      return 'Expression écrite';
     case 'text':
     default:
       return 'Réponse à compléter';
@@ -52,6 +54,8 @@ export function getQuestionInstruction(type: string): string {
       return 'Choisissez un verbe dans la banque pour chaque phrase, puis conjuguez-le.';
     case 'mots_trous':
       return 'Glissez-déposez chaque mot de la banque dans le trou de la phrase correspondante.';
+    case 'expression_ecrite':
+      return 'Rédigez votre réponse complète ci-dessous. Le copier-coller et le correcteur automatique sont désactivés.';
     case 'text':
     default:
       return 'Complétez directement les champs vides ci-dessous.';

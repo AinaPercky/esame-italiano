@@ -1,7 +1,7 @@
 import React,{useState} from 'react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import {getDefaultWrittenQuestionTimeLimit} from '../utils/writtenExam';
+import {countExpressionEcriteWords,getDefaultWrittenQuestionTimeLimit} from '../utils/writtenExam';
 import {formatCorrectMotsTrousForDisplay, formatMotsTrousAnswerForDisplay, noterMotsTrous, type MotsTrousAnswerKeyPhrase} from '../utils/motsTrous';
 import {formatWrittenExamTextExpected, gradeWrittenExamTextQuestion, normalizeAnswerText} from '../utils/quizAnswerMatcher';
 import {normalizeVerbesTrousAnswer} from '../utils/verbesTrous';
@@ -48,10 +48,17 @@ const correctText=(q:any)=>{
  if(q.question_type==='mots_trous'){
   return formatCorrectMotsTrousForDisplay(pub.mots_trous,key.phrases);
  }
+ if(q.question_type==='expression_ecrite'){
+  return 'Correction manuelle par l’enseignant';
+ }
  return '—';
 };
 const studentText=(q:any,value:any)=>{
  if(value==null||value==='')return 'Aucune réponse';
+ if(q.question_type==='expression_ecrite'){
+  const text=typeof value==='string'?value:String(value);
+  return text.trim()?text:'Aucune réponse';
+ }
  const pub=publicOf(q);
  if(q.question_type==='qcm')return (pub.options||[]).find((o:any)=>o.id===String(value))?.label||String(value);
  if(q.question_type==='reorder'){
@@ -105,6 +112,7 @@ const autoScore=(q:any,value:any)=>{
   const scored=noterMotsTrous(def,value,(key.phrases||[]) as MotsTrousAnswerKeyPhrase[]);
   return Math.min(points,scored.score);
  }
+ if(q.question_type==='expression_ecrite')return 0;
  return 0;
 };
 
@@ -157,16 +165,16 @@ export const WrittenExamCopy:React.FC<Props>=({attempt,version,manualScores,onMa
     <div className="flex flex-wrap items-center justify-between gap-1.5 bg-[#f3f8fb] px-3 py-1.5 sm:gap-2 sm:py-3"><div><p className="text-[10px] font-bold uppercase tracking-wider text-[#2fa36b]">Partie {si+1}</p><h5 className="font-bold text-[#072a3f]">{section.title}</h5></div><strong className="text-sm">{sectionResult?.raw_score??'—'} / {sectionResult?.raw_max??questions.reduce((n:number,q:any)=>n+Number(q.points||0),0)} pts</strong></div>
     <div className="divide-y divide-slate-100">{questions.map((q:any,qi:number)=>{
      const answer=answerOf(attempt,q);const score=autoScore(q,answer);const manual=Number(manualScores[q.id]??attempt.manual_scores?.[q.id]??score??0);const hasManualOverride=manualScores[q.id]!==undefined||attempt.manual_scores?.[q.id]!==undefined;const reviewable=true;const awarded=hasManualOverride?manual:score;
-     const publicData=publicOf(q);const status=questionStatus(q);
+     const publicData=publicOf(q);const status=questionStatus(q);const isExpression=q.question_type==='expression_ecrite';const rawEssay=typeof answer==='string'?answer:(answer==null?'':String(answer));const wordCount=countExpressionEcriteWords(rawEssay);const isAwaitingManual=isExpression&&attempt.manual_scores?.[q.id]===undefined&&manualScores[q.id]===undefined;
      return <article key={q.id} className="space-y-2 p-2.5 sm:space-y-3 sm:p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0 flex-1"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Question {allQuestions.findIndex((item:any)=>item.id===q.id)+1} · {q.question_type==='qcm'?'QCM':q.question_type==='text'?'Réponse texte':q.question_type==='reorder'?'Réordonnement':q.question_type==='mots_trous'?'Mots à trous avec banque':'Verbes à trous'} · {publicData.time_limit_seconds||getDefaultWrittenQuestionTimeLimit({type:q.question_type})} s</p><p className="mt-1 text-sm font-semibold text-[#072a3f]">{q.prompt}</p></div><div className="flex shrink-0 flex-wrap items-center gap-2"><span className={'rounded-md border px-2.5 py-1.5 text-[11px] font-extrabold '+(status==='correct'?'border-emerald-200 bg-emerald-50 text-emerald-800':status==='missing'?'border-slate-200 bg-slate-100 text-slate-700':'border-rose-200 bg-rose-50 text-rose-800')}>{status==='correct'?'Réponse juste':status==='missing'?'Absence de réponse':'À vérifier'}</span><span className="rounded-lg bg-slate-100 px-2 py-1 text-xs font-bold">{q.points} pt{Number(q.points)===1?'':'s'}</span></div></div>
+      <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0 flex-1"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Question {allQuestions.findIndex((item:any)=>item.id===q.id)+1} · {q.question_type==='qcm'?'QCM':q.question_type==='text'?'Réponse texte':q.question_type==='reorder'?'Réordonnement':q.question_type==='mots_trous'?'Mots à trous avec banque':isExpression?'Expression écrite':'Verbes à trous'} · {publicData.time_limit_seconds||getDefaultWrittenQuestionTimeLimit({type:q.question_type})} s</p><p className="mt-1 text-sm font-semibold text-[#072a3f]">{q.prompt}</p></div><div className="flex shrink-0 flex-wrap items-center gap-2"><span className={'rounded-md border px-2.5 py-1.5 text-[11px] font-extrabold '+(status==='correct'?'border-emerald-200 bg-emerald-50 text-emerald-800':status==='missing'?'border-slate-200 bg-slate-100 text-slate-700':isAwaitingManual?'border-amber-200 bg-amber-50 text-amber-900':'border-rose-200 bg-rose-50 text-rose-800')}>{status==='correct'?'Réponse juste':status==='missing'?'Absence de réponse':isAwaitingManual?'À noter':'À vérifier'}</span><span className="rounded-lg bg-slate-100 px-2 py-1 text-xs font-bold">{q.points} pt{Number(q.points)===1?'':'s'}</span></div></div>
       {publicData.verbes_trous?.titre&&<p className="text-xs text-slate-500">{publicData.verbes_trous.titre}</p>}
       {publicData.mots_trous?.titre&&<p className="text-xs text-slate-500">{publicData.mots_trous.titre}</p>}
-      <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-5">
+      {isExpression?<div className="space-y-2.5"><div className={'min-h-[160px] rounded-lg border p-3.5 sm:rounded-xl sm:p-5 '+(status==='missing'?'border-slate-200 bg-slate-50':'border-[#cfe1ec] bg-[#f8fbfd]')}><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-extrabold uppercase tracking-wide text-slate-600">Texte de l’élève</p><span className="font-mono text-xs font-semibold tabular-nums text-[#0b3c5d]">{wordCount} mot{wordCount>1?'s':''} · {rawEssay.length} caractère{rawEssay.length>1?'s':''}</span></div><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-800 sm:mt-3 sm:text-base sm:leading-7">{studentText(q,answer)}</p></div></div>:<div className="grid gap-2.5 sm:grid-cols-2 sm:gap-5">
        <div className={'min-h-[132px] rounded-lg border p-3.5 sm:min-h-[180px] sm:rounded-xl sm:p-5 '+(status==='correct'?'border-emerald-200 bg-emerald-50':status==='missing'?'border-slate-200 bg-slate-50':'border-rose-200 bg-rose-50')}><p className="text-xs font-extrabold uppercase tracking-wide text-slate-600">Réponse de l’élève</p><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-800 sm:mt-3 sm:text-base sm:leading-7">{studentText(q,answer)}</p></div>
        <div className="min-h-[132px] rounded-lg border border-emerald-200 bg-emerald-50/50 p-3.5 sm:min-h-[180px] sm:rounded-xl sm:p-5"><p className="text-xs font-extrabold uppercase tracking-wide text-emerald-800">Réponse correcte / attendue</p><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-800 sm:mt-3 sm:text-base sm:leading-7">{correctText(q)}</p></div>
-      </div>
-      {reviewable?<div className="grid grid-cols-[minmax(0,1fr)_104px] items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2 sm:grid-cols-[minmax(0,1fr)_120px] sm:p-3"><div><p className="text-xs font-bold text-amber-900">{q.manual_review?'Vérification requise':'Vérification de la note automatique'}</p><p className="text-[10px] leading-4 text-amber-800 sm:text-[11px]">Score automatique : {score??0} / {q.points}. Ajustez les points si nécessaire.</p></div><label className="text-[10px] font-semibold leading-4 sm:text-xs">Points obtenus<input type="number" inputMode="decimal" min="0" max={q.points} step=".25" className="mt-1 min-h-10 w-full rounded-lg border border-amber-300 bg-white px-2 py-1.5 text-base sm:p-2" value={manualScores[q.id]??attempt.manual_scores?.[q.id]??score??0} onChange={e=>onManualScore(q.id,Math.max(0,Math.min(Number(q.points),Number(e.target.value))))}/></label></div>:<div className="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1.5 text-[10px] sm:px-3 sm:py-2 sm:text-xs"><span className="text-slate-500">Points automatiques</span><strong className={Number(awarded)===Number(q.points)?'text-emerald-700':'text-[#072a3f]'}>{awarded} / {q.points}</strong></div>}
+      </div>}
+      {reviewable?<div className="grid grid-cols-[minmax(0,1fr)_104px] items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2 sm:grid-cols-[minmax(0,1fr)_120px] sm:p-3"><div><p className="text-xs font-bold text-amber-900">{isExpression?'Correction manuelle obligatoire':q.manual_review?'Vérification requise':'Vérification de la note automatique'}</p><p className="text-[10px] leading-4 text-amber-800 sm:text-[11px]">{isExpression?'Attribuez une note manuelle entre 0 et '+q.points+'.':'Score automatique : '+(score??0)+' / '+q.points+'. Ajustez les points si nécessaire.'}</p></div><label className="text-[10px] font-semibold leading-4 sm:text-xs">Points obtenus<input type="number" inputMode="decimal" min="0" max={q.points} step=".25" className="mt-1 min-h-10 w-full rounded-lg border border-amber-300 bg-white px-2 py-1.5 text-base sm:p-2" value={manualScores[q.id]??attempt.manual_scores?.[q.id]??score??0} onChange={e=>onManualScore(q.id,Math.max(0,Math.min(Number(q.points),Number(e.target.value))))}/></label></div>:<div className="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1.5 text-[10px] sm:px-3 sm:py-2 sm:text-xs"><span className="text-slate-500">Points automatiques</span><strong className={Number(awarded)===Number(q.points)?'text-emerald-700':'text-[#072a3f]'}>{awarded} / {q.points}</strong></div>}
      </article>;
     })}</div>
    </section>;

@@ -133,16 +133,18 @@ Exemples :
 
 Les consignes doivent rester adaptées au niveau CECRL : vocabulaire simple et direct en A1, formulation plus précise et nuancée à partir de B1. Ne pas donner la réponse dans l'énoncé, ni modifier le barème, le nombre de questions ou la difficulté uniquement pour reformuler une consigne.
 
-## 4. Les trois types de questions
+## 4. Les six types de questions
 
 Chaque question possède au minimum :
 
 - `id` : identifiant stable et unique ;
-- `type` : `qcm`, `text` ou `reorder` ;
+- `type` : `qcm`, `text`, `reorder`, `verbes_trous`, `mots_trous` ou `expression_ecrite` ;
 - `prompt` : énoncé non vide ;
 - `points` : nombre strictement supérieur à zéro ;
-- `time_limit_seconds` : temps individuel en secondes (1 à 3600 ; 17 secondes par défaut pour les QCM/réordonnancements et 32 secondes pour les réponses texte/verbes à trous si le champ est absent) ;
-- `answer_key` : clé de correction, sauf question explicitement corrigée manuellement.
+- `time_limit_seconds` : temps individuel en secondes (1 à 3600 ; 17 s par défaut pour `qcm`/`reorder`, 32 s pour `text`/`verbes_trous`/`mots_trous`, et 900 s soit 15 min pour `expression_ecrite`) ;
+- `answer_key` : clé de correction (`{}` pour une question corrigée manuellement ou une `expression_ecrite`).
+
+Un modèle complet **prêt à copier et importer** contenant les 6 types de questions est disponible dans `src/data/written-exam-import-template.jsonc` ainsi que directement dans le panneau **Importer / coller JSON** de l’éditeur **Examens écrits** (boutons **Copier le modèle** et **Utiliser ce modèle**).
 
 ### Temps individuel et ordre anti-triche
 
@@ -518,3 +520,31 @@ Chaque phrase juste rapporte `points_par_phrase` point(s) (1 point par défaut).
 
 Pour le format complet (Quiz, Exercices et Examens écrits), consultez [le guide Mots à trous avec banque](mots-trous.md).
 
+## 13. Question « Expression écrite (texte long) » — `expression_ecrite`
+
+Un même examen écrit peut contenir **une ou plusieurs** questions de type `expression_ecrite` aux côtés des questions de grammaire, compréhension, vocabulaire, QCM, réordonnement, `verbes_trous` et `mots_trous`.
+
+### Structure JSON
+
+```json
+{
+  "id": "ee_01",
+  "type": "expression_ecrite",
+  "prompt": "Racconta la tua giornata ideale in una città italiana (mattina, pomeriggio e sera).",
+  "points": 15,
+  "time_limit_seconds": 900,
+  "manual_review": true,
+  "answer_key": {},
+  "explanation": "Barème indicatif : contenu (5 pts), structure (4 pts), grammaire (4 pts), lexique (2 pts)."
+}
+```
+
+### Règles et comportement
+
+- `manual_review` : **doit être `true`** (forcé automatiquement à l’import et à la sauvegarde).
+- `answer_key` : objet vide `{}` (aucune correction automatique ; score automatique toujours égal à `0`).
+- `time_limit_seconds` : durée dédiée en secondes (`1` à `3600`, **900 s / 15 min** par défaut).
+- **Côté élève** : zone de texte longue multi-lignes sans limite de mots (compteur mots/caractères en direct), **copier/couper/coller/glisser-déposer et menu contextuel bloqués**, **correcteur automatique/orthographique/autocomplétion désactivés**, bouton **Valider**, et **enregistrement automatique de l’intégralité du texte saisi** si le temps s’écoule avant le clic sur « Valider ».
+- **Côté professeur** : lecture du texte complet avec retours à la ligne conservés, compteur mots/caractères et saisie d’une note manuelle entre `0` et `points`.
+- **Modèle copiable complet** : voir `src/data/written-exam-import-template.jsonc` (accessible aussi via le bouton **Copier le modèle** dans **Examens écrits → Importer / coller JSON**).
+- **Base de données** : requiert l’application de la migration `supabase/migrations/20261221150000_written_exam_expression_ecrite.sql`.

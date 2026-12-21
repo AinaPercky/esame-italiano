@@ -1,0 +1,316 @@
+// Modèle complet d’examen écrit PerckyLingua (JSON / JSONC).
+// L’importateur « Importer / coller JSON » accepte les commentaires // ou /* ... */ et les virgules finales.
+// L’import crée toujours un NOUVEAU BROUILLON sans publier ni écraser un examen existant.
+// Remplacez "UUID_REEL_DE_CLASSE" par l’identifiant réel d’une ou plusieurs classes avant d’enregistrer.
+//
+// ============================================================================
+// 1. PARAMÈTRES GÉNÉRAUX DU SUJET (racine)
+// ============================================================================
+// - title (string, obligatoire) : titre de l’examen.
+// - description (string, facultatif) : présentation affichée à l’élève.
+// - level (string, facultatif) : niveau CECRL ("A1", "A2", "B1", "B2", "C1", "C2").
+// - target_language (string) : langue évaluée (ex. "it" pour l’italien).
+// - instruction_language (string) : langue des consignes (ex. "fr").
+// - duration_minutes (entier >= 1, obligatoire) : durée globale maximale en minutes.
+// - class_ids (string[], obligatoire à l’enregistrement) : UUID réels des classes ciblées.
+// - opens_at / closes_at (ISO 8601 ou null) : dates d’ouverture/fermeture (closes_at > opens_at).
+// - display_scale (nombre ou null) : échelle de note finale affichée (ex. 100) ; null = note brute.
+// - expression_writing_max_points (0 | 10 | 20) : note d’expression écrite GLOBALE séparée (ancien mode).
+//     -> Mettez 0 si vous utilisez des questions de type "expression_ecrite" directement dans sections[].questions[].
+// - max_attempts (entier 1 à 10) : nombre de tentatives autorisées.
+// - shuffle_sections (booléen) : mélange les sections (sauf celles avec fixed_position: true).
+// - shuffle_questions (booléen) : le mélange des questions par tentative est imposé côté serveur.
+// - shuffle_options (booléen) : mélange les options QCM et les éléments reorder.
+// - navigation_mode ("sequential") : progression séquentielle sans retour imposée pendant l’épreuve.
+// - show_score_after_publish (booléen) : affiche la note à l’élève après publication.
+// - show_corrections_after_publish (booléen) : autorise la consultation de la copie détaillée corrigée.
+// - integrity_settings :
+//     - fullscreen (booléen) : plein écran obligatoire pendant l’épreuve.
+//     - warn_on_tab_switch (booléen) : journalise/sanctionne les changements d’onglet (desktop).
+//     - watermark (booléen) : affiche un filigrane nominatif dissuasif.
+//
+// ============================================================================
+// 2. STRUCTURE D’UNE SECTION (sections[])
+// ============================================================================
+// - id (string) : identifiant stable et unique dans le sujet.
+// - title (string, obligatoire) : titre de la section.
+// - instructions (string, facultatif) : consignes précises (action, objet, contexte, format).
+// - category (string, facultatif) : catégorie libre (ex. "Grammaire", "Vocabulaire").
+// - group_name (string, facultatif) : nom de groupe pour regrouper plusieurs sections.
+// - points (nombre >= 0) : plafond indicatif ; 0 = sans plafond. La somme des questions ne doit pas le dépasser.
+// - shuffle (booléen) : conservé pour compatibilité (questions mélangées par élève).
+// - fixed_position (booléen) : true conserve l’emplacement de la section lors du mélange.
+// - support_text (string, facultatif) : texte de lecture partagé par toutes les questions de la section.
+// - support_url (string, facultatif) : lien HTTP/HTTPS vers un document externe (ex. image/PDF hébergé).
+// - questions (array, obligatoire) : au moins une question.
+//
+// ============================================================================
+// 3. LES 6 TYPES DE QUESTIONS (sections[].questions[])
+// ============================================================================
+// Champs communs :
+// - id (string, unique), type, prompt (énoncé non vide), points (> 0),
+// - time_limit_seconds (entier 1 à 3600 ; défaut : 17 s qcm/reorder, 32 s text/verbes_trous/mots_trous, 900 s expression_ecrite),
+// - explanation (string, facultatif : visible seulement si les corrections sont publiées),
+// - manual_review (booléen, facultatif sauf pour expression_ecrite où true est obligatoire).
+//
+// 1) "qcm" (Choix unique / Vrai-Faux)
+//    - options : au moins 2 objets { "id": "...", "label": "..." }.
+//    - answer_key : { "correctOptionId": "<id de la bonne option>" }.
+//    - Notation : tout ou rien (points ou 0).
+//
+// 2) "text" (Réponse courte mono-trou ou multi-trous)
+//    - Mono-trou : answer_key.acceptedAnswers = ["variante 1", "variante 2"].
+//    - Multi-trous : blank_count = nombre de trous + answer_key.answers = [["var1_trou1", "var2_trou1"], ["trou2"]].
+//    - Question ouverte courte à correction manuelle : manual_review: true et answer_key: {}.
+//    - Notation : insensible à la casse/espaces/apostrophes typographiques ; notation partielle multi-trous.
+//
+// 3) "reorder" (Remise en ordre)
+//    - items : au moins 2 objets { "id": "...", "text": "..." }.
+//    - answer_key : { "correctOrder": ["id_1", "id_2", ...] } (chaque id exactement une fois).
+//    - Notation : partielle proportionnelle aux positions correctes.
+//
+// 4) "verbes_trous" (Banque de verbes + conjugaison — auto uniquement)
+//    - manual_review : doit être false (ou omis).
+//    - points : obligatoirement égal à (nombre de phrases) × 3.
+//    - verbes_trous : { titre, consigne, points_par_phrase: 3, banque: [...], phrases: [{ id, debut, fin }] }.
+//    - answer_key : { phrases: [{ id, verbe, reponses: [...] }] }.
+//    - Barème : 1 pt pour le bon verbe placé + 2 pts pour la bonne conjugaison (pièges autorisés dans banque).
+//
+// 5) "mots_trous" (Banque de mots par glisser-déposer — auto uniquement)
+//    - manual_review : doit être false (ou omis).
+//    - points : obligatoirement égal à (nombre de phrases) × mots_trous.points_par_phrase (>= 1).
+//    - mots_trous : { titre, consigne, points_par_phrase, banque: [...], phrases: [{ id, debut, fin }] }.
+//    - answer_key : { phrases: [{ id, mot }] }.
+//    - Barème : chaque mot unique bien placé rapporte points_par_phrase (pièges autorisés dans banque).
+//
+// 6) "expression_ecrite" (Texte long / rédaction / dissertation — une ou plusieurs par examen)
+//    - manual_review : DOIT être true (forcé automatiquement à l’import et à la sauvegarde).
+//    - answer_key : {} (aucune clé automatique).
+//    - time_limit_seconds : 900 par défaut (15 min), configurable de 1 à 3600 s (ex. 600 = 10 min, 1800 = 30 min).
+//    - Comportement côté élève :
+//        * Champ de saisie long multi-lignes sans limite de mots (compteur mots/caractères en direct).
+//        * Copier, couper, coller, glisser-déposer et menu contextuel bloqués.
+//        * Correcteur orthographique, autocomplétion et correction automatique désactivés.
+//        * Bouton « Valider » + sauvegarde automatique intégrale du texte saisi si le temps expire.
+//    - Comportement côté professeur :
+//        * Score automatique toujours à 0 ; lecture du texte complet (retours à la ligne conservés) et note manuelle 0..points.
+//
+// Sécurité : answer_key et explanation ne sont JAMAIS envoyés au navigateur de l’élève pendant l’épreuve.
+// Remarque : les commentaires de ce fichier sont ignorés lors de l’importation.
+
+{
+  "title": "Verifica completa – Italiano A2/B1",
+  "description": "Modèle complet réunissant les 6 types de questions : QCM, réponse courte/multi-trous, réordonnement, verbes à trous, mots à trous et deux questions d’expression écrite.",
+  "level": "B1",
+  "target_language": "it",
+  "instruction_language": "fr",
+  "duration_minutes": 60,
+  "class_ids": ["UUID_REEL_DE_CLASSE"],
+  "opens_at": null,
+  "closes_at": null,
+  "display_scale": 100,
+  "expression_writing_max_points": 0,
+  "max_attempts": 1,
+  "shuffle_sections": false,
+  "shuffle_questions": true,
+  "shuffle_options": true,
+  "navigation_mode": "sequential",
+  "show_score_after_publish": true,
+  "show_corrections_after_publish": true,
+  "integrity_settings": {
+    "fullscreen": true,
+    "warn_on_tab_switch": true,
+    "watermark": false
+  },
+  "sections": [
+    {
+      "id": "comprehension_ecrite",
+      "title": "Compréhension écrite",
+      "instructions": "Lis attentivement le texte ci-dessous, puis réponds aux questions dans l’ordre proposé.",
+      "category": "Compréhension",
+      "group_name": "Partie 1 – Lecture",
+      "points": 10,
+      "shuffle": true,
+      "fixed_position": true,
+      "support_text": "Elena lavora a Bologna in una piccola libreria indipendente. Ogni mattina arriva alle otto e mezzo, apre le finestre e prepara un caffè per sé e per il suo collega Matteo. Nel pomeriggio consiglia libri ai clienti e organizza incontri con autori locali. Il fine settimana preferisce camminare sui colli fuori città.",
+      "support_url": "",
+      "questions": [
+        {
+          "id": "qcm_01",
+          "type": "qcm",
+          "prompt": "Dove lavora Elena?",
+          "points": 2,
+          "time_limit_seconds": 30,
+          "options": [
+            { "id": "opt_a", "label": "In un grande supermercato a Roma" },
+            { "id": "opt_b", "label": "In una piccola libreria indipendente a Bologna" },
+            { "id": "opt_c", "label": "In una biblioteca universitaria a Milano" }
+          ],
+          "answer_key": {
+            "correctOptionId": "opt_b"
+          },
+          "explanation": "La prima frase del testo indica: « Elena lavora a Bologna in una piccola libreria indipendente. »"
+        },
+        {
+          "id": "text_01",
+          "type": "text",
+          "prompt": "A che ora arriva Elena al lavoro ogni mattina? (Réponse courte en italien ou heure)",
+          "points": 2,
+          "time_limit_seconds": 32,
+          "answer_key": {
+            "acceptedAnswers": [
+              "alle otto e mezzo",
+              "alle otto e mezza",
+              "otto e mezzo",
+              "8:30",
+              "08:30"
+            ]
+          },
+          "explanation": "Nel testo: « Ogni mattina arriva alle otto e mezzo. »"
+        },
+        {
+          "id": "text_02",
+          "type": "text",
+          "prompt": "Completa la frase con le due parole corrette dal testo: Nel pomeriggio ___ libri ai clienti e ___ incontri con autori locali.",
+          "points": 2,
+          "time_limit_seconds": 45,
+          "blank_count": 2,
+          "answer_key": {
+            "answers": [
+              ["consiglia"],
+              ["organizza"]
+            ]
+          },
+          "explanation": "Verbi alla terza persona singolare presenti nel testo: consiglia, organizza."
+        },
+        {
+          "id": "text_03",
+          "type": "text",
+          "prompt": "Spiega con una frase completa in italiano che cosa fa Elena durante il fine settimana.",
+          "points": 4,
+          "time_limit_seconds": 60,
+          "manual_review": true,
+          "answer_key": {},
+          "explanation": "Atteso: nel fine settimana Elena preferisce camminare sui colli fuori città."
+        }
+      ]
+    },
+    {
+      "id": "grammaire_vocabulaire",
+      "title": "Grammaire et vocabulaire",
+      "instructions": "Réordonne les éléments, choisis et conjugue les verbes de la banque, puis complète les phrases avec les mots proposés.",
+      "category": "Grammaire et vocabulaire",
+      "group_name": "Partie 2 – Langue",
+      "points": 11,
+      "shuffle": true,
+      "fixed_position": false,
+      "support_text": "",
+      "support_url": "",
+      "questions": [
+        {
+          "id": "reorder_01",
+          "type": "reorder",
+          "prompt": "Riordina tutti gli elementi per formare una frase italiana corretta.",
+          "points": 2,
+          "time_limit_seconds": 25,
+          "items": [
+            { "id": "m1", "text": "La sera" },
+            { "id": "m2", "text": "leggo" },
+            { "id": "m3", "text": "un romanzo" },
+            { "id": "m4", "text": "interessante" }
+          ],
+          "answer_key": {
+            "correctOrder": ["m1", "m2", "m3", "m4"]
+          },
+          "explanation": "Ordine naturale: complemento di tempo + verbo + oggetto + aggettivo."
+        },
+        {
+          "id": "verbes_01",
+          "type": "verbes_trous",
+          "prompt": "Presente indicativo – scegli il verbo adatto e coniugalo.",
+          "points": 6,
+          "time_limit_seconds": 90,
+          "manual_review": false,
+          "verbes_trous": {
+            "titre": "Verbi al presente",
+            "consigne": "Scegli un verbo diverso dalla banca per ogni frase, poi coniugalo al presente indicativo.",
+            "points_par_phrase": 3,
+            "banque": ["aprire", "preparare", "dormire", "partire"],
+            "phrases": [
+              { "id": 1, "debut": "Ogni mattina io ", "fin": " le finestre dell'ufficio." },
+              { "id": 2, "debut": "Noi ", "fin": " un buon caffè per gli amici." }
+            ]
+          },
+          "answer_key": {
+            "phrases": [
+              { "id": 1, "verbe": "aprire", "reponses": ["apro", "io apro"] },
+              { "id": 2, "verbe": "preparare", "reponses": ["prepariamo", "noi prepariamo"] }
+            ]
+          },
+          "explanation": "aprire → io apro ; preparare → noi prepariamo."
+        },
+        {
+          "id": "mots_01",
+          "type": "mots_trous",
+          "prompt": "Vocabolario della libreria e del tempo libero.",
+          "points": 3,
+          "time_limit_seconds": 60,
+          "manual_review": false,
+          "mots_trous": {
+            "titre": "Completa le frasi",
+            "consigne": "Glisse chaque mot de la banque dans le trou de la phrase correspondante.",
+            "points_par_phrase": 1,
+            "banque": ["libreria", "autore", "colli", "caffè", "treno"],
+            "phrases": [
+              { "id": 1, "debut": "Compro spesso nuovi libri in questa ", "fin": " del centro." },
+              { "id": 2, "debut": "Venerdì sera incontriamo l'", "fin": " del romanzo." },
+              { "id": 3, "debut": "Domenica facciamo una passeggiata sui ", "fin": " bolognesi." }
+            ]
+          },
+          "answer_key": {
+            "phrases": [
+              { "id": 1, "mot": "libreria" },
+              { "id": 2, "mot": "autore" },
+              { "id": 3, "mot": "colli" }
+            ]
+          },
+          "explanation": "Les mots pièges (caffè, treno) ne sont pas utilisés dans ces trois phrases."
+        }
+      ]
+    },
+    {
+      "id": "expression_ecrite",
+      "title": "Expression écrite",
+      "instructions": "Rédige directement tes textes dans les zones prévues. Le copier-coller et le correcteur automatique sont désactivés. Ton texte est enregistré automatiquement à la fin du temps imparti.",
+      "category": "Expression écrite",
+      "group_name": "Partie 3 – Rédaction",
+      "points": 25,
+      "shuffle": false,
+      "fixed_position": true,
+      "support_text": "",
+      "support_url": "",
+      "questions": [
+        {
+          "id": "ee_01",
+          "type": "expression_ecrite",
+          "prompt": "Scrivi un breve messaggio a un amico per invitarlo a un incontro in libreria questo sabato (luogo, ora, attività e conclusione).",
+          "points": 10,
+          "time_limit_seconds": 600,
+          "manual_review": true,
+          "answer_key": {},
+          "explanation": "Barème indicatif : respect de la consigne (3 pts), lexique (2 pts), grammaire/conjugaison (3 pts), cohérence (2 pts)."
+        },
+        {
+          "id": "ee_02",
+          "type": "expression_ecrite",
+          "prompt": "Racconta la tua giornata ideale in una città italiana: descrivi le attività della mattina, del pomeriggio e della sera, e spiega perché ti piace questo luogo.",
+          "points": 15,
+          "time_limit_seconds": 900,
+          "manual_review": true,
+          "answer_key": {},
+          "explanation": "Barème indicatif : richesse du contenu (5 pts), structure et connecteurs (4 pts), correction grammaticale (4 pts), lexique (2 pts)."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,239 @@
+{
+  "title": "TEST TECHNIQUE COMPLET – Examen écrit (toutes fonctionnalités)",
+  "description": "Sujet strict JSON de test couvrant tous les paramètres (filigrane, plein écran, mélange sections/questions/options, support texte + lien HTTPS, plafond section vs sans plafond, échelle /100, multi-tentatives) et les 6 types de questions : QCM, Vrai/Faux, texte mono-trou avec accents/apostrophes, texte multi-trous, texte manuel, réordonnement, verbes à trous (3 pts/phrase), mots à trous (2 pts/phrase) et 2 expressions écrites (dont une courte à 30 s pour tester l’enregistrement automatique à la fin du temps).",
+  "level": "B1",
+  "target_language": "it",
+  "instruction_language": "fr",
+  "duration_minutes": 15,
+  "class_ids": [
+    "UUID_REEL_DE_CLASSE"
+  ],
+  "opens_at": null,
+  "closes_at": null,
+  "display_scale": 100,
+  "expression_writing_max_points": 0,
+  "max_attempts": 3,
+  "shuffle_sections": true,
+  "shuffle_questions": true,
+  "shuffle_options": true,
+  "navigation_mode": "sequential",
+  "show_score_after_publish": true,
+  "show_corrections_after_publish": true,
+  "integrity_settings": {
+    "fullscreen": true,
+    "warn_on_tab_switch": true,
+    "watermark": true
+  },
+  "sections": [
+    {
+      "id": "sec_comprehension_tech",
+      "title": "1. Compréhension & réponses texte (section fixée, plafonnée)",
+      "instructions": "Lis le texte-support, ouvre si besoin le lien externe, puis teste QCM, Vrai/Faux, mono-trou (accents/apostrophes), multi-trous (notation partielle) et réponse courte manuelle.",
+      "category": "Compréhension",
+      "group_name": "Bloc A – Lecture et saisie courte",
+      "points": 10,
+      "shuffle": true,
+      "fixed_position": true,
+      "support_text": "Giulia vive a Torino da cinque anni. Ogni mattina prende un caffè con un'amica italiana e va in bicicletta all'università.\nNel pomeriggio studia storia dell'arte, legge libri e prepara gli esami.\nLa sera cucina spesso la pasta al pomodoro per i suoi compagni di casa.",
+      "support_url": "https://example.com",
+      "questions": [
+        {
+          "id": "tech_qcm_4opts",
+          "type": "qcm",
+          "prompt": "[TEST QCM 4 options mélangées] Dove vive Giulia?",
+          "points": 1,
+          "time_limit_seconds": 20,
+          "shuffle_options": true,
+          "options": [
+            { "id": "torino", "label": "A Torino" },
+            { "id": "roma", "label": "A Roma" },
+            { "id": "napoli", "label": "A Napoli" },
+            { "id": "palermo", "label": "A Palermo" }
+          ],
+          "answer_key": {
+            "correctOptionId": "torino"
+          },
+          "explanation": "Vérifie le mélange des options et la notation binaire (1 ou 0). Réponse attendue : A Torino."
+        },
+        {
+          "id": "tech_qcm_vf",
+          "type": "qcm",
+          "prompt": "[TEST Vrai/Faux ordre fixe] Giulia va all'università in autobus. Vero o falso?",
+          "points": 1,
+          "time_limit_seconds": 15,
+          "shuffle_options": false,
+          "options": [
+            { "id": "vero", "label": "Vero" },
+            { "id": "falso", "label": "Falso" }
+          ],
+          "answer_key": {
+            "correctOptionId": "falso"
+          },
+          "explanation": "Vérifie shuffle_options=false (Vero reste avant Falso). Elle y va en vélo (in bicicletta)."
+        },
+        {
+          "id": "tech_text_mono",
+          "type": "text",
+          "prompt": "[TEST texte mono-trou / variantes / accents / apostrophes] Che cosa prende Giulia ogni mattina?",
+          "points": 2,
+          "time_limit_seconds": 30,
+          "answer_key": {
+            "acceptedAnswers": [
+              "un caffè",
+              "caffè",
+              "un caffe",
+              "caffe"
+            ]
+          },
+          "explanation": "Vérifie la normalisation casse/espaces et les variantes acceptées (avec ou sans article/accent)."
+        },
+        {
+          "id": "tech_text_multi",
+          "type": "text",
+          "prompt": "[TEST texte multi-trous / notation partielle] Completa con 3 risposte: Giulia vive a ___ da ___ anni con un'___ italiana.",
+          "points": 3,
+          "time_limit_seconds": 45,
+          "blank_count": 3,
+          "answer_key": {
+            "answers": [
+              ["Torino", "torino"],
+              ["cinque", "5"],
+              ["amica", "un'amica", "un’amica"]
+            ]
+          },
+          "explanation": "Vérifie 3 champs distincts, les variantes numériques/apostrophes typographiques et le score partiel (1 pt par trou)."
+        },
+        {
+          "id": "tech_text_manual",
+          "type": "text",
+          "prompt": "[TEST texte court à correction manuelle] Spiega in una frase che cosa fa Giulia la sera.",
+          "points": 3,
+          "time_limit_seconds": 45,
+          "manual_review": true,
+          "answer_key": {},
+          "explanation": "Vérifie qu’une question text avec manual_review=true passe bien en correction manuelle obligatoire."
+        }
+      ]
+    },
+    {
+      "id": "sec_langue_tech",
+      "title": "2. Langue & exercices interactifs (section mélangée, sans plafond)",
+      "instructions": "Teste le réordonnement, les verbes à trous avec banque (3 pts/phrase) et les mots à trous avec banque (2 pts/phrase). La section n’a pas de plafond (points: 0).",
+      "category": "Grammaire et vocabulaire",
+      "group_name": "Bloc B – Interactif",
+      "points": 0,
+      "shuffle": true,
+      "fixed_position": false,
+      "support_text": "",
+      "support_url": "",
+      "questions": [
+        {
+          "id": "tech_reorder",
+          "type": "reorder",
+          "prompt": "[TEST réordonnement / score partiel] Rimetti nell'ordine corretto gli elementi della frase.",
+          "points": 4,
+          "time_limit_seconds": 30,
+          "shuffle_options": true,
+          "items": [
+            { "id": "r1", "text": "La sera" },
+            { "id": "r2", "text": "Giulia cucina" },
+            { "id": "r3", "text": "la pasta" },
+            { "id": "r4", "text": "al pomodoro" }
+          ],
+          "answer_key": {
+            "correctOrder": ["r1", "r2", "r3", "r4"]
+          },
+          "explanation": "Vérifie le mélange des cartes et la notation partielle proportionnelle aux positions correctes."
+        },
+        {
+          "id": "tech_verbes_trous",
+          "type": "verbes_trous",
+          "prompt": "[TEST verbes à trous] Scegli il verbo dalla banque e coniugalo al presente (3 pts/phrase).",
+          "points": 9,
+          "time_limit_seconds": 90,
+          "manual_review": false,
+          "verbes_trous": {
+            "titre": "Presente indicativo – Verbi con banca",
+            "consigne": "Place un verbe unique dans chaque phrase puis écris sa forme conjuguée au présent. Deux verbes sont des pièges.",
+            "points_par_phrase": 3,
+            "banque": ["prendere", "studiare", "leggere", "dormire", "partire"],
+            "phrases": [
+              { "id": 1, "debut": "Io ", "fin": " un caffè caldo ogni mattina." },
+              { "id": 2, "debut": "Noi ", "fin": " storia dell'arte all'università." },
+              { "id": 3, "debut": "Loro ", "fin": " spesso un libro la sera." }
+            ]
+          },
+          "answer_key": {
+            "phrases": [
+              { "id": 1, "verbe": "prendere", "reponses": ["prendo", "io prendo"] },
+              { "id": 2, "verbe": "studiare", "reponses": ["studiamo", "noi studiamo"] },
+              { "id": 3, "verbe": "leggere", "reponses": ["leggono", "loro leggono"] }
+            ]
+          },
+          "explanation": "Barème : 1 pt verbe correct + 2 pts conjugaison correcte. Pièges : dormire, partire."
+        },
+        {
+          "id": "tech_mots_trous",
+          "type": "mots_trous",
+          "prompt": "[TEST mots à trous / 2 pts par phrase] Trascina la parola giusta dalla banca in ogni frase.",
+          "points": 6,
+          "time_limit_seconds": 60,
+          "manual_review": false,
+          "mots_trous": {
+            "titre": "Vocabolario – Mots à trous (2 pts/phrase)",
+            "consigne": "Glisse chaque mot unique dans la bonne phrase. Deux mots sont des pièges.",
+            "points_par_phrase": 2,
+            "banque": ["Torino", "bicicletta", "pomodoro", "mare", "valigia"],
+            "phrases": [
+              { "id": 1, "debut": "Giulia abita nella città di ", "fin": "." },
+              { "id": 2, "debut": "Va a lezione in ", "fin": " quando c'è il sole." },
+              { "id": 3, "debut": "Prepara un piatto di pasta al ", "fin": "." }
+            ]
+          },
+          "answer_key": {
+            "phrases": [
+              { "id": 1, "mot": "Torino" },
+              { "id": 2, "mot": "bicicletta" },
+              { "id": 3, "mot": "pomodoro" }
+            ]
+          },
+          "explanation": "Vérifie le barème personnalisé points_par_phrase=2 (3 × 2 = 6 pts). Pièges : mare, valigia."
+        }
+      ]
+    },
+    {
+      "id": "sec_expression_ecrite_tech",
+      "title": "3. Expressions écrites multiples (auto-save timeout + texte long)",
+      "instructions": "Teste : blocage copier/couper/coller/glisser-déposer/clic droit, désactivation correcteur automatique, compteur mots/caractères, bouton Valider, enregistrement automatique à la fin du temps et correction manuelle.",
+      "category": "Expression écrite",
+      "group_name": "Bloc C – Rédaction",
+      "points": 25,
+      "shuffle": false,
+      "fixed_position": true,
+      "support_text": "",
+      "support_url": "",
+      "questions": [
+        {
+          "id": "tech_ee_timeout",
+          "type": "expression_ecrite",
+          "prompt": "[TEST AUTO-SAVE TIMEOUT 30 s] Écris plusieurs lignes avec accents et sauts de ligne puis LAISSE LE COMPTE À REBOURS ATTEINDRE 00:00 sans cliquer sur Valider. Vérifie ensuite côté professeur que l’intégralité du texte est enregistrée.",
+          "points": 10,
+          "time_limit_seconds": 30,
+          "manual_review": true,
+          "answer_key": {},
+          "explanation": "Test technique : à expiration des 30 s, tout le texte saisi doit être capturé, sauvegardé en local et en base, puis visible intégralement dans le panneau de correction et dans le PDF."
+        },
+        {
+          "id": "tech_ee_long",
+          "type": "expression_ecrite",
+          "prompt": "[TEST TEXTE LONG 3 min + ANTI COPIER-COLLER] Rédige un texte structuré en plusieurs paragraphes (essayer aussi Ctrl+C / Ctrl+V / clic droit / glisser-déposer / fautes volontaires pour vérifier l’absence de correction automatique). Clique ensuite sur « Valider et remettre ».",
+          "points": 15,
+          "time_limit_seconds": 180,
+          "manual_review": true,
+          "answer_key": {},
+          "explanation": "Test technique : vérifier le blocage clipboard + journalisation d’intégrité sans doublon, l’absence de soulignement orthographique, le compteur mots/caractères, la note manuelle 0–15 et l’export PDF multi-lignes."
+        }
+      ]
+    }
+  ]
+}
