@@ -32,3 +32,8 @@ Inspection visuelle des 2 pages              PASS — aucun chevauchement détec
 Le moteur `jsPDF` utilisé par l’application ne produit pas encore de PDF balisé (`Tagged: no`) avec une arborescence complète de lecture pour les lecteurs d’écran. La langue `fr-FR`, les métadonnées et les polices Noto Sans sont préparées côté export navigateur, mais une migration vers un moteur de composition produisant des balises PDF serait nécessaire pour une accessibilité PDF complète (PDF/UA).
 
 Le PDF de démonstration généré dans l’environnement Node utilise les polices PDF standard du moteur. Dans l’application navigateur, les fichiers `public/fonts/NotoSans-Regular.ttf` et `public/fonts/NotoSans-Bold.ttf` sont chargés et intégrés lorsque les ressources statiques sont disponibles.
+
+
+## Évolution de la structure éditoriale
+
+Le panneau « Structure du PDF » permet désormais de modifier les titres imprimés, choisir une numérotation automatique/sans numéro/personnalisée, réorganiser les blocs, ajouter des sections et organiser les listes d'étapes sur quatre niveaux. Les réglages sont stockés dans les métadonnées JSON des blocs et restent compatibles avec les leçons historiques. Le guide d'utilisation détaillé est disponible dans [Création et mise à jour des leçons PDF](./creation-mise-a-jour-lecons-pdf.md).

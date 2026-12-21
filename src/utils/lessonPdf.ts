@@ -285,9 +285,16 @@ function blockRank(block: LessonBlock): number {
 }
 
 function orderedCourseBlocks(blocks: LessonBlock[] = []): LessonBlock[] {
-  return blocks
-    .filter(block => block.type !== 'dialogue' && block.type !== 'discovery')
-    .sort((a, b) => blockRank(a) - blockRank(b));
+  const printable = blocks.filter(block => block.type !== 'dialogue' && block.type !== 'discovery');
+  const hasManualOrder = printable.some(block => Number.isFinite(block.content?.pdf?.order));
+  return printable.sort((a, b) => {
+    if (hasManualOrder) {
+      const aOrder = Number.isFinite(a.content?.pdf?.order) ? Number(a.content.pdf.order) : blockRank(a) * 1000;
+      const bOrder = Number.isFinite(b.content?.pdf?.order) ? Number(b.content.pdf.order) : blockRank(b) * 1000;
+      return aOrder - bOrder;
+    }
+    return blockRank(a) - blockRank(b);
+  });
 }
 
 function lessonTypeLabel(type: string): string {
@@ -348,6 +355,7 @@ function stripLeadingSectionNumber(value: unknown): string {
 
 function sectionTitle(block: LessonBlock): string {
   const content = block.content || {};
+  if (content.pdf?.title) return stripPdfMarkers(content.pdf.title);
   if (block.type === 'module') return stripPdfMarkers(content.title || 'Module');
   if (block.type === 'rules_table') return stripPdfMarkers(content.title || 'Tableau de synthèse');
   if (block.type === 'formula') return stripPdfMarkers(content.title || 'Formule générale');
@@ -363,8 +371,25 @@ function sectionNumber(path: SectionPath): string {
   return path.join('.');
 }
 
-function formatSectionHeading(path: SectionPath, title: string): string {
-  return `${sectionNumber(path)}${path.length === 1 ? '. ' : ' '}${title}`;
+type PdfHeadingConfig = { numbering?: 'auto' | 'none' | 'custom'; customNumber?: string; title?: string; includeHeading?: boolean };
+
+function formatSectionHeading(path: SectionPath, title: string, config: PdfHeadingConfig = {}): string {
+  const cleanTitle = stripLeadingSectionNumber(config.title || title);
+  if (config.numbering === 'none') return cleanTitle;
+  if (config.numbering === 'custom') return [String(config.customNumber || '').trim(), cleanTitle].filter(Boolean).join(' ');
+  return `${sectionNumber(path)}${path.length === 1 ? '. ' : ' '}${cleanTitle}`;
+}
+
+export function formatPdfListPrefix(index: number, marker: 'number' | 'letter' | 'bullet' | 'none' = 'number'): string {
+  if (marker === 'bullet') return '•';
+  if (marker === 'none') return '';
+  if (marker === 'letter') return `${String.fromCharCode(97 + (Math.max(0, index) % 26))})`;
+  return `${Math.max(0, index) + 1}.`;
+}
+
+function getSectionHeading(block: LessonBlock, path: SectionPath, fallbackTitle: string): string {
+  const config = (block.content?.pdf || {}) as PdfHeadingConfig;
+  return config.includeHeading === false ? '' : formatSectionHeading(path, fallbackTitle, config);
 }
 
 function buildSectionPlan(blocks: LessonBlock[], parentPath: SectionPath = []): LessonPdfSection[] {
@@ -372,8 +397,9 @@ function buildSectionPlan(blocks: LessonBlock[], parentPath: SectionPath = []): 
   let localIndex = 0;
   for (const block of orderedCourseBlocks(blocks)) {
     if (!isNumberedBlock(block)) continue;
-    const path = [...parentPath, ++localIndex];
-    sections.push({ block, path });
+    const visibleHeading = block.content?.pdf?.includeHeading !== false;
+    const path = visibleHeading ? [...parentPath, ++localIndex] : parentPath;
+    if (visibleHeading) sections.push({ block, path });
     if (block.type === 'module') {
       sections.push(...buildSectionPlan(block.content?.blocks || [], path));
     }
@@ -389,10 +415,10 @@ export function collectTocEntries(blocks: LessonBlock[]): string[] {
   const entries: string[] = [];
   for (const section of buildSectionPlan(blocks)) {
     const { block, path } = section;
-    entries.push(formatSectionHeading(path, sectionTitle(block)));
+    if (block.content?.pdf?.includeHeading !== false) entries.push(getSectionHeading(block, path, sectionTitle(block)));
     if (block.type === 'rule_cards') {
       (block.content?.cards || []).forEach((card: any, index: number) => {
-        entries.push(formatSectionHeading([...path, index + 1], stripLeadingSectionNumber(card.title || 'Règle')));
+        if (card.pdf?.includeHeading !== false) entries.push(formatSectionHeading([...path, index + 1], stripLeadingSectionNumber(card.title || 'Règle'), card.pdf || {}));
       });
     }
   }
@@ -959,7 +985,7 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
     const estRows = useFourColumns ? Math.ceil(items.length / 2) : items.length;
     const estimatedHeight = 10 + estRows * 8;
     const isSmallTable = estRows <= 8 && estimatedHeight <= pageBottom - TOP_CONTENT - 8;
-    addSection(title, 1, isSmallTable ? estimatedHeight : 24);
+    if (title) addSection(title, 1, isSmallTable ? estimatedHeight : 24);
 
     if (!useFourColumns) {
       autoTable(doc, {
@@ -1273,25 +1299,25 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
       (content.rows || []).forEach((row: any) => addExample(row.it || '', row.key || ''));
       return;
     }
-    const sectionNo = sectionNumber(path);
+    const heading = getSectionHeading(block, path, sectionTitle(block));
     if (block.type === 'module') {
-      addSection(formatSectionHeading(path, content.title || 'Module'), 1);
+      if (heading) addSection(heading, 1);
       renderCourseBlocks(content.blocks || [], path);
       return;
     }
-    if (block.type === 'rules_table') { addRulesTable(content, formatSectionHeading(path, content.title || 'Tableau de synthèse')); return; }
-    if (block.type === 'formula') { addSection(formatSectionHeading(path, content.title || 'Formule générale'), 1); (content.formulas || []).forEach(addFormula); return; }
+    if (block.type === 'rules_table') { addRulesTable(content, heading); return; }
+    if (block.type === 'formula') { if (heading) addSection(heading, 1); (content.formulas || []).forEach(addFormula); return; }
     if (block.type === 'rule_cards') {
-      addSection(formatSectionHeading(path, sectionTitle(block)), 1);
+      if (heading) addSection(heading, 1);
       (content.cards || []).forEach((card: any, index: number) => {
-        addSection(formatSectionHeading([...path, index + 1], stripLeadingSectionNumber(card.title || 'Règle')), 2);
+        if (card.pdf?.includeHeading !== false) addSection(formatSectionHeading([...path, index + 1], stripLeadingSectionNumber(card.title || 'Règle'), card.pdf || {}), 2);
         addParagraph(card.text);
         (card.examples || []).forEach((example: any) => addExample(example.it));
       });
       return;
     }
     if (block.type === 'exceptions') {
-      addSection(formatSectionHeading(path, content.title || 'Exceptions'), 1);
+      if (heading) addSection(heading, 1);
       (content.items || []).forEach((item: any) => {
         addCallout(
           item.rule || 'Exception',
@@ -1302,25 +1328,30 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
       return;
     }
     if (block.type === 'vocab_cards' || block.type === 'chips') {
-      addVocabTable(content.items || [], formatSectionHeading(path, content.title || (block.type === 'vocab_cards' ? 'Vocabulaire essentiel' : 'Expressions utiles')));
+      addVocabTable(content.items || [], heading);
       return;
     }
     if (block.type === 'example_list') {
-      const title = content.title || 'Exemples d’utilisation';
-      addSection(formatSectionHeading(path, title), 1);
+      if (heading) addSection(heading, 1);
       (content.examples || []).forEach((example: any) => addExample(example.it));
       return;
     }
     if (block.type === 'steps_text') {
-      addSection(formatSectionHeading(path, content.title || 'Étapes à suivre'), 1);
-      (content.steps || []).forEach((step: any, index: number) => {
-        addParagraph(`${index + 1}. ${step.title ? stripLeadingSectionNumber(step.title) : step.it || ''}`, { bold: true, color: BRAND.navy });
+      if (heading) addSection(heading, 1);
+      const listCounters: number[] = [];
+      (content.steps || []).forEach((step: any) => {
+        const level = Math.min(3, Math.max(0, Number(step.pdfLevel) || 0));
+        listCounters.length = level + 1;
+        listCounters[level] = (listCounters[level] || 0) + 1;
+        const marker = step.pdfMarker || 'number';
+        const prefix = formatPdfListPrefix(listCounters[level] - 1, marker);
+        addParagraph(`${prefix ? prefix + ' ' : ''}${step.title ? stripLeadingSectionNumber(step.title) : step.it || ''}`, { bold: true, color: BRAND.navy, indent: level * 5 });
         if (step.it && step.title) addExample(step.it);
       });
       return;
     }
     if (block.type === 'key_value_list') {
-      addSection(formatSectionHeading(path, content.title), 1);
+      if (heading) addSection(heading, 1);
       (content.rows || []).forEach((row: any) => addExample(row.it || '', row.key || ''));
     }
   };
@@ -1328,7 +1359,7 @@ export async function createLessonPdf(lesson: Lesson, options: LessonPdfOptions 
   function renderCourseBlocks(blocks: LessonBlock[], parentPath: SectionPath = []): void {
     let localIndex = 0;
     for (const block of orderedCourseBlocks(blocks)) {
-      if (isNumberedBlock(block)) {
+      if (isNumberedBlock(block) && block.content?.pdf?.includeHeading !== false) {
         renderBlock(block, [...parentPath, ++localIndex]);
       } else {
         renderBlock(block, parentPath);

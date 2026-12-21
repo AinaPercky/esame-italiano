@@ -3,6 +3,7 @@ import {
   ArrowDown, ArrowUp, BookOpen, Copy, Plus, Rows3, Trash2
 } from 'lucide-react';
 import type { LessonDraft, LessonBlock, LessonBlockType } from '../../types/lessons';
+import { LessonPdfStructureEditor } from './LessonPdfStructureEditor';
 
 type Props = {
   draft: LessonDraft;
@@ -318,7 +319,17 @@ export const LessonVisualEditor: React.FC<Props> = ({ draft, onChange }) => {
   };
 
   const addBlock = (type: LessonBlockType) => {
-    update({ blocks: [...draft.blocks, { type, content: clone(blockTemplates[type]), position: draft.blocks.length }] });
+    const hasManualPdfOrder = draft.blocks.some(block => Number.isFinite(block.content?.pdf?.order));
+    const added: LessonBlock = { type, content: clone(blockTemplates[type]), position: draft.blocks.length };
+    const nextBlocks = [...draft.blocks, added];
+    update({
+      blocks: hasManualPdfOrder
+        ? nextBlocks.map((block, order) => ({
+            ...block,
+            content: { ...block.content, pdf: { ...(block.content?.pdf || {}), order } }
+          }))
+        : nextBlocks
+    });
   };
   const moveBlock = (index: number, delta: number) => {
     const target = index + delta;
@@ -389,6 +400,8 @@ export const LessonVisualEditor: React.FC<Props> = ({ draft, onChange }) => {
           <label className="block sm:col-span-2"><span className={labelClass}>Référence de quiz associé (facultatif)</span><input className={inputClass} value={draft.quiz_ref || ''} onChange={e => update({ quiz_ref: e.target.value || null })} placeholder="Identifiant du quiz" /></label>
         </div>
       </section>
+
+      <LessonPdfStructureEditor draft={draft} onChange={onChange} />
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-2">
