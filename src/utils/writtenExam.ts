@@ -2,8 +2,8 @@ import type { VerbesTrousDefinition, VerbesTrousAnswerKeyPhrase } from './verbes
 import { validateMotsTrousDefinition, type MotsTrousDefinition, type MotsTrousAnswerKeyPhrase } from './motsTrous';
 export type WrittenQuestionType='qcm'|'text'|'reorder'|'verbes_trous'|'mots_trous'|'expression_ecrite';
 export type WrittenAnswerKey={correctOptionId?:string;acceptedAnswers?:string[];answers?:Array<string|string[]>;correctOrder?:string[];phrases?:Array<VerbesTrousAnswerKeyPhrase|MotsTrousAnswerKeyPhrase>};
-export type WrittenQuestion={id:string;type:WrittenQuestionType;prompt:string;points:number;blank_count?:number;options?:Array<{id:string;label:string}>;items?:Array<{id:string;text:string}>;verbes_trous?:VerbesTrousDefinition;mots_trous?:MotsTrousDefinition;answer_key:WrittenAnswerKey;explanation?:string;manual_review?:boolean;shuffle_options?:boolean;source_quiz_id?:string;source_question_id?:string;time_limit_seconds?:number};
-export type WrittenSection={id:string;title:string;instructions:string;category?:string;group_name?:string;points:number;shuffle:boolean;fixed_position?:boolean;support_text?:string;support_url?:string;questions:WrittenQuestion[]};
+export type WrittenQuestion={id:string;type:WrittenQuestionType;prompt:string;points:number;blank_count?:number;options?:Array<{id:string;label:string}>;items?:Array<{id:string;text:string}>;verbes_trous?:VerbesTrousDefinition;mots_trous?:MotsTrousDefinition;answer_key:WrittenAnswerKey;explanation?:string;manual_review?:boolean;shuffle_options?:boolean;source_quiz_id?:string;source_question_id?:string;time_limit_seconds?:number;audio_url?:string;audio_title?:string;audio_max_plays?:number|null;audio_time_limit_seconds?:number|null};
+export type WrittenSection={id:string;title:string;instructions:string;category?:string;group_name?:string;points:number;shuffle:boolean;fixed_position?:boolean;support_text?:string;support_url?:string;support_audio_url?:string;support_audio_title?:string;support_audio_max_plays?:number|null;support_audio_time_limit_seconds?:number|null;questions:WrittenQuestion[]};
 export type WrittenExam={id?:string;title:string;description:string;level:string;target_language:string;instruction_language:string;duration_minutes:number;class_ids:string[];opens_at?:string|null;closes_at?:string|null;status:string;display_scale:number|null;expression_writing_max_points?:0|10|20;max_attempts:number;shuffle_sections:boolean;shuffle_questions:boolean;shuffle_options:boolean;navigation_mode:'free'|'sequential';show_score_after_publish:boolean;show_corrections_after_publish:boolean;integrity_settings:{fullscreen:boolean;warn_on_tab_switch:boolean;watermark:boolean};sections:WrittenSection[]};
 export const createWrittenExamFromTemplate=(template:WrittenExam):WrittenExam=>({...JSON.parse(JSON.stringify(template)),id:undefined,status:'draft',class_ids:[]});
 export type WrittenOrderManifest={sections:string[];questions:Record<string,string[]>;options:Record<string,string[]>;items:Record<string,string[]>};
@@ -176,10 +176,12 @@ export function validateWrittenExam(exam:WrittenExam):string[]{
   if(!s.questions.length)errors.push('Section « '+s.title+' » : ajoutez au moins une question.');
   if((s.support_text||'').includes('{{'))errors.push('Section « '+s.title+' » : remplacez le texte-support de démonstration.');
   if(s.support_url&&!/^https?:\/\//i.test(s.support_url))errors.push('Section « '+s.title+' » : le document support doit utiliser HTTP ou HTTPS.');
+  if(s.support_audio_url&&!/^https?:\/\//i.test(s.support_audio_url))errors.push('Section « '+s.title+' » : le fichier audio support doit utiliser HTTP ou HTTPS.');
   const points=s.questions.reduce((n,q)=>n+Number(q.points||0),0);
   if(s.points>0&&points>s.points)errors.push('Section « '+s.title+' » : '+points+' points dépassent le plafond de '+s.points+'.');
   s.questions.forEach((q,j)=>{
    if(!q.prompt.trim()||q.prompt.includes('{{'))errors.push('Question '+(j+1)+' de « '+s.title+' » : énoncé manquant ou canevas à compléter.');
+   if(q.audio_url&&!/^https?:\/\//i.test(q.audio_url))errors.push('Question '+(j+1)+' de « '+s.title+' » : le fichier audio doit utiliser HTTP ou HTTPS.');
    if(!Number.isFinite(q.points)||q.points<=0)errors.push('Question '+(j+1)+' : barème invalide.');
     if(q.time_limit_seconds!==undefined&&(!Number.isInteger(q.time_limit_seconds)||q.time_limit_seconds<1||q.time_limit_seconds>3600))errors.push('Question '+(j+1)+' : le temps doit être compris entre 1 et 3600 secondes.');
    if(q.type==='qcm'&&((q.options||[]).length<2||(!q.manual_review&&(!q.answer_key.correctOptionId||(q.options||[]).every(o=>o.id!==q.answer_key.correctOptionId)))))errors.push('QCM '+(j+1)+' : options ou bonne réponse manquante.');

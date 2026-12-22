@@ -7,6 +7,7 @@ import {
   deplacerOuEchangerMot,
   formatCorrectMotsTrousForDisplay,
   formatMotsTrousAnswerForDisplay,
+  isReusableMotsTrousBank,
   normalizeMotsTrousAnswer,
   noterMotsTrous,
   parseMotsTrousAnswers,
@@ -125,3 +126,97 @@ test('le modèle JSONC de documentation quiz-import-template reste valide et doc
   assert.equal(parsed.title, 'La cucina e il cibo');
   assert.equal(parsed.questions.length, 10);
 });
+
+test('gère les banques réutilisables (ex. ne / ci pour 5 phrases) dans les leçons sans impacter les quiz/examens', () => {
+  const neCiDef = {
+    titre: 'Ne o ci?',
+    consigne: 'Choisissez le bon petit mot.',
+    banque: ['ne', 'ci'],
+    phrases: [
+      { id: 1, debut: 'Mangi la pasta? Sì, ', fin: ' mangio tanta.', mot: 'ne' },
+      { id: 2, debut: 'Oggi non ', fin: ' posso andare.', mot: 'ci' },
+      { id: 3, debut: 'Quanti libri hai letto? ', fin: ' ho letto uno.', mot: 'ne' },
+      { id: 4, debut: 'Non ti preoccupare, ', fin: ' penso io.', mot: 'ci' },
+      { id: 5, debut: 'Quanto tempo ', fin: ' vuole?', mot: 'ci' }
+    ]
+  };
+
+  // Désactivé par défaut (mode quiz/examen strict).
+  assert.equal(isReusableMotsTrousBank(neCiDef, false), false);
+  // Activé automatiquement en mode leçon.
+  assert.equal(isReusableMotsTrousBank(neCiDef, true), true);
+
+  let ans = placerMot({}, 2, 'ci', { allowReuse: true });
+  ans = placerMot(ans, 3, 'ne', { allowReuse: true });
+  // La banque ne doit jamais se vider !
+  assert.deepEqual(banqueRestanteMots(neCiDef.banque, ans, { allowReuse: true }), ['ne', 'ci']);
+
+  ans = placerMot(ans, 1, 'ne', { allowReuse: true });
+  ans = placerMot(ans, 4, 'ci', { allowReuse: true });
+  ans = placerMot(ans, 5, 'ci', { allowReuse: true });
+  assert.deepEqual(ans, { '1': 'ne', '2': 'ci', '3': 'ne', '4': 'ci', '5': 'ci' });
+
+  const lessonScore = noterMotsTrous(neCiDef, ans, undefined, { allowReuse: true, allowDuplicateBank: true });
+  assert.equal(lessonScore.score, 5);
+  assert.equal(lessonScore.maxScore, 5);
+
+  // En mode strict (sans options), la réutilisation reste bloquée pour les quiz/examens.
+  const strictScore = noterMotsTrous(neCiDef, ans);
+  assert.equal(strictScore.score, 2);
+
+  // Les mots hors banque restent refusés même en mode réutilisable.
+  const invalidWordScore = noterMotsTrous(neCiDef, { ...ans, '1': 'lo' }, undefined, { allowReuse: true });
+  assert.equal(invalidWordScore.score, 4);
+});
+
+test('gère les banques avec doublons explicites (multiset) et la détection auto quand une réponse se répète', () => {
+  const multisetDef = {
+    banque: ['ne', 'ne', 'ci', 'ci', 'ci'],
+    phrases: [
+      { id: 1, debut: 'A ', fin: '.', mot: 'ne' },
+      { id: 2, debut: 'B ', fin: '.', mot: 'ci' },
+      { id: 3, debut: 'C ', fin: '.', mot: 'ne' },
+      { id: 4, debut: 'D ', fin: '.', mot: 'ci' },
+      { id: 5, debut: 'E ', fin: '.', mot: 'ci' }
+    ]
+  };
+  assert.equal(isReusableMotsTrousBank(multisetDef, true), false);
+
+  let ans = placerMot({}, 2, 'ci', { maxCount: 3 });
+  ans = placerMot(ans, 3, 'ne', { maxCount: 2 });
+  assert.deepEqual(banqueRestanteMots(multisetDef.banque, ans), ['ne', 'ci', 'ci']);
+
+  ans = placerMot(ans, 1, 'ne', { maxCount: 2 });
+  assert.deepEqual(ans, { '1': 'ne', '2': 'ci', '3': 'ne' });
+  assert.deepEqual(banqueRestanteMots(multisetDef.banque, ans), ['ci', 'ci']);
+
+  const okScore = noterMotsTrous(
+    multisetDef,
+    { '1': 'ne', '2': 'ci', '3': 'ne', '4': 'ci', '5': 'ci' },
+    undefined,
+    { allowDuplicateBank: true }
+  );
+  assert.equal(okScore.score, 5);
+
+  const tooManyNe = noterMotsTrous(
+    multisetDef,
+    { '1': 'ne', '2': 'ne', '3': 'ne', '4': 'ci', '5': 'ci' },
+    undefined,
+    { allowDuplicateBank: true }
+  );
+  assert.equal(tooManyNe.score, 3);
+
+  // Banque >= nombre de phrases, mais une réponse attendue se répète => auto-réutilisable en leçon.
+  const longBankRepeated = {
+    banque: ['ne', 'ci', 'lo', 'la', 'li'],
+    phrases: [
+      { id: 1, debut: 'A ', fin: '.', mot: 'ci' },
+      { id: 2, debut: 'B ', fin: '.', mot: 'ci' },
+      { id: 3, debut: 'C ', fin: '.', mot: 'ne' }
+    ]
+  };
+  assert.equal(isReusableMotsTrousBank(longBankRepeated, true), true);
+  assert.equal(isReusableMotsTrousBank({ ...longBankRepeated, reutiliser_banque: false }, true), false);
+  assert.equal(isReusableMotsTrousBank({ banque: ['a', 'b', 'c'], phrases: [{ id: 1, debut: '', fin: '' }], reutiliser_banque: true }, true), true);
+});
+

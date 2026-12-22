@@ -6,7 +6,7 @@ export type LessonAccess = 'free' | 'pass';
 export type LessonBlockType =
   | 'dialogue' | 'vocab_cards' | 'rules_table' | 'rule_cards' | 'example_list'
   | 'steps_text' | 'key_value_list' | 'chips' | 'tip' | 'warning' | 'recap'
-  | 'formula' | 'exceptions' | 'discovery' | 'module';
+  | 'formula' | 'exceptions' | 'discovery' | 'module' | 'listening';
 
 export interface LessonExample { it: string; fr: string; audio?: string; }
 export interface DialogueLine { speaker: string; side?: 'left' | 'right'; it: string; fr: string; audio?: string; }

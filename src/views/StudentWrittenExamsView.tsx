@@ -21,6 +21,13 @@ import {
   AssessmentQuestionHeader,
   AssessmentShell
 } from '../components/AssessmentRunner';
+import { AudioPlayer } from '../components/audio/AudioPlayer';
+import {
+  GroupedListeningPanel,
+  GroupedQcmOptions,
+  GroupedQuestionCard
+} from '../components/audio/GroupedListeningPanel';
+import { getAudioGroupTotalSeconds, isLikelyMp3Url, isSafeAudioUrl } from '../utils/audioMedia';
 import {
   LearningCard,
   LearningCardFooter,
@@ -64,6 +71,7 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
   const advancingRef = useRef(false);
   const expressionTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const questionDeadlineRef = useRef(0);
+  const requestFinishRef = useRef<() => void>(() => {});
   const [integrityDisqualified, setIntegrityDisqualified] = useState(false);
   const [integrityWarning, setIntegrityWarning] = useState('');
   const [autoSavedNotice, setAutoSavedNotice] = useState('');
@@ -175,6 +183,46 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
     const id = window.setInterval(update, 1000);
     return () => window.clearInterval(id);
   }, [attempt, finish, submitted]);
+
+  const moveToNextSectionAfter = useCallback(async (sectionEndIndex: number) => {
+    if (!attempt || submitted || advancingRef.current) return;
+    if (sectionEndIndex >= flat.length - 1) {
+      requestFinishRef.current();
+      return;
+    }
+    advancingRef.current = true;
+    setValidating(true);
+    try {
+      await localSaveQueueRef.current;
+      let cursor = index;
+      while (cursor <= sectionEndIndex) {
+        const stepQ = flat[cursor]?.question;
+        if (!stepQ) break;
+        if (isExpressionEcriteQuestion(stepQ)) {
+          const liveText = flushLiveExpressionAnswer(stepQ.id, cursor) ?? '';
+          await writtenExamService.saveQuestionAnswer(attempt.attempt_id, stepQ.id, liveText, false).catch(() => {});
+        }
+        const progress = await writtenExamService.advanceQuestion(attempt.attempt_id, stepQ.id);
+        if (!progress.advanced) break;
+        timerStartedAtRef.current = progress.question_timer_started_at || timerStartedAtRef.current;
+        const serverIndex = getTimedQuestionIndex(orderedSections, timerStartedAtRef.current);
+        cursor = Math.min(flat.length - 1, Math.max(cursor + 1, serverIndex));
+      }
+      const nextActiveIndex = Math.min(flat.length - 1, Math.max(sectionEndIndex + 1, cursor));
+      setIndex(nextActiveIndex);
+      const remaining = getTimedQuestionRemainingSeconds(orderedSections, nextActiveIndex, timerStartedAtRef.current);
+      setQuestionSeconds(remaining);
+      questionDeadlineRef.current = Date.now() + remaining * 1000;
+      persistLocalAnswers(answersRef.current, nextActiveIndex);
+      setAutoSavedNotice('');
+      setError('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'La progression vers la section suivante a échoué.');
+    } finally {
+      advancingRef.current = false;
+      setValidating(false);
+    }
+  }, [attempt, flat, flushLiveExpressionAnswer, index, orderedSections, persistLocalAnswers, submitted]);
 
   const moveToQuestion = useCallback(async (nextIndex: number) => {
     if (!attempt || submitted || advancingRef.current || questionSeconds <= 0) return;
@@ -396,6 +444,7 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
     if (missing > 0) setIncompleteConfirmation(missing);
     else void finish();
   };
+  requestFinishRef.current = requestFinish;
 
   const questionForInput = (q: any): QuizQuestion => ({
     id: q.id,
@@ -437,7 +486,35 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
     const isFirstQuestionInSection = index === 0 || flat[index - 1]?.section !== current.section;
     const clozeInfo = q.type === 'text' ? parseQuestionClozePrompt(q.prompt) : null;
     const maxQuestionSecs = getWrittenQuestionTimeLimit(q);
-    const isLastQuestion = index >= flat.length - 1;
+    const sectionAudioUrl = isSafeAudioUrl(current.section.support_audio_url)
+      ? current.section.support_audio_url
+      : isLikelyMp3Url(current.section.support_url)
+        ? current.section.support_url
+        : '';
+    const sectionQuestions: any[] = current.section.questions || [];
+    const isGroupedAudioSection = Boolean(sectionAudioUrl) && sectionQuestions.length >= 2;
+    const sectionStartIndex = isGroupedAudioSection
+      ? flat.findIndex((item) => item.section === current.section)
+      : index;
+    const sectionEndIndex = isGroupedAudioSection
+      ? sectionStartIndex + sectionQuestions.length - 1
+      : index;
+    const sectionOffsetSecs = isGroupedAudioSection
+      ? flat.slice(0, sectionStartIndex).reduce((sum, item) => sum + getWrittenQuestionTimeLimit(item.question), 0)
+      : 0;
+    const serverSectionSumSecs = isGroupedAudioSection
+      ? sectionQuestions.reduce((sum, item) => sum + getWrittenQuestionTimeLimit(item), 0)
+      : maxQuestionSecs;
+    const configuredSectionSecs = isGroupedAudioSection
+      ? getAudioGroupTotalSeconds(sectionQuestions, current.section.support_audio_time_limit_seconds, getWrittenQuestionTimeLimit)
+      : maxQuestionSecs;
+    const sectionTotalSecs = Math.max(serverSectionSumSecs, configuredSectionSecs);
+    const sectionRemainingSecs = isGroupedAudioSection && timerStartedAtRef.current
+      ? Math.max(0, Math.ceil((new Date(timerStartedAtRef.current).getTime() + (sectionOffsetSecs + serverSectionSumSecs) * 1000 - Date.now()) / 1000))
+      : questionSeconds;
+    const effectiveDisplayRemaining = isGroupedAudioSection ? sectionRemainingSecs : questionSeconds;
+    const effectiveDisplayTotal = isGroupedAudioSection ? sectionTotalSecs : maxQuestionSecs;
+    const isLastQuestion = isGroupedAudioSection ? sectionEndIndex >= flat.length - 1 : index >= flat.length - 1;
     const screenshotProtectionActive = shouldMonitorScreenshot(antiCheatSettings);
     const integrityBanner = getAssessmentIntegrityBanner({
       mode: 'written_exam',
@@ -468,8 +545,8 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
         questionIndex={index}
         totalQuestions={flat.length}
         completedMap={flat.map((item) => Boolean(answers[item.question.id]))}
-        questionSecondsRemaining={questionSeconds}
-        questionTotalSeconds={maxQuestionSecs}
+        questionSecondsRemaining={effectiveDisplayRemaining}
+        questionTotalSeconds={effectiveDisplayTotal}
         totalSecondsRemaining={seconds}
         soundEnabled={soundEnabled}
         onToggleSound={toggleSound}
@@ -514,11 +591,11 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
           !isLastQuestion ? (
             <button
               type="button"
-              disabled={submitting || validating || questionSeconds <= 0}
-              onClick={() => void moveToQuestion(index + 1)}
+              disabled={submitting || validating || effectiveDisplayRemaining <= 0}
+              onClick={() => void (isGroupedAudioSection ? moveToNextSectionAfter(sectionEndIndex) : moveToQuestion(index + 1))}
               className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#072a3f] px-6 py-2.5 text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-[#0b3c5d] disabled:opacity-50 sm:w-auto"
             >
-              <span>Valider et continuer</span>
+              <span>{isGroupedAudioSection ? 'Valider cette section et continuer' : 'Valider et continuer'}</span>
               <ChevronRight className="h-4 w-4" />
             </button>
           ) : (
@@ -561,99 +638,241 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
           ) : null
         }
       >
-        <div key={`${attempt.attempt_id}-${q.id}`} className="space-y-5">
-          <AssessmentQuestionHeader
-            questionNumber={index + 1}
-            type={q.type}
-            points={Number(q.points) || 1}
-            prompt={clozeInfo?.hasBlanks ? clozeInfo.prompt : q.prompt}
-            sectionTitle={current.section.title}
-          />
-
-          {(isFirstQuestionInSection && current.section.instructions) || current.section.support_text || current.section.support_url ? (
-            <div className="space-y-3">
-              {isFirstQuestionInSection && current.section.instructions && (
-                <p className="rounded-xl border border-[#e5eff5] bg-[#f7fafc] px-4 py-2.5 text-sm font-medium leading-relaxed text-[#46657a]">
-                  {current.section.instructions}
-                </p>
-              )}
-              {current.section.support_text && (
-                <div className="whitespace-pre-wrap rounded-2xl border border-[#cfe1ec] bg-[#f3f8fb] p-4 text-[15px] leading-relaxed text-[#072a3f] sm:p-5 sm:text-base">
-                  {current.section.support_text}
+        {isGroupedAudioSection && sectionAudioUrl ? (
+          <GroupedListeningPanel
+            track={{
+              id: current.section.id,
+              title: current.section.support_audio_title || `Audio — ${current.section.title}`,
+              url: sectionAudioUrl,
+              max_plays: current.section.support_audio_max_plays ?? null,
+              time_limit_seconds: sectionTotalSecs
+            }}
+            playCountKey={`exam-audio:${attempt.attempt_id}:${current.section.id}`}
+            heading={current.section.title || 'Compréhension orale'}
+            subtitle="Écoutez et réécoutez l’enregistrement puis répondez à toutes les questions de cette section avant la fin du chrono."
+            totalQuestions={sectionQuestions.length}
+            answeredCount={sectionQuestions.filter((sq) => Boolean(answers[sq.id])).length}
+            answeredMap={sectionQuestions.map((sq) => Boolean(answers[sq.id]))}
+            groupSecondsRemaining={sectionRemainingSecs}
+            groupTotalSeconds={sectionTotalSecs}
+            instructions={
+              (current.section.instructions || current.section.support_text || (current.section.support_url && !isLikelyMp3Url(current.section.support_url))) ? (
+                <div className="space-y-2.5">
+                  {current.section.instructions && (
+                    <p className="rounded-xl border border-[#e5eff5] bg-white px-3.5 py-2 text-xs font-medium leading-relaxed text-[#46657a]">
+                      {current.section.instructions}
+                    </p>
+                  )}
+                  {current.section.support_text && (
+                    <div className="whitespace-pre-wrap rounded-xl border border-[#cfe1ec] bg-white p-3.5 text-sm leading-relaxed text-[#072a3f]">
+                      {current.section.support_text}
+                    </div>
+                  )}
+                  {current.section.support_url && !isLikelyMp3Url(current.section.support_url) && (
+                    <a
+                      href={current.section.support_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-9 items-center rounded-xl border border-[#cfe1ec] bg-white px-3.5 py-2 text-xs font-bold text-[#0b3c5d] transition-colors hover:bg-[#e6f0f7]"
+                    >
+                      Ouvrir le document support
+                    </a>
+                  )}
                 </div>
-              )}
-              {current.section.support_url && (
-                <a
-                  href={current.section.support_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex min-h-9 items-center rounded-xl border border-[#cfe1ec] bg-white px-3.5 py-2 text-xs font-bold text-[#0b3c5d] transition-colors hover:bg-[#e6f0f7]"
+              ) : undefined
+            }
+          >
+            {sectionQuestions.map((sq: any, sqIdx: number) => {
+              const sqData = sq.public_data || {};
+              const sqInput = questionForInput(sq);
+              const sqCloze = sq.type === 'text' ? parseQuestionClozePrompt(sq.prompt) : null;
+              const isWide = sq.type === 'verbes_trous' || sq.type === 'mots_trous' || sq.type === 'reorder' || sq.type === 'expression_ecrite';
+              const isAnswered = Boolean(answers[sq.id]);
+              return (
+                <GroupedQuestionCard
+                  key={sq.id}
+                  number={sectionStartIndex + sqIdx + 1}
+                  prompt={sqCloze?.hasBlanks ? sqCloze.prompt : sq.prompt}
+                  points={Number(sq.points) || 1}
+                  answered={isAnswered}
+                  fullWidth={isWide}
                 >
-                  Ouvrir le document support
-                </a>
-              )}
-            </div>
-          ) : null}
+                  {sq.type === 'qcm' && (
+                    <GroupedQcmOptions
+                      options={(sq.options || []).map((option: any) => ({ value: option.id, label: option.label }))}
+                      selectedValue={answers[sq.id] || ''}
+                      onSelect={(value) => updateAnswer(sq.id, value)}
+                      disabled={sectionRemainingSecs <= 0 || submitting}
+                    />
+                  )}
+                  {sq.type === 'text' && (
+                    <QuizClozeInput
+                      question={sqInput}
+                      customSentence={sqCloze?.hasBlanks ? sqCloze.sentence : undefined}
+                      answer={typeof answers[sq.id] === 'string' ? answers[sq.id] : JSON.stringify(answers[sq.id] || [])}
+                      onChange={value => updateAnswer(sq.id, value)}
+                      disabled={sectionRemainingSecs <= 0 || submitting}
+                      theme="navy"
+                    />
+                  )}
+                  {sq.type === 'reorder' && (
+                    <QuizReorderList
+                      question={sqInput}
+                      answer={typeof answers[sq.id] === 'string' ? answers[sq.id] : JSON.stringify(answers[sq.id] || [])}
+                      onChange={value => updateAnswer(sq.id, value)}
+                      disabled={sectionRemainingSecs <= 0 || submitting}
+                      theme="navy"
+                    />
+                  )}
+                  {sq.type === 'verbes_trous' && sqData.verbes_trous && (
+                    <VerbesTrousQuestion
+                      definition={sqData.verbes_trous}
+                      answer={typeof answers[sq.id] === 'string' ? answers[sq.id] : JSON.stringify(answers[sq.id] || {})}
+                      onChange={value => updateAnswer(sq.id, value)}
+                      disabled={sectionRemainingSecs <= 0 || submitting}
+                    />
+                  )}
+                  {sq.type === 'mots_trous' && sqData.mots_trous && (
+                    <MotsTrousQuestion
+                      definition={sqData.mots_trous}
+                      answer={typeof answers[sq.id] === 'string' ? answers[sq.id] : JSON.stringify(answers[sq.id] || {})}
+                      onChange={value => updateAnswer(sq.id, value)}
+                      disabled={sectionRemainingSecs <= 0 || submitting}
+                      mode="exam"
+                    />
+                  )}
+                  {sq.type === 'expression_ecrite' && (
+                    <ExpressionEcriteInput
+                      value={typeof answers[sq.id] === 'string' ? answers[sq.id] : ''}
+                      onChange={value => updateAnswer(sq.id, value)}
+                      disabled={sectionRemainingSecs <= 0 || submitting}
+                    />
+                  )}
+                </GroupedQuestionCard>
+              );
+            })}
+          </GroupedListeningPanel>
+        ) : (
+          <>
+            {sectionAudioUrl && (
+              <AudioPlayer
+                key={sectionAudioUrl}
+                src={sectionAudioUrl}
+                title={current.section.support_audio_title || `Audio — ${current.section.title}`}
+                maxPlays={current.section.support_audio_max_plays}
+                playCountKey={`exam-audio:${attempt.attempt_id}:${current.section.id}`}
+                className="mb-4"
+              />
+            )}
+            <div key={`${attempt.attempt_id}-${q.id}`} className="space-y-5">
+              <AssessmentQuestionHeader
+                questionNumber={index + 1}
+                type={q.type}
+                points={Number(q.points) || 1}
+                prompt={clozeInfo?.hasBlanks ? clozeInfo.prompt : q.prompt}
+                sectionTitle={current.section.title}
+              />
 
-          <div>
-            {q.type === 'qcm' && (
-              <AssessmentQcmOptions
-                options={(q.options || []).map((option: any) => ({ value: option.id, label: option.label }))}
-                selectedValue={answers[q.id] || ''}
-                onSelect={(value) => updateAnswer(q.id, value)}
-              />
-            )}
-            {q.type === 'text' && (
-              <QuizClozeInput
-                question={inputQuestion}
-                customSentence={clozeInfo?.hasBlanks ? clozeInfo.sentence : undefined}
-                answer={typeof answers[q.id] === 'string' ? answers[q.id] : JSON.stringify(answers[q.id] || [])}
-                onChange={value => updateAnswer(q.id, value)}
-                theme="navy"
-              />
-            )}
-            {q.type === 'reorder' && (
-              <QuizReorderList
-                question={inputQuestion}
-                answer={typeof answers[q.id] === 'string' ? answers[q.id] : JSON.stringify(answers[q.id] || [])}
-                onChange={value => updateAnswer(q.id, value)}
-                theme="navy"
-              />
-            )}
-            {q.type === 'verbes_trous' && qData.verbes_trous && (
-              <VerbesTrousQuestion
-                definition={qData.verbes_trous}
-                answer={typeof answers[q.id] === 'string' ? answers[q.id] : JSON.stringify(answers[q.id] || {})}
-                onChange={value => updateAnswer(q.id, value)}
-              />
-            )}
-            {q.type === 'mots_trous' && qData.mots_trous && (
-              <MotsTrousQuestion
-                definition={qData.mots_trous}
-                answer={typeof answers[q.id] === 'string' ? answers[q.id] : JSON.stringify(answers[q.id] || {})}
-                onChange={value => updateAnswer(q.id, value)}
-                mode="exam"
-              />
-            )}
-            {q.type === 'expression_ecrite' && (
-              <ExpressionEcriteInput
-                value={typeof answers[q.id] === 'string' ? answers[q.id] : ''}
-                onChange={value => updateAnswer(q.id, value)}
-                textareaRef={expressionTextareaRef}
-                disabled={questionSeconds <= 0 || submitting}
-                onBlockedClipboard={(eventType) => {
-                  void writtenExamService
-                    .logIntegrity(attempt.attempt_id, eventType, {
-                      page: 'written-exam',
-                      question_id: q.id,
-                      question_type: 'expression_ecrite'
-                    })
-                    .catch(() => {});
-                }}
-              />
-            )}
-          </div>
-        </div>
+              {(() => {
+                const qAudioUrl = q.audio_url || q.public_data?.audio_url;
+                if (!isSafeAudioUrl(qAudioUrl)) return null;
+                return (
+                  <AudioPlayer
+                    key={qAudioUrl}
+                    src={qAudioUrl}
+                    title={q.audio_title || q.public_data?.audio_title || 'Extrait audio de la question'}
+                    maxPlays={q.audio_max_plays ?? q.public_data?.audio_max_plays}
+                    playCountKey={`exam-q-audio:${attempt.attempt_id}:${q.id}`}
+                  />
+                );
+              })()}
+
+              {(isFirstQuestionInSection && current.section.instructions) || current.section.support_text || (current.section.support_url && !isLikelyMp3Url(current.section.support_url)) ? (
+                <div className="space-y-3">
+                  {isFirstQuestionInSection && current.section.instructions && (
+                    <p className="rounded-xl border border-[#e5eff5] bg-[#f7fafc] px-4 py-2.5 text-sm font-medium leading-relaxed text-[#46657a]">
+                      {current.section.instructions}
+                    </p>
+                  )}
+                  {current.section.support_text && (
+                    <div className="whitespace-pre-wrap rounded-2xl border border-[#cfe1ec] bg-[#f3f8fb] p-4 text-[15px] leading-relaxed text-[#072a3f] sm:p-5 sm:text-base">
+                      {current.section.support_text}
+                    </div>
+                  )}
+                  {current.section.support_url && !isLikelyMp3Url(current.section.support_url) && (
+                    <a
+                      href={current.section.support_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-9 items-center rounded-xl border border-[#cfe1ec] bg-white px-3.5 py-2 text-xs font-bold text-[#0b3c5d] transition-colors hover:bg-[#e6f0f7]"
+                    >
+                      Ouvrir le document support
+                    </a>
+                  )}
+                </div>
+              ) : null}
+
+              <div>
+                {q.type === 'qcm' && (
+                  <AssessmentQcmOptions
+                    options={(q.options || []).map((option: any) => ({ value: option.id, label: option.label }))}
+                    selectedValue={answers[q.id] || ''}
+                    onSelect={(value) => updateAnswer(q.id, value)}
+                  />
+                )}
+                {q.type === 'text' && (
+                  <QuizClozeInput
+                    question={inputQuestion}
+                    customSentence={clozeInfo?.hasBlanks ? clozeInfo.sentence : undefined}
+                    answer={typeof answers[q.id] === 'string' ? answers[q.id] : JSON.stringify(answers[q.id] || [])}
+                    onChange={value => updateAnswer(q.id, value)}
+                    theme="navy"
+                  />
+                )}
+                {q.type === 'reorder' && (
+                  <QuizReorderList
+                    question={inputQuestion}
+                    answer={typeof answers[q.id] === 'string' ? answers[q.id] : JSON.stringify(answers[q.id] || [])}
+                    onChange={value => updateAnswer(q.id, value)}
+                    theme="navy"
+                  />
+                )}
+                {q.type === 'verbes_trous' && qData.verbes_trous && (
+                  <VerbesTrousQuestion
+                    definition={qData.verbes_trous}
+                    answer={typeof answers[q.id] === 'string' ? answers[q.id] : JSON.stringify(answers[q.id] || {})}
+                    onChange={value => updateAnswer(q.id, value)}
+                  />
+                )}
+                {q.type === 'mots_trous' && qData.mots_trous && (
+                  <MotsTrousQuestion
+                    definition={qData.mots_trous}
+                    answer={typeof answers[q.id] === 'string' ? answers[q.id] : JSON.stringify(answers[q.id] || {})}
+                    onChange={value => updateAnswer(q.id, value)}
+                    mode="exam"
+                  />
+                )}
+                {q.type === 'expression_ecrite' && (
+                  <ExpressionEcriteInput
+                    value={typeof answers[q.id] === 'string' ? answers[q.id] : ''}
+                    onChange={value => updateAnswer(q.id, value)}
+                    textareaRef={expressionTextareaRef}
+                    disabled={questionSeconds <= 0 || submitting}
+                    onBlockedClipboard={(eventType) => {
+                      void writtenExamService
+                        .logIntegrity(attempt.attempt_id, eventType, {
+                          page: 'written-exam',
+                          question_id: q.id,
+                          question_type: 'expression_ecrite'
+                        })
+                        .catch(() => {});
+                    }}
+                  />
+                )}
+              </div>
+            </div>
+          </>
+        )}
       </AssessmentShell>
     );
   }
@@ -737,7 +956,9 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
        <p className="font-bold text-[#072a3f]">{section.group_name?section.group_name+' · ':''}{section.title} <span className="font-normal text-[#607f93]">({section.max_points} pts)</span></p>
        {section.instructions&&<p className="mt-1 text-[#46657a]">{section.instructions}</p>}
        {section.support_text&&<p className="mt-1 whitespace-pre-wrap text-[#46657a]">{section.support_text}</p>}
-       {section.support_url&&<a className="mt-1 inline-block font-semibold text-[#0b3c5d] underline" href={section.support_url} target="_blank" rel="noreferrer">Document support</a>}
+       {section.support_audio_url&&<p className="mt-1 font-semibold text-[#0b3c5d]">Audio d’écoute inclus : {section.support_audio_title||'Extrait MP3'}</p>}
+       {section.support_url&&!isLikelyMp3Url(section.support_url)&&<a className="mt-1 inline-block font-semibold text-[#0b3c5d] underline" href={section.support_url} target="_blank" rel="noreferrer">Document support</a>}
+       {section.support_url&&isLikelyMp3Url(section.support_url)&&<p className="mt-1 font-semibold text-[#0b3c5d]">Audio d’écoute inclus (MP3)</p>}
       </div>)}
       <p className="border-t border-[#e5eff5] pt-2 text-[11px] text-[#607f93]">Période : {exam.opens_at?new Date(exam.opens_at).toLocaleString():'dès publication'} – {exam.closes_at?new Date(exam.closes_at).toLocaleString():'sans date de fermeture'}</p>
       <p className="border-t border-[#e5eff5] pt-2 text-[11px] leading-relaxed text-[#607f93]">

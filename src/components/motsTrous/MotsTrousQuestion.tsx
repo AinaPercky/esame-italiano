@@ -3,6 +3,9 @@ import { Check, RotateCcw, X } from 'lucide-react';
 import {
   banqueRestanteMots,
   deplacerOuEchangerMot,
+  getMotsTrousBankCounts,
+  isReusableMotsTrousBank,
+  normalizeMotsTrousAnswer,
   noterMotsTrous,
   parseMotsTrousAnswers,
   placerMot,
@@ -47,14 +50,25 @@ export const MotsTrousQuestion: React.FC<Props> = ({
 }) => {
   const phrases = definition.phrases || [];
   const isExamMode = mode === 'exam';
+  const isLessonMode = mode === 'lesson' || mode === 'editor';
+  const banque = definition.banque || [];
+  const isReusableBank = useMemo(
+    () => isReusableMotsTrousBank(definition, isLessonMode),
+    [definition, isLessonMode]
+  );
+  const bankCounts = useMemo(() => getMotsTrousBankCounts(banque), [banque]);
   const bankInstruction = isExamMode
     ? 'Sélectionnez un mot, puis son emplacement. Vous pouvez modifier vos réponses avant de remettre la copie.'
     : mode === 'editor'
       ? 'Aperçu de l’activité dans son format élève.'
-      : 'Touchez un mot, puis le trou correspondant. Le glisser-déposer fonctionne aussi.';
-  const banque = definition.banque || [];
+      : isReusableBank
+        ? 'Touchez un mot, puis le trou correspondant. Les mots de la banque peuvent être réutilisés plusieurs fois.'
+        : 'Touchez un mot, puis le trou correspondant. Le glisser-déposer fonctionne aussi.';
   const answers = useMemo(() => parseMotsTrousAnswers(answer, phrases), [answer, phrases]);
-  const remaining = useMemo(() => banqueRestanteMots(banque, answers), [banque, answers]);
+  const remaining = useMemo(
+    () => banqueRestanteMots(banque, answers, { allowReuse: isReusableBank }),
+    [banque, answers, isReusableBank]
+  );
   const completedCount = useMemo(
     () => phrases.filter(phrase => Boolean(answers[String(phrase.id)])).length,
     [phrases, answers]
@@ -76,8 +90,14 @@ export const MotsTrousQuestion: React.FC<Props> = ({
   }, [answerKey, phrases]);
 
   const score = useMemo(
-    () => (showCorrection && effectiveKey ? noterMotsTrous(definition, answers, effectiveKey) : null),
-    [showCorrection, effectiveKey, definition, answers]
+    () =>
+      showCorrection && effectiveKey
+        ? noterMotsTrous(definition, answers, effectiveKey, {
+            allowReuse: isReusableBank,
+            allowDuplicateBank: isLessonMode
+          })
+        : null,
+    [showCorrection, effectiveKey, definition, answers, isReusableBank, isLessonMode]
   );
 
   // Selection state for 2-tap / keyboard placement
@@ -107,18 +127,26 @@ export const MotsTrousQuestion: React.FC<Props> = ({
     [onChange]
   );
 
+  const placeBankWord = useCallback(
+    (phraseId: string, word: string) => {
+      const maxCount = isLessonMode ? bankCounts.get(normalizeMotsTrousAnswer(word)) : undefined;
+      publish(placerMot(answers, phraseId, word, { allowReuse: isReusableBank, maxCount }));
+    },
+    [answers, bankCounts, isLessonMode, isReusableBank, publish]
+  );
+
   const applyDropOnPhrase = useCallback(
     (phraseId: string, payload: DragPayload) => {
       if (disabled) return;
       if (payload.source === 'bank') {
-        publish(placerMot(answers, phraseId, payload.word));
+        placeBankWord(phraseId, payload.word);
       } else if (payload.phraseId !== phraseId) {
         publish(deplacerOuEchangerMot(answers, payload.phraseId, phraseId));
       }
       setSelectedWord(null);
       setTargetedPhraseId(null);
     },
-    [answers, disabled, publish]
+    [answers, disabled, placeBankWord, publish]
   );
 
   const applyDropOnBank = useCallback(
@@ -141,7 +169,7 @@ export const MotsTrousQuestion: React.FC<Props> = ({
     if (disabled) return;
 
     if (targetedPhraseId) {
-      publish(placerMot(answers, targetedPhraseId, word));
+      placeBankWord(targetedPhraseId, word);
       setTargetedPhraseId(null);
       setSelectedWord(null);
       return;
@@ -158,7 +186,7 @@ export const MotsTrousQuestion: React.FC<Props> = ({
     if (disabled) return;
 
     if (selectedWord) {
-      publish(placerMot(answers, phraseId, selectedWord));
+      placeBankWord(phraseId, selectedWord);
       setSelectedWord(null);
       setTargetedPhraseId(null);
       return;
@@ -374,7 +402,7 @@ export const MotsTrousQuestion: React.FC<Props> = ({
 
             <div className="mt-3 flex flex-wrap gap-2">
               {remaining.length > 0 ? (
-                remaining.map(word => {
+                remaining.map((word, wordIndex) => {
                   const isSelected = selectedWord === word;
                   const isBeingDragged =
                     (dragPayload?.source === 'bank' && dragPayload.word === word) ||
@@ -382,7 +410,7 @@ export const MotsTrousQuestion: React.FC<Props> = ({
 
                   return (
                     <button
-                      key={word}
+                      key={`${word}__${wordIndex}`}
                       type="button"
                       disabled={disabled}
                       draggable={!disabled}
@@ -436,11 +464,15 @@ export const MotsTrousQuestion: React.FC<Props> = ({
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
-              {banque.length > phrases.length && (
+              {isReusableBank ? (
+                <p className="text-[11px] font-medium text-[#607f93]">
+                  Banque réutilisable : un même mot peut compléter plusieurs phrases.
+                </p>
+              ) : banque.length > phrases.length ? (
                 <p className="text-[11px] font-medium text-[#607f93]">
                   {banque.length - phrases.length} mot(s) supplémentaire(s) dans la banque.
                 </p>
-              )}
+              ) : null}
             </div>
           </div>
         </aside>

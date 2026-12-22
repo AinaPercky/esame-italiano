@@ -197,6 +197,13 @@ export interface QuizQuestion {
   phrases?: VerbesTrousPhrase[];
   verbes_trous?: { titre?: string; consigne?: string; points_par_phrase?: number; banque: string[]; phrases: VerbesTrousPhrase[] };
   mots_trous?: { titre?: string; consigne?: string; points_par_phrase?: number; banque: string[]; phrases: MotsTrousPhrase[] };
+  /** Piste audio MP3 associée (plusieurs questions peuvent partager la même piste). */
+  audio_track_id?: string;
+  audio_url?: string;
+  audio_title?: string;
+  audio_filename?: string;
+  audio_max_plays?: number | null;
+  audio_time_limit_seconds?: number | null;
 }
 
 export interface QuizReorderItem {
@@ -248,6 +255,7 @@ export interface Quiz {
   launched_at?: string; // Timestamp ISO lorsque le professeur lance le quiz
   expires_at?: string; // Ancien champ conservé pour compatibilité; les quiz ne sont plus expirés automatiquement
   questions: QuizQuestion[];
+  audio_tracks?: Array<{ id: string; title: string; url: string; filename?: string; transcript?: string; max_plays?: number | null; time_limit_seconds?: number | null }>;
   total_points: number; // Total des points des questions
 }
 
@@ -364,6 +372,7 @@ export interface ExerciseDefinition {
   current_version_id?: string | null;
   current_version_number?: number;
   questions: QuizQuestion[];
+  audio_tracks?: Array<{ id: string; title: string; url: string; filename?: string; transcript?: string; max_plays?: number | null; time_limit_seconds?: number | null }>;
   class_ids: string[];
 }
 
@@ -453,6 +462,12 @@ export interface ExerciseAttemptReviewQuestion {
   blank_count?: number;
   verbes_trous?: QuizQuestion['verbes_trous'];
   mots_trous?: QuizQuestion['mots_trous'];
+  audio_track_id?: string;
+  audio_url?: string;
+  audio_title?: string;
+  audio_filename?: string;
+  audio_max_plays?: number | null;
+  audio_time_limit_seconds?: number | null;
 }
 
 export interface ExerciseAttemptReview {

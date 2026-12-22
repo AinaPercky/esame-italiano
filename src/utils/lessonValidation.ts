@@ -1,4 +1,5 @@
 import { LessonBlock, LessonDraft, LessonLevel, LessonMethod, LessonStatus, LessonType } from '../types/lessons';
+import { isSafeAudioUrl } from './audioMedia';
 
 const types: LessonType[] = ['grammaire', 'vocabulaire', 'fonction', 'theme', 'prononciation'];
 const levels: LessonLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1'];
@@ -47,11 +48,22 @@ export function validateLessonDraft(input: unknown): LessonValidationResult {
         if (!Array.isArray(formula.parts) || formula.parts.length < 2) errors.push(`Bloc ${index + 1}, formule ${formulaIndex + 1} : au moins 2 pièces sont requises.`);
       });
     }
+    if (block?.type === 'listening') {
+      const audioUrl = typeof block.content?.audio_url === 'string' ? block.content.audio_url.trim() : '';
+      if (!audioUrl) {
+        errors.push(`Bloc ${index + 1} listening : audio_url est obligatoire.`);
+      } else if (!isSafeAudioUrl(audioUrl)) {
+        errors.push(`Bloc ${index + 1} listening : audio_url doit utiliser HTTP ou HTTPS.`);
+      }
+    }
     if (block?.type === 'discovery') {
       if (!Array.isArray(block.content?.steps)) errors.push(`Bloc ${index + 1} discovery : steps doit être un tableau.`);
       block.content?.steps?.forEach((step: any, stepIndex: number) => {
         if (!step.id || !step.kind || !step.prompt) errors.push(`Bloc ${index + 1}, étape ${stepIndex + 1} : id, kind et prompt sont obligatoires.`);
         if (step.hints && (!Array.isArray(step.hints) || step.hints.length > 3)) errors.push(`Bloc ${index + 1}, étape ${stepIndex + 1} : maximum 3 indices.`);
+        if (step.data?.audio_url && !isSafeAudioUrl(step.data.audio_url)) {
+          errors.push(`Bloc ${index + 1}, étape ${stepIndex + 1} : audio_url doit utiliser HTTP ou HTTPS.`);
+        }
       });
     }
   });

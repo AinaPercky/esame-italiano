@@ -41,7 +41,10 @@
 // - shuffle (booléen) : conservé pour compatibilité (questions mélangées par élève).
 // - fixed_position (booléen) : true conserve l’emplacement de la section lors du mélange.
 // - support_text (string, facultatif) : texte de lecture partagé par toutes les questions de la section.
-// - support_url (string, facultatif) : lien HTTP/HTTPS vers un document externe (ex. image/PDF hébergé).
+// - support_url (string, facultatif) : lien HTTP/HTTPS vers un document externe (ex. image/PDF hébergé ou MP3).
+// - support_audio_url (string, facultatif) : URL HTTP/HTTPS d’un fichier MP3 partagé par toutes les questions de la section.
+// - support_audio_title (string, facultatif) : titre affiché au-dessus du lecteur audio.
+// - support_audio_max_plays (entier 1..20 ou null, facultatif) : limite d’écoutes (null = illimité).
 // - questions (array, obligatoire) : au moins une question.
 //
 // ============================================================================

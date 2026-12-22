@@ -12,6 +12,7 @@ export type MotsTrousDefinition = {
   titre?: string;
   consigne?: string;
   points_par_phrase?: number;
+  reutiliser_banque?: boolean;
   banque: string[];
   phrases: MotsTrousPhrase[];
 };
@@ -108,22 +109,96 @@ export function parseMotsTrousAnswers(
   return result;
 }
 
+export function getMotsTrousBankCounts(banque: string[] = []): Map<string, number> {
+  const counts = new Map<string, number>();
+  banque.forEach(word => {
+    const norm = normalizeMotsTrousAnswer(word);
+    if (!norm) return;
+    counts.set(norm, (counts.get(norm) || 0) + 1);
+  });
+  return counts;
+}
+
+export function uniqueMotsTrousBank(banque: string[] = []): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  banque.forEach(word => {
+    const clean = String(word ?? '').trim();
+    const norm = normalizeMotsTrousAnswer(clean);
+    if (!norm || seen.has(norm)) return;
+    seen.add(norm);
+    result.push(clean);
+  });
+  return result;
+}
+
+/**
+ * Détermine si une banque mots_trous doit rester réutilisable (ex. « ne » / « ci » pour 5 phrases).
+ * Activé uniquement lorsque enableAutoReuse est vrai (mode leçon/éditeur) afin de conserver
+ * le comportement strict 1-pour-1 dans les quiz et examens.
+ */
+export function isReusableMotsTrousBank(
+  definition: Pick<MotsTrousDefinition, 'banque' | 'phrases' | 'reutiliser_banque'> | undefined,
+  enableAutoReuse = false
+): boolean {
+  if (!enableAutoReuse || !definition) return false;
+  if (definition.reutiliser_banque === true) return true;
+  if (definition.reutiliser_banque === false) return false;
+
+  const banque = (definition.banque || []).filter(word => Boolean(normalizeMotsTrousAnswer(word)));
+  const phrases = definition.phrases || [];
+  if (banque.length === 0 || phrases.length === 0) return false;
+
+  // Cas classique : moins de mots dans la banque que de phrases à compléter (ex. ["ne", "ci"] pour 5 phrases).
+  if (banque.length < phrases.length) return true;
+
+  // Cas où la banque est plus longue que les phrases mais une réponse attendue se répète plus que dans la banque.
+  const bankCounts = getMotsTrousBankCounts(banque);
+  const expectedCounts = new Map<string, number>();
+  phrases.forEach(phrase => {
+    const expected = (phrase as { mot?: string }).mot;
+    const norm = normalizeMotsTrousAnswer(expected);
+    if (!norm) return;
+    expectedCounts.set(norm, (expectedCounts.get(norm) || 0) + 1);
+  });
+  for (const [normWord, needed] of expectedCounts.entries()) {
+    if (needed > (bankCounts.get(normWord) || 0)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 export function placerMot(
   answers: MotsTrousAnswers,
   phraseId: string | number,
-  mot: string
+  mot: string,
+  options?: { allowReuse?: boolean; maxCount?: number }
 ): MotsTrousAnswers {
   const targetId = String(phraseId);
   const cleanWord = mot.trim();
   if (!cleanWord) return answers;
 
+  if (options?.allowReuse) {
+    return { ...answers, [targetId]: cleanWord };
+  }
+
   const normalizedWord = normalizeMotsTrousAnswer(cleanWord);
+  const maxOthers = Math.max(0, (options?.maxCount ?? 1) - 1);
   const next: MotsTrousAnswers = {};
+  let keptSameWord = 0;
 
   Object.entries(answers).forEach(([id, value]) => {
-    if (id !== targetId && normalizeMotsTrousAnswer(value) !== normalizedWord) {
-      next[id] = value;
+    if (id === targetId) return;
+    if (normalizeMotsTrousAnswer(value) === normalizedWord) {
+      if (keptSameWord < maxOthers) {
+        next[id] = value;
+        keptSameWord += 1;
+      }
+      return;
     }
+    next[id] = value;
   });
 
   next[targetId] = cleanWord;
@@ -167,14 +242,27 @@ export function retirerMot(
 
 export function banqueRestanteMots(
   banque: string[],
-  answers: MotsTrousAnswers
+  answers: MotsTrousAnswers,
+  options?: { allowReuse?: boolean }
 ): string[] {
-  const used = new Set(
-    Object.values(answers)
-      .map(word => normalizeMotsTrousAnswer(word))
-      .filter(Boolean)
-  );
-  return (banque || []).filter(word => !used.has(normalizeMotsTrousAnswer(word)));
+  if (options?.allowReuse) {
+    return uniqueMotsTrousBank(banque);
+  }
+  const usedCounts = new Map<string, number>();
+  Object.values(answers).forEach(word => {
+    const norm = normalizeMotsTrousAnswer(word);
+    if (!norm) return;
+    usedCounts.set(norm, (usedCounts.get(norm) || 0) + 1);
+  });
+  return (banque || []).filter(word => {
+    const norm = normalizeMotsTrousAnswer(word);
+    const remaining = usedCounts.get(norm) || 0;
+    if (remaining > 0) {
+      usedCounts.set(norm, remaining - 1);
+      return false;
+    }
+    return true;
+  });
 }
 
 export function noterPhraseMot(
@@ -199,26 +287,42 @@ export function noterPhraseMot(
 export function noterMotsTrous(
   definition: MotsTrousDefinition,
   answerValue: unknown,
-  answerKeyPhrases?: MotsTrousAnswerKeyPhrase[]
+  answerKeyPhrases?: MotsTrousAnswerKeyPhrase[],
+  options?: { allowReuse?: boolean; allowDuplicateBank?: boolean }
 ): MotsTrousScore {
   const keyPhrases =
     answerKeyPhrases || (definition.phrases as MotsTrousAnswerKeyPhrase[]) || [];
   const pointsParPhrase = Math.max(1, Math.round(Number(definition.points_par_phrase) || 1));
   const answersMap = parseMotsTrousAnswers(answerValue, keyPhrases);
-  const bankSet = new Set(
-    (definition.banque || []).map(word => normalizeMotsTrousAnswer(word)).filter(Boolean)
-  );
+  const bankCounts = getMotsTrousBankCounts(definition.banque || []);
+  const allowReuse = Boolean(options?.allowReuse);
+  const allowDuplicateBank = Boolean(options?.allowDuplicateBank);
+  const remainingCounts = new Map(bankCounts);
   const usedWords = new Set<string>();
 
   const phrases = keyPhrases.map(phrase => {
     const rawChosen = answersMap[String(phrase.id)];
     const normChosen = normalizeMotsTrousAnswer(rawChosen);
 
-    if (!normChosen || usedWords.has(normChosen) || (bankSet.size > 0 && !bankSet.has(normChosen))) {
+    if (!normChosen || (bankCounts.size > 0 && !bankCounts.has(normChosen))) {
       return noterPhraseMot(phrase, '', pointsParPhrase);
     }
 
-    usedWords.add(normChosen);
+    if (!allowReuse) {
+      if (allowDuplicateBank && bankCounts.size > 0) {
+        const available = remainingCounts.get(normChosen) || 0;
+        if (available <= 0) {
+          return noterPhraseMot(phrase, '', pointsParPhrase);
+        }
+        remainingCounts.set(normChosen, available - 1);
+      } else {
+        if (usedWords.has(normChosen)) {
+          return noterPhraseMot(phrase, '', pointsParPhrase);
+        }
+        usedWords.add(normChosen);
+      }
+    }
+
     return noterPhraseMot(phrase, rawChosen, pointsParPhrase);
   });
 

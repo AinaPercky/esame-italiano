@@ -7,7 +7,7 @@ import { isGuidedQuizComplete } from '../../utils/lessonProgress';
 import { buildScreens, getFirstDiscoveryScreenIndex, getFirstLessonScreenIndex, lessonScreenSegment, LessonScreen } from '../../utils/lessonScreens';
 import { downloadLessonPdf } from '../../utils/lessonPdf';
 import { MotsTrousQuestion } from '../motsTrous/MotsTrousQuestion';
-import { noterMotsTrous, MotsTrousDefinition } from '../../utils/motsTrous';
+import { isReusableMotsTrousBank, noterMotsTrous, MotsTrousDefinition } from '../../utils/motsTrous';
 import {
   buildDialogueSegments,
   DialogueEmphasisMark,
@@ -15,6 +15,13 @@ import {
   DialogueToken,
   normalizeDialogueColor
 } from '../../utils/lessonDialogueText';
+import { AudioPlayer } from '../audio/AudioPlayer';
+import {
+  GroupedListeningPanel,
+  GroupedQcmOptions,
+  GroupedQuestionCard
+} from '../audio/GroupedListeningPanel';
+import { isSafeAudioUrl, normalizeAudioTimeLimitSeconds } from '../../utils/audioMedia';
 
 const TYPE_META: Record<string, { label: string; color: string; soft: string }> = {
   grammaire: { label: 'Grammaire', color: '#2f6fd6', soft: '#e8f1ff' },
@@ -206,6 +213,25 @@ function Block({ block, discovery, onDiscovery, allBlocks, guidedComplete, revea
   if (!isBlockVisible(block, guidedComplete)) return null;
   const c = block.content || {};
   if (block.type === 'dialogue') return <DialogueBlock content={c} />;
+  if (block.type === 'listening') {
+    return (
+      <section className="space-y-3 rounded-2xl border border-[#d8e6ee] bg-white p-4 sm:p-5" aria-label={c.title || 'Écoute audio'}>
+        {(c.title || c.description) && (
+          <div className="space-y-1">
+            {c.title && <h3 className="text-base font-extrabold text-[#072a3f]">{c.title}</h3>}
+            {c.description && <p className="text-sm text-[#46657a]">{c.description}</p>}
+          </div>
+        )}
+        <AudioPlayer
+          src={c.audio_url || ''}
+          title={c.title || 'Extrait audio'}
+          filename={c.audio_filename}
+          transcript={c.transcript}
+          maxPlays={c.max_plays}
+        />
+      </section>
+    );
+  }
   if (block.type === 'vocab_cards') return <div className="lesson-card-grid">{(c.items || []).map((x: any, i: number) => <button type="button" className="lesson-vocab-card" key={i} onClick={() => speak(x.it)}><b><RichText text={x.it} revealHighlights /></b><small>{x.fr}</small><span className="lesson-audio" aria-hidden="true"><Volume2 size={18} /></span></button>)}</div>;
   if (block.type === 'rules_table') return <section className="lesson-table-section">{c.title && <h3>{c.title}</h3>}<div className="lesson-table-wrap"><table className="lesson-table"><thead><tr><th>{c.label || ''}</th>{(c.columns || []).map((x: string) => <th key={x}>{x}</th>)}</tr></thead><tbody>{(c.rows || []).map((row: any, i: number) => <tr key={i}><th>{row.label}</th>{(row.cells || []).map((cell: string, j: number) => <td key={j}><button type="button" onClick={() => speak(cell)}>{cell}</button></td>)}</tr>)}</tbody></table></div></section>;
   if (block.type === 'rule_cards') return <div className="lesson-card-grid">{(c.cards || []).map((card: any, i: number) => <article className="lesson-rule-card" key={i}><h4>{card.title}</h4><p><RichText text={card.text} revealHighlights /></p>{(card.examples || []).map((e: any, j: number) => <button className="lesson-example" type="button" key={j} onClick={() => speak(e.it)}><b><RichText text={e.it} revealHighlights /></b><small>{e.fr}</small></button>)}</article>)}</div>;
@@ -357,7 +383,11 @@ const LessonMotsTrousAnswer: React.FC<LessonMotsTrousAnswerProps> = ({
 }) => {
   const [answer, setAnswer] = useState('');
   const validate = () => {
-    const score = noterMotsTrous(definition, answer);
+    const isReusable = isReusableMotsTrousBank(definition, true);
+    const score = noterMotsTrous(definition, answer, undefined, {
+      allowReuse: isReusable,
+      allowDuplicateBank: true
+    });
     onResult(answer, score.maxScore > 0 && score.score === score.maxScore);
   };
   useEffect(() => {
@@ -833,11 +863,42 @@ const LessonQuestionScreen: React.FC<{
           aria-expanded={dialogueReviewOpen}
         >
           {reviewKind === 'dialogue' ? <MessageCircle size={15} aria-hidden="true" /> : <BookOpen size={15} aria-hidden="true" />}
-          <span>{reviewKind === 'dialogue' ? 'Revoir le dialogue' : 'Revoir le texte'}</span>
+          <span>{reviewKind === 'dialogue' ? 'Revoir le dialogue' : sourceBlock?.type === 'listening' ? 'Réécouter l’audio' : 'Revoir le texte'}</span>
         </button>
       )}
     </div>
     <h1 id={`player-question-${step.id}`}>{step.prompt}</h1>
+    {(() => {
+      const directAudioUrl = typeof step.data?.audio_url === 'string' && isSafeAudioUrl(step.data.audio_url) ? step.data.audio_url : '';
+      const listeningSource = sourceBlock?.type === 'listening' && isSafeAudioUrl(sourceBlock.content?.audio_url)
+        ? sourceBlock.content
+        : (!directAudioUrl && !sourceBlock ? allBlocks.find(candidate => candidate.type === 'listening' && isSafeAudioUrl(candidate.content?.audio_url))?.content : null);
+      if (directAudioUrl) {
+        return (
+          <AudioPlayer
+            src={directAudioUrl}
+            title={step.data?.audio_title || 'Extrait audio de la question'}
+            filename={step.data?.audio_filename}
+            maxPlays={step.data?.audio_max_plays}
+            compact
+            className="mb-3"
+          />
+        );
+      }
+      if (listeningSource) {
+        return (
+          <AudioPlayer
+            src={listeningSource.audio_url}
+            title={listeningSource.title || 'Extrait audio'}
+            filename={listeningSource.audio_filename}
+            maxPlays={listeningSource.max_plays}
+            compact
+            className="mb-3"
+          />
+        );
+      }
+      return null;
+    })()}
     {step.kind === 'highlight' && sourceLines.length > 0 && <div className="lesson-highlight-exercise">{sourceLines.map((line: any, index: number) => <p className="lesson-highlight-phrase" key={index}>{line.speaker && <strong>{line.speaker}</strong>}<RichText text={line.text} revealHighlights={completed} /></p>)}</div>}
     {step.kind === 'mots_trous' && step.data?.mots_trous
       ? <LessonMotsTrousAnswer key={step.id} definition={step.data.mots_trous} onResult={handleMotsTrous} disabled={completed} verifySignal={verifySignal} hideCheck />
@@ -853,6 +914,160 @@ const LessonQuestionScreen: React.FC<{
     {feedback && <Feedback good={feedback.good}>{feedback.text}</Feedback>}
     {completed && !feedback?.good && <Feedback good>Réponse déjà validée. Continuez.</Feedback>}
   </section>;
+};
+
+const GROUPED_LISTENING_SUPPORTED_KINDS = new Set(['choose', 'guess_meaning', 'compare', 'free_text']);
+
+const LessonGroupedListeningScreen: React.FC<{
+  listeningBlock: LessonBlock;
+  steps: DiscoveryStep[];
+  allBlocks: LessonBlock[];
+  completedIds: string[];
+  verifySignal: number;
+  onGroupResult: (completedStepIds: string[], allCorrect: boolean, answers: Record<string, string>) => void;
+}> = ({ listeningBlock, steps, allBlocks, completedIds, verifySignal, onGroupResult }) => {
+  const c = listeningBlock.content || {};
+  const configuredTime = normalizeAudioTimeLimitSeconds(c.time_limit_seconds);
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(configuredTime);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [checked, setChecked] = useState(false);
+
+  useEffect(() => {
+    setSecondsLeft(configuredTime);
+  }, [listeningBlock.id, configuredTime]);
+
+  useEffect(() => {
+    if (configuredTime === null || secondsLeft === null || secondsLeft <= 0) return;
+    const allDone = steps.every((s) => completedIds.includes(s.id));
+    if (allDone) return;
+    const id = window.setInterval(() => {
+      setSecondsLeft((prev) => (prev === null ? null : Math.max(0, prev - 1)));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [configuredTime, secondsLeft, steps, completedIds]);
+
+  const choicesByStep = useMemo(() => {
+    const map: Record<string, LessonQuizChoice[]> = {};
+    for (const step of steps) {
+      const sourceLines = step.data?.text ? [{ speaker: '', text: step.data.text }] : [];
+      const formulaBlock = step.data?.formula_block ? allBlocks.find((candidate) => candidate.id === step.data.formula_block) : undefined;
+      const formula = formulaBlock?.content?.formulas?.[Number(step.data?.formula_index) || 0];
+      const formulaText = (step.data?.pieces || formula?.parts?.map((part: any) => part.text) || []).map((part: any) => typeof part === 'string' ? part : part?.text).join(' ');
+      const contextWords = sourceLines.flatMap((line: any) => cleanLessonSpeechText(line.text).match(/[\p{L}\p{M}]+/gu) || []);
+      map[step.id] = buildLessonQuizChoices(step, contextWords, formulaText);
+    }
+    return map;
+  }, [steps, allBlocks]);
+
+  const evaluateGroup = () => {
+    const passed: string[] = [];
+    let allCorrect = true;
+    for (const step of steps) {
+      const val = (answers[step.id] || '').trim();
+      if (completedIds.includes(step.id)) {
+        passed.push(step.id);
+        continue;
+      }
+      if (step.kind === 'free_text') {
+        if (val && isLessonFreeTextCorrect(step, val)) passed.push(step.id);
+        else allCorrect = false;
+      } else {
+        const choice = (choicesByStep[step.id] || []).find((item) => item.value === val);
+        if (choice && isLessonQuizChoiceCorrect(step, choice)) passed.push(step.id);
+        else allCorrect = false;
+      }
+    }
+    setChecked(true);
+    onGroupResult(passed, allCorrect, answers);
+  };
+
+  useEffect(() => {
+    if (verifySignal > 0) evaluateGroup();
+  }, [verifySignal]);
+
+  const answeredCount = steps.filter((step) => Boolean((answers[step.id] || '').trim()) || completedIds.includes(step.id)).length;
+  const correctnessMap: Array<'correct' | 'incorrect' | 'pending'> = steps.map((step) => {
+    if (completedIds.includes(step.id)) return 'correct';
+    if (!checked) return 'pending';
+    const val = (answers[step.id] || '').trim();
+    if (step.kind === 'free_text') return val && isLessonFreeTextCorrect(step, val) ? 'correct' : 'incorrect';
+    const choice = (choicesByStep[step.id] || []).find((item) => item.value === val);
+    return choice && isLessonQuizChoiceCorrect(step, choice) ? 'correct' : 'incorrect';
+  });
+
+  const isExpired = configuredTime !== null && secondsLeft !== null && secondsLeft <= 0;
+
+  return (
+    <GroupedListeningPanel
+      track={{
+        id: listeningBlock.id || 'lesson-listening',
+        title: c.title || 'Écoute audio',
+        url: c.audio_url || '',
+        filename: c.audio_filename,
+        transcript: c.transcript,
+        max_plays: c.max_plays,
+        time_limit_seconds: configuredTime
+      }}
+      heading="Compréhension orale"
+      subtitle={c.description || 'Écoutez et réécoutez l’enregistrement puis répondez à toutes les questions.'}
+      totalQuestions={steps.length}
+      answeredCount={answeredCount}
+      answeredMap={steps.map((step) => Boolean((answers[step.id] || '').trim()) || completedIds.includes(step.id))}
+      correctnessMap={correctnessMap}
+      groupSecondsRemaining={configuredTime !== null ? secondsLeft : null}
+      groupTotalSeconds={configuredTime}
+      onRestartTimer={configuredTime !== null ? () => setSecondsLeft(configuredTime) : undefined}
+    >
+      {steps.map((step, idx) => {
+        const status = correctnessMap[idx];
+        const val = answers[step.id] || '';
+        const stepChoices = choicesByStep[step.id] || [];
+        const isDone = completedIds.includes(step.id);
+        const correctVals = stepChoices.filter((choice) => isLessonQuizChoiceCorrect(step, choice)).map((choice) => choice.value);
+        const feedbackMsg = status === 'correct'
+          ? (step.ok || 'Bonne réponse !')
+          : status === 'incorrect'
+            ? (step.ko || 'Réponse incorrecte. Réécoutez et réessayez.')
+            : undefined;
+        return (
+          <GroupedQuestionCard
+            key={step.id}
+            number={idx + 1}
+            prompt={step.prompt}
+            answered={Boolean(val.trim()) || isDone}
+            status={status}
+            feedbackText={feedbackMsg}
+          >
+            {step.kind === 'free_text' ? (
+              <input
+                type="text"
+                value={val}
+                disabled={isDone || isExpired}
+                onChange={(event) => {
+                  setAnswers((prev) => ({ ...prev, [step.id]: event.target.value }));
+                  if (checked) setChecked(false);
+                }}
+                placeholder="Votre réponse…"
+                className="min-h-[46px] w-full rounded-xl border border-[#d8e6ee] bg-[#f8fbfd] px-3.5 py-2 text-sm text-[#072a3f] outline-none focus:border-[#0b3c5d] focus:bg-white disabled:opacity-65"
+              />
+            ) : (
+              <GroupedQcmOptions
+                options={stepChoices.map((choice) => ({ value: choice.value, label: choice.label }))}
+                selectedValue={val}
+                disabled={isDone || isExpired}
+                revealStatus={status}
+                correctValues={isDone ? correctVals : undefined}
+                onSelect={(nextVal) => {
+                  setAnswers((prev) => ({ ...prev, [step.id]: nextVal }));
+                  if (checked) setChecked(false);
+                }}
+              />
+            )}
+          </GroupedQuestionCard>
+        );
+      })}
+    </GroupedListeningPanel>
+  );
 };
 
 export const LessonPlayer: React.FC<LessonPlayerProps> = ({ lesson, progress, avatarUrl, profileName, onProgress, onQuiz, onExit, showClose = true, defaultDialogueReviewOpen = false }) => {
@@ -965,8 +1180,39 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({ lesson, progress, av
     onProgress?.(serialize(clean, first), false, first);
   };
 
+  const activeListeningGroup = useMemo(() => {
+    if (screen?.kind !== 'step') return null;
+    const sourceId = screen.block.content?.source;
+    const directListening = sourceId
+      ? allBlocks.find((candidate) => candidate.id === sourceId && candidate.type === 'listening' && isSafeAudioUrl(candidate.content?.audio_url))
+      : undefined;
+    if (!directListening) return null;
+    const groupSteps: DiscoveryStep[] = screen.block.content?.steps || [];
+    if (groupSteps.length < 2) return null;
+    if (!groupSteps.every((step) => GROUPED_LISTENING_SUPPORTED_KINDS.has(step.kind))) return null;
+    const indices = screens
+      .map((item, idx) => (item.kind === 'step' && item.block === screen.block ? idx : -1))
+      .filter((idx) => idx >= 0);
+    if (indices.length < 2) return null;
+    return {
+      listeningBlock: directListening,
+      steps: groupSteps,
+      startIndex: indices[0],
+      endIndex: indices[indices.length - 1]
+    };
+  }, [allBlocks, screen, screens]);
+
   const handlePrimaryAction = () => {
     if (!screen) return;
+    if (activeListeningGroup) {
+      const allGroupDone = activeListeningGroup.steps.every((step) => discovery.completed.includes(step.id));
+      if (!allGroupDone && !questionPassed) {
+        setVerifySignal((value) => value + 1);
+        return;
+      }
+      goTo(activeListeningGroup.endIndex + 1);
+      return;
+    }
     if (screen.kind === 'step') {
       if (!questionPassed) {
         setVerifySignal(value => value + 1);
@@ -999,15 +1245,17 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({ lesson, progress, av
     () => screens.filter((candidate): candidate is Extract<LessonScreen, { kind: 'dialogue' }> => candidate.kind === 'dialogue'),
     [screens]
   );
-  const introPhaseLabel = introScreens.length > 0 && introScreens.every(item => item.block.type !== 'dialogue')
-    ? 'Texte'
-    : 'Dialogue';
+  const introPhaseLabel = introScreens.length > 0 && introScreens.every(item => item.block.type === 'listening')
+    ? 'Écoute'
+    : introScreens.length > 0 && introScreens.every(item => item.block.type !== 'dialogue')
+      ? 'Texte'
+      : 'Dialogue';
 
   const currentQuestionDialogueBlocks = useMemo(() => {
     if (screen?.kind !== 'step') return [];
     const sourceId = screen.block.content?.source || screen.step.data?.source;
     const sourceBlock = sourceId ? allBlocks.find(candidate => candidate.id === sourceId) : undefined;
-    if (sourceBlock && (sourceBlock.type === 'dialogue' || sourceBlock.type === 'example_list')) {
+    if (sourceBlock && (sourceBlock.type === 'dialogue' || sourceBlock.type === 'example_list' || sourceBlock.type === 'listening')) {
       return [sourceBlock];
     }
     const dialogueBlocks = allBlocks.filter(candidate => candidate.type === 'dialogue');
@@ -1021,7 +1269,35 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({ lesson, progress, av
   const renderExtraBlocks = (extras: LessonBlock[]) => extras.map((extra, index) => <Block key={extra.id || `extra-${index}`} block={extra} discovery={discovery} onDiscovery={() => undefined} allBlocks={allBlocks} guidedComplete={true} />);
   const renderScreen = (current: LessonScreen) => {
     if (current.kind === 'dialogue') return <><Block block={current.block} discovery={discovery} onDiscovery={() => undefined} allBlocks={allBlocks} guidedComplete={true} revealHighlights={highlightsRevealedFor(current.block)} />{renderExtraBlocks(current.extras)}</>;
-    if (current.kind === 'step') return <LessonQuestionScreen key={current.step.id} screen={current} allBlocks={allBlocks} completed={discovery.completed.includes(current.step.id)} verifySignal={verifySignal} hasReviewDialogue={currentQuestionDialogueBlocks.length > 0} reviewKind={currentReviewKind} dialogueReviewOpen={dialogueReviewOpen} onOpenDialogueReview={() => setDialogueReviewOpen(true)} onResult={(correct, answer) => handleStepResult(current, correct, answer)} />;
+    if (current.kind === 'step') {
+      if (activeListeningGroup) {
+        return (
+          <LessonGroupedListeningScreen
+            key={activeListeningGroup.listeningBlock.id || 'grouped-listening'}
+            listeningBlock={activeListeningGroup.listeningBlock}
+            steps={activeListeningGroup.steps}
+            allBlocks={allBlocks}
+            completedIds={discovery.completed}
+            verifySignal={verifySignal}
+            onGroupResult={(passedIds, allCorrect, groupAnswers) => {
+              setQuestionAttempted(true);
+              setQuestionPassed(allCorrect);
+              const nextCompleted = Array.from(new Set([...discovery.completed, ...passedIds]));
+              const nextAnswers = { ...discovery.answers, ...groupAnswers };
+              const next: DiscoveryState = {
+                ...discovery,
+                completed: nextCompleted,
+                revealed: Array.from(new Set([...discovery.revealed, ...passedIds])),
+                answers: nextAnswers
+              };
+              setDiscovery(next);
+              persist(next, screenIndex);
+            }}
+          />
+        );
+      }
+      return <LessonQuestionScreen key={current.step.id} screen={current} allBlocks={allBlocks} completed={discovery.completed.includes(current.step.id)} verifySignal={verifySignal} hasReviewDialogue={currentQuestionDialogueBlocks.length > 0} reviewKind={currentReviewKind} dialogueReviewOpen={dialogueReviewOpen} onOpenDialogueReview={() => setDialogueReviewOpen(true)} onResult={(correct, answer) => handleStepResult(current, correct, answer)} />;
+    }
     if (current.kind === 'part') return <><Block block={current.block} discovery={discovery} onDiscovery={() => undefined} allBlocks={allBlocks} guidedComplete={true} revealHighlights={current.block.type === 'dialogue' && highlightsRevealedFor(current.block)} />{renderExtraBlocks(current.extras)}</>;
     return <section className="lesson-player-done"><span className="lesson-player-done-mark"><Check size={30} /></span><p className="lesson-player-kicker">Parcours terminé</p><h1>Ottimo lavoro!</h1><p>Vous avez parcouru cette leçon. Vous pouvez maintenant relire le cours sans refaire le guide.</p>
       <div className="lesson-player-completion-actions">
@@ -1069,7 +1345,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({ lesson, progress, av
       </main>
       <footer className="lesson-player-actionbar">
         <div className="lesson-player-actionbar-inner">
-          <span>{screen.kind === 'step' ? `Question ${screen.stepIndex} sur ${screen.total}` : screen.kind === 'done' ? 'Fin de la leçon' : screen.kind === 'part' ? `Partie ${screen.index} sur ${screen.total}` : 'Prenez le temps d’observer'}</span>
+          <span>{activeListeningGroup ? `Écoute groupée · ${activeListeningGroup.steps.length} questions` : screen.kind === 'step' ? `Question ${screen.stepIndex} sur ${screen.total}` : screen.kind === 'done' ? 'Fin de la leçon' : screen.kind === 'part' ? `Partie ${screen.index} sur ${screen.total}` : 'Prenez le temps d’observer'}</span>
           <button type="button" onClick={handlePrimaryAction} className="lesson-player-primary"><span>{primaryLabel}</span><ChevronRight size={19} /></button>
         </div>
       </footer>

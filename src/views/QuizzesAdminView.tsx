@@ -54,6 +54,19 @@ import { VerbesTrousEditor } from '../components/verbesTrous/VerbesTrousEditor';
 import { MotsTrousEditor } from '../components/motsTrous/MotsTrousEditor';
 import { validateMotsTrousDefinition } from '../utils/motsTrous';
 import { downloadQuizWorkbookPdf } from '../utils/quizWorkbookPdf';
+import { QuizAudioTracksManager, QuestionAudioSelector } from '../components/audio/QuizAudioTracksManager';
+import {
+  ListeningAudioTrack,
+  applyTrackMetadataToQuestions,
+  computeEffectiveAssessmentTotalSeconds,
+  detachTrackFromQuestions,
+  extractAudioTracksFromQuestions,
+  getQuizAudioSummary,
+  isSafeAudioUrl,
+  normalizeAudioTimeLimitSeconds,
+  normalizeMaxPlays,
+  resolveQuestionsWithAudioTracks
+} from '../utils/audioMedia';
 import {
   LearningCard,
   LearningCardFooter,
@@ -89,6 +102,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
   const [quizStatusFilter, setQuizStatusFilter] = useState<'all' | Quiz['status']>('all');
   const [quizVisibilityFilter, setQuizVisibilityFilter] = useState<'all' | 'public' | 'private'>('all');
   const [quizCategoryFilter, setQuizCategoryFilter] = useState<'all' | QuizCategory>('all');
+  const [quizLevelFilter, setQuizLevelFilter] = useState<'all' | 'none' | CEFRLevel>('all');
   const [isAdvancedFilterOpen, setIsAdvancedFilterOpen] = useState(false);
   const [createdAfter, setCreatedAfter] = useState('');
   const [createdBefore, setCreatedBefore] = useState('');
@@ -131,6 +145,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
   const [selectedQuizClassIds, setSelectedQuizClassIds] = useState<string[]>(classes[0] ? [classes[0].id] : []);
   const [quizDuration, setQuizDuration] = useState(10);
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
+  const [quizAudioTracks, setQuizAudioTracks] = useState<ListeningAudioTrack[]>([]);
 
   // JSON Export / Import in Quiz Editor modal
   const [isEditorExportOpen, setIsEditorExportOpen] = useState(false);
@@ -385,7 +400,13 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
       error_category_map: q.error_category_map && typeof q.error_category_map === 'object' && !Array.isArray(q.error_category_map)
         ? Object.fromEntries(Object.entries(q.error_category_map).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
         : undefined,
-      time_limit_seconds: Number(q.time_limit_seconds) || (type === 'text' || type === 'verbes_trous' || type === 'mots_trous' ? DEFAULT_TEXT_TIME_SECONDS : DEFAULT_QCM_TIME_SECONDS)
+      time_limit_seconds: Number(q.time_limit_seconds) || (type === 'text' || type === 'verbes_trous' || type === 'mots_trous' ? DEFAULT_TEXT_TIME_SECONDS : DEFAULT_QCM_TIME_SECONDS),
+      audio_track_id: typeof q.audio_track_id === 'string' && q.audio_track_id.trim() ? q.audio_track_id.trim() : undefined,
+      audio_url: typeof q.audio_url === 'string' && isSafeAudioUrl(q.audio_url) ? q.audio_url.trim() : undefined,
+      audio_title: typeof q.audio_title === 'string' && q.audio_title.trim() ? q.audio_title.trim() : undefined,
+      audio_filename: typeof q.audio_filename === 'string' && q.audio_filename.trim() ? q.audio_filename.trim() : undefined,
+      audio_max_plays: q.audio_max_plays != null ? normalizeMaxPlays(q.audio_max_plays) : undefined,
+      audio_time_limit_seconds: q.audio_time_limit_seconds != null ? normalizeAudioTimeLimitSeconds(q.audio_time_limit_seconds) : undefined
     };
   };
 
@@ -420,8 +441,13 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
       }
 
       if (Array.isArray(parsed.questions) && parsed.questions.length > 0) {
-        const importedQuestions: QuizQuestion[] = parsed.questions.map((q: any, i: number) => normalizeImportedQuestion(q, i));
+        const rawTracks: ListeningAudioTrack[] = Array.isArray(parsed.audio_tracks) ? parsed.audio_tracks : [];
+        const importedQuestions: QuizQuestion[] = resolveQuestionsWithAudioTracks(
+          parsed.questions.map((q: any, i: number) => normalizeImportedQuestion(q, i)),
+          rawTracks
+        );
         setQuestions(importedQuestions);
+        setQuizAudioTracks(extractAudioTracksFromQuestions(importedQuestions, rawTracks));
       }
 
       setIsEditorImportOpen(false);
@@ -494,7 +520,11 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
         throw new Error('Aucune classe disponible. Sélectionnez une classe avant de créer le quiz.');
       }
 
-      const importedQuestions: QuizQuestion[] = parsed.questions.map((q: any, i: number) => normalizeImportedQuestion(q, i));
+      const rawTracks: ListeningAudioTrack[] = Array.isArray(parsed.audio_tracks) ? parsed.audio_tracks : [];
+      const importedQuestions: QuizQuestion[] = resolveQuestionsWithAudioTracks(
+        parsed.questions.map((q: any, i: number) => normalizeImportedQuestion(q, i)),
+        rawTracks
+      );
       await dataService.createQuiz({
         title: parsed.title.trim(),
         description: typeof parsed.description === 'string' ? parsed.description : '',
@@ -611,6 +641,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
         time_limit_seconds: DEFAULT_QCM_TIME_SECONDS
       }
     ]);
+    setQuizAudioTracks([]);
     setIsEditorOpen(true);
   };
 
@@ -631,6 +662,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
       : [];
     setQuizDuration(Math.max(1, Math.ceil(getQuizTotalTimeSeconds({ ...quiz, questions: normalizedQuestions }) / 60)));
     setQuestions(normalizedQuestions);
+    setQuizAudioTracks(extractAudioTracksFromQuestions(normalizedQuestions, quiz.audio_tracks));
     setIsEditorOpen(true);
   };
 
@@ -643,6 +675,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
     setQuizStatusFilter('all');
     setQuizVisibilityFilter('all');
     setQuizCategoryFilter('all');
+    setQuizLevelFilter('all');
     setActiveTab('quizzes');
     setHighlightedQuizId(initialQuizId);
   }, [initialQuizId]);
@@ -656,7 +689,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
     return () => window.cancelAnimationFrame(frame);
   }, [highlightedQuizId]);
 
-  const handleAddQuestion = (type: 'qcm' | 'text' | 'reorder' | 'verbes_trous' | 'mots_trous') => {
+  const handleAddQuestion = (type: 'qcm' | 'text' | 'reorder' | 'verbes_trous' | 'mots_trous', linkedTrack?: ListeningAudioTrack) => {
     const newQ: QuizQuestion = {
       id: `q_${Date.now()}_${questions.length + 1}`,
       type,
@@ -668,7 +701,15 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
       correct_answer: '',
       points: type === 'verbes_trous' || type === 'mots_trous' ? 0 : 5,
       explanation: '',
-      time_limit_seconds: type === 'text' || type === 'verbes_trous' || type === 'mots_trous' ? DEFAULT_TEXT_TIME_SECONDS : DEFAULT_QCM_TIME_SECONDS
+      time_limit_seconds: type === 'text' || type === 'verbes_trous' || type === 'mots_trous' ? DEFAULT_TEXT_TIME_SECONDS : DEFAULT_QCM_TIME_SECONDS,
+      ...(linkedTrack ? {
+        audio_track_id: linkedTrack.id,
+        audio_url: linkedTrack.url,
+        audio_title: linkedTrack.title,
+        audio_filename: linkedTrack.filename,
+        audio_max_plays: linkedTrack.max_plays ?? null,
+        audio_time_limit_seconds: linkedTrack.time_limit_seconds ?? null
+      } : {})
     };
     setQuestions([...questions, newQ]);
   };
@@ -762,7 +803,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
     }
 
     const primaryClassId = selectedQuizClassIds[0] || selectedClassId || classes[0]?.id || '';
-    const normalizedQuestions = questions.map((question) => {
+    const normalizedQuestions = resolveQuestionsWithAudioTracks(questions, quizAudioTracks).map((question) => {
       let finalCorrectAnswer = question.correct_answer;
       let finalAnswers = question.answers;
       let finalBlankCount = question.blank_count;
@@ -799,7 +840,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
           level: quizLevel || null,
           class_id: primaryClassId,
           class_ids: selectedQuizClassIds,
-          duration_minutes: Math.max(1, Math.ceil(getQuizTotalTimeSeconds({ duration_minutes: quizDuration, questions: normalizedQuestions }) / 60)),
+          duration_minutes: Math.max(1, Math.ceil(computeEffectiveAssessmentTotalSeconds(normalizedQuestions, getQuestionTimeSeconds) / 60)),
           questions: normalizedQuestions,
           is_public: editingQuiz.is_public || false
         });
@@ -811,7 +852,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
           level: quizLevel || null,
           class_id: primaryClassId,
           class_ids: selectedQuizClassIds,
-          duration_minutes: Math.max(1, Math.ceil(getQuizTotalTimeSeconds({ duration_minutes: quizDuration, questions: normalizedQuestions }) / 60)),
+          duration_minutes: Math.max(1, Math.ceil(computeEffectiveAssessmentTotalSeconds(normalizedQuestions, getQuestionTimeSeconds) / 60)),
           questions: normalizedQuestions
         });
       }
@@ -997,6 +1038,8 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
     if (quizVisibilityFilter === 'public' && !quiz.is_public) return false;
     if (quizVisibilityFilter === 'private' && quiz.is_public) return false;
     if (quizCategoryFilter !== 'all' && (quiz.category || 'Autre') !== quizCategoryFilter) return false;
+    if (quizLevelFilter === 'none' && quiz.level) return false;
+    if (quizLevelFilter !== 'all' && quizLevelFilter !== 'none' && quiz.level !== quizLevelFilter) return false;
 
     const questionCount = quiz.questions?.length || 0;
     const submissionCount = submissionCountByQuiz.get(quiz.id) || 0;
@@ -1027,6 +1070,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
         quiz.title,
         quiz.description || '',
         quiz.category || 'Autre',
+        quiz.level || '',
         classNames,
         statusLabel,
         visibilityLabel,
@@ -1045,6 +1089,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
     setQuizStatusFilter('all');
     setQuizVisibilityFilter('all');
     setQuizCategoryFilter('all');
+    setQuizLevelFilter('all');
     setCreatedAfter('');
     setCreatedBefore('');
     setMinQuestionCount('');
@@ -1213,8 +1258,8 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
 
       {/* Recherche multicritère et filtres des quiz */}
       <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
-          <label className="relative block md:col-span-1">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-5 lg:items-end">
+          <label className="relative block md:col-span-2 lg:col-span-1">
             <span className="sr-only">Rechercher un quiz</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -1261,10 +1306,23 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
               {QUIZ_CATEGORIES.map(category => <option key={category} value={category}>{category}</option>)}
             </select>
           </label>
+          <label className="block">
+            <span className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-500">Niveau CECRL</span>
+            <select
+              aria-label="Filtrer par niveau CECRL"
+              value={quizLevelFilter}
+              onChange={event => setQuizLevelFilter(event.target.value as 'all' | 'none' | CEFRLevel)}
+              className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-amber-500"
+            >
+              <option value="all">Tous les niveaux</option>
+              {CEFR_LEVELS.map(level => <option key={level} value={level}>{level}</option>)}
+              <option value="none">Non défini</option>
+            </select>
+          </label>
         </div>
 
         <p className="text-[11px] text-slate-400">
-          La recherche parcourt les titres, descriptions, classes, questions, catégories, statuts et accès publics ou privés.
+          La recherche parcourt les titres, descriptions, classes, questions, catégories, niveaux CECRL, statuts et accès publics ou privés.
         </p>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
@@ -1422,7 +1480,15 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
                         {
                           label: 'Questions',
                           value: `${quiz.questions?.length || 0}`,
-                          hint: `Barème ${quiz.total_points || 20} pts`
+                          hint: (() => {
+                            const audioSummary = getQuizAudioSummary(quiz.questions || []);
+                            if (audioSummary.linkedQuestions > 0) {
+                              return audioSummary.hasPlaceholder
+                                ? `Audio ${audioSummary.linkedQuestions}/${audioSummary.totalQuestions} · URL démo`
+                                : `Audio ${audioSummary.linkedQuestions}/${audioSummary.totalQuestions} · ${audioSummary.trackCount} piste${audioSummary.trackCount > 1 ? 's' : ''}`;
+                            }
+                            return `Barème ${quiz.total_points || 20} pts`;
+                          })()
                         },
                         {
                           label: 'Durée totale',
@@ -2191,10 +2257,10 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
                       <p className="mt-0.5 text-[11px] text-slate-600">Somme des temps individuels des questions; modifiez chaque valeur directement dans sa question.</p>
                     </div>
                     <span className="rounded-lg bg-white px-3 py-1.5 font-mono text-sm font-extrabold text-[#072a3f] shadow-xs">
-                      {formatQuizDuration(questions.reduce((sum, question) => sum + getQuestionTimeSeconds(question), 0))}
+                      {formatQuizDuration(computeEffectiveAssessmentTotalSeconds(questions, getQuestionTimeSeconds))}
                     </span>
                   </div>
-                  <p className="mt-2 text-[10px] font-medium text-slate-500">Valeurs initiales : {DEFAULT_QCM_TIME_SECONDS} s par QCM et {DEFAULT_TEXT_TIME_SECONDS} s par réponse saisie.</p>
+                  <p className="mt-2 text-[10px] font-medium text-slate-500">Valeurs initiales : {DEFAULT_QCM_TIME_SECONDS} s par QCM et {DEFAULT_TEXT_TIME_SECONDS} s par réponse saisie. Les groupes audio avec chronomètre commun remplacent la somme de leurs questions.</p>
                 </div>
 
                 <div className="sm:col-span-2 space-y-1">
@@ -2207,6 +2273,46 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
                     className="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-xs text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-amber-500"
                   />
                 </div>
+              </div>
+
+              {/* Pistes audio MP3 (écoute) */}
+              <div className="pt-4 border-t border-slate-200 space-y-2.5">
+                {editingQuiz?.status === 'launched' && (
+                  <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-900">
+                    Ce quiz est déjà lancé : si vous ajoutez ou remplacez un fichier MP3, enregistrez puis cliquez sur <strong>Clôturer</strong> puis <strong>Relancer</strong> afin que les élèves reçoivent la nouvelle version audio (la copie de lancement déjà active est figée pour la correction).
+                  </div>
+                )}
+                <QuizAudioTracksManager
+                  scope="quizzes"
+                  tracks={quizAudioTracks}
+                  questions={questions}
+                  onAddOrUpdateTrack={(track) => {
+                    setQuizAudioTracks((prev) => {
+                      const exists = prev.some((item) => item.id === track.id);
+                      return exists ? prev.map((item) => (item.id === track.id ? track : item)) : [...prev, track];
+                    });
+                    setQuestions((prev) => applyTrackMetadataToQuestions(prev, track));
+                  }}
+                  onRemoveTrack={(track) => {
+                    setQuizAudioTracks((prev) => prev.filter((item) => item.id !== track.id));
+                    setQuestions((prev) => detachTrackFromQuestions(prev, track.id, track.url));
+                  }}
+                  onAddQuestionForTrack={(track) => handleAddQuestion('qcm', track)}
+                  onAssignUnlinkedQuestions={(track) => {
+                    setQuestions((prev) => prev.map((q) => {
+                      if (q.audio_url && isSafeAudioUrl(q.audio_url)) return q;
+                      return {
+                        ...q,
+                        audio_track_id: track.id,
+                        audio_url: track.url.trim(),
+                        audio_title: track.title.trim() || 'Extrait audio',
+                        ...(track.filename ? { audio_filename: track.filename } : {}),
+                        audio_max_plays: track.max_plays ?? null,
+                        audio_time_limit_seconds: track.time_limit_seconds ?? null
+                      };
+                    }));
+                  }}
+                />
               </div>
 
               {/* Questions Section */}
@@ -2312,6 +2418,37 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
                         </button>
                       </div>
                     </div>
+
+                    {/* Association audio (écoute) */}
+                    <QuestionAudioSelector
+                      tracks={quizAudioTracks}
+                      selectedTrackId={q.audio_track_id}
+                      selectedAudioUrl={q.audio_url}
+                      onSelectTrack={(track) => {
+                        const updated = [...questions];
+                        if (!track) {
+                          const cleared = { ...updated[idx] };
+                          delete cleared.audio_track_id;
+                          delete cleared.audio_url;
+                          delete cleared.audio_title;
+                          delete cleared.audio_filename;
+                          delete cleared.audio_max_plays;
+                          delete cleared.audio_time_limit_seconds;
+                          updated[idx] = cleared;
+                        } else {
+                          updated[idx] = {
+                            ...updated[idx],
+                            audio_track_id: track.id,
+                            audio_url: track.url,
+                            audio_title: track.title,
+                            audio_filename: track.filename,
+                            audio_max_plays: track.max_plays ?? null,
+                            audio_time_limit_seconds: track.time_limit_seconds ?? null
+                          };
+                        }
+                        setQuestions(updated);
+                      }}
+                    />
 
                     {/* Question Statement */}
                     <div>

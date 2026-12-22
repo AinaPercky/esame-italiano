@@ -34,7 +34,7 @@ export function buildScreens(lesson: Lesson): LessonScreen[] {
   });
 
   const isIntroBlock = (block: LessonBlock, index: number): boolean => {
-    if (block.type === 'dialogue') return true;
+    if (block.type === 'dialogue' || block.type === 'listening') return true;
     if (block.type === 'discovery' || CALLOUT_TYPES.has(block.type)) return false;
     if (block.id && discoverySourceIds.has(block.id)) return true;
     if (!hasDialogueBlock && block.type === 'example_list' && firstDiscoveryIndex !== -1 && index < firstDiscoveryIndex) {

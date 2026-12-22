@@ -15,6 +15,13 @@ import type {
 } from '../types';
 import { getQuestionTimeSeconds } from '../utils/quizTiming';
 import { validateMotsTrousDefinition } from '../utils/motsTrous';
+import {
+  ListeningAudioTrack,
+  isSafeAudioUrl,
+  normalizeAudioTimeLimitSeconds,
+  normalizeMaxPlays,
+  resolveQuestionsWithAudioTracks
+} from '../utils/audioMedia';
 
 const SCHEMA = 'perckylingua.exercise';
 const SCHEMA_VERSION = 1;
@@ -42,6 +49,17 @@ function normalizeQuestions(questions: QuizQuestion[], requireTimers = true): Qu
     if (!['qcm', 'text', 'reorder', 'verbes_trous', 'mots_trous'].includes(question.type)) {
       throw new Error('Le type de question de la question ' + (index + 1) + ' n’est pas compatible.');
     }
+    if (question.audio_url && !isSafeAudioUrl(question.audio_url)) {
+      throw new Error('La question ' + (index + 1) + ' contient une URL audio invalide (HTTP ou HTTPS requis).');
+    }
+    const audioFields = question.audio_url ? {
+      ...(question.audio_track_id ? { audio_track_id: String(question.audio_track_id).trim() } : {}),
+      audio_url: String(question.audio_url).trim(),
+      ...(question.audio_title ? { audio_title: String(question.audio_title).trim() } : {}),
+      ...(question.audio_filename ? { audio_filename: String(question.audio_filename).trim() } : {}),
+      audio_max_plays: normalizeMaxPlays(question.audio_max_plays),
+      audio_time_limit_seconds: normalizeAudioTimeLimitSeconds(question.audio_time_limit_seconds)
+    } : {};
     if (question.type === 'mots_trous') {
       const rawAny = question as any;
       const source: {
@@ -72,6 +90,7 @@ function normalizeQuestions(questions: QuizQuestion[], requireTimers = true): Qu
       }));
       return {
         ...question,
+        ...audioFields,
         id,
         points: Number(question.points) > 0 ? Number(question.points) : normalizedPhrases.length * pointsPerPhrase,
         mots_trous: {
@@ -87,6 +106,7 @@ function normalizeQuestions(questions: QuizQuestion[], requireTimers = true): Qu
     if (question.type === 'qcm') {
       return {
         ...question,
+        ...audioFields,
         id,
         options: Array.isArray(question.options) ? question.options.map(opt => String(opt ?? '')) : question.options,
         correct_answer: question.correct_answer != null ? String(question.correct_answer) : '',
@@ -96,12 +116,13 @@ function normalizeQuestions(questions: QuizQuestion[], requireTimers = true): Qu
     if (question.type === 'text') {
       return {
         ...question,
+        ...audioFields,
         id,
         correct_answer: question.correct_answer != null ? String(question.correct_answer) : '',
         time_limit_seconds: seconds
       };
     }
-    return { ...question, id, time_limit_seconds: seconds };
+    return { ...question, ...audioFields, id, time_limit_seconds: seconds };
   });
 }
 
@@ -135,7 +156,8 @@ export function parseExerciseJson(raw: string): ReturnType<typeof createExercise
   }
   const title = String(parsed.metadata.title || '').trim();
   if (!title) throw new Error('Le titre est obligatoire.');
-  const questions = normalizeQuestions(parsed.questions);
+  const rawTracks: ListeningAudioTrack[] = Array.isArray(parsed.audio_tracks) ? parsed.audio_tracks : [];
+  const questions = normalizeQuestions(resolveQuestionsWithAudioTracks(parsed.questions, rawTracks));
   return {
     schema: SCHEMA,
     schema_version: SCHEMA_VERSION,

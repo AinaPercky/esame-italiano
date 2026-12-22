@@ -20,6 +20,7 @@ import { normalizeFirstName, normalizeLastName } from '../utils/personName';
 import { formatCorrectReorderAnswer, formatReorderAnswer } from '../utils/quizReorder';
 import { isQuestionAnswerCorrect, formatTextAnswerForDisplay, formatCorrectTextAnswerForDisplay, calculateQuestionPointsEarned, getQuestionExpectedAnswers } from '../utils/quizAnswerMatcher';
 import { getQuestionTimeSeconds } from '../utils/quizTiming';
+import { computeEffectiveAssessmentTotalSeconds } from '../utils/audioMedia';
 import { parseVerbesTrousAnswers } from '../utils/verbesTrous';
 import { formatCorrectMotsTrousForDisplay, formatMotsTrousAnswerForDisplay } from '../utils/motsTrous';
 import { canSubmitQuizAttempt } from '../utils/quizRetryAvailability';
@@ -1352,7 +1353,7 @@ export const dataService = {
         time_limit_seconds: getQuestionTimeSeconds(question)
       };
     });
-    const totalTimeSeconds = normalizedQuestions.reduce((total, question) => total + getQuestionTimeSeconds(question), 0);
+    const totalTimeSeconds = computeEffectiveAssessmentTotalSeconds(normalizedQuestions, getQuestionTimeSeconds);
     const totalPoints = normalizedQuestions.reduce((acc, curr) => acc + (Number(curr.points) || 0), 0) || 20;
     const cls = state.classes.find(c => c.id === data.class_id);
 
@@ -1431,7 +1432,9 @@ export const dataService = {
         time_limit_seconds: getQuestionTimeSeconds(question)
       };
     });
-    const totalTimeSeconds = normalizedQuestions?.reduce((total, question) => total + getQuestionTimeSeconds(question), 0) || 0;
+    const totalTimeSeconds = normalizedQuestions
+      ? computeEffectiveAssessmentTotalSeconds(normalizedQuestions, getQuestionTimeSeconds)
+      : 0;
     const totalPoints = normalizedQuestions
       ? normalizedQuestions.reduce((acc, curr) => acc + (Number(curr.points) || 0), 0)
       : state.quizzes[idx].total_points;

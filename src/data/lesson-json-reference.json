@@ -52,7 +52,8 @@
     ],
     "hints": "Chaque étape peut contenir au maximum 3 hints.",
     "inline_markup": "Dans les phrases italiennes, ==mot== et ++mot++ peuvent servir à repérer des mots pendant la découverte.",
-    "mots_trous": "Pour une question à trous, utiliser kind: mots_trous et data.mots_trous avec titre?, consigne?, banque[] et phrases[]. Chaque phrase contient id, debut, fin et mot (réponse attendue). Le rendu, le glisser-déposer, la correction et la progression sont gérés nativement par MotsTrousQuestion."
+    "mots_trous": "Pour une question à trous, utiliser kind: mots_trous et data.mots_trous avec titre?, consigne?, reutiliser_banque? (booléen), banque[] et phrases[]. Chaque phrase contient id, debut, fin et mot (réponse attendue). Dans les leçons, les banques réutilisables (ex. ['ne', 'ci'] pour 5 phrases ou réponses répétées) et les banques avec doublons (ex. ['ne', 'ne', 'ci', 'ci', 'ci']) sont gérées automatiquement. Le rendu, le glisser-déposer, la correction et la progression sont gérés nativement par MotsTrousQuestion.",
+    "listening": "Bloc d'écoute audio MP3 : utiliser type: listening avec content: { title?, description?, audio_url, audio_filename?, max_plays?, transcript? } (URL HTTP/HTTPS ou fichier MP3 téléversé via l'éditeur). Une étape discovery peut aussi inclure data.audio_url, data.audio_title?, data.audio_max_plays?."
   },
   "lesson": {
     "slug": "exemple-lecon-a2",

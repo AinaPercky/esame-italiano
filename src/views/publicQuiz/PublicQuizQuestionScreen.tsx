@@ -15,6 +15,8 @@ import {
   AssessmentQuestionHeader,
   AssessmentShell
 } from '../../components/AssessmentRunner';
+import { AudioPlayer } from '../../components/audio/AudioPlayer';
+import { getAudioTrackFromQuestion } from '../../utils/audioMedia';
 
 interface PublicQuizQuestionScreenProps {
   question: QuizQuestion;
@@ -204,6 +206,22 @@ export const PublicQuizQuestionScreen: React.FC<PublicQuizQuestionScreenProps> =
         points={question.points}
         prompt={clozeInfo?.hasBlanks ? clozeInfo.prompt : question.question}
       />
+
+      {(() => {
+        const audio = getAudioTrackFromQuestion(question);
+        if (!audio) return null;
+        return (
+          <AudioPlayer
+            key={audio.url}
+            src={audio.url}
+            title={audio.title}
+            filename={audio.filename}
+            maxPlays={audio.max_plays}
+            playCountKey={`public-quiz-audio:${quizTitle}:${audio.id}`}
+            className="mb-4"
+          />
+        );
+      })()}
 
       {question.type === 'qcm' ? (
         <AssessmentQcmOptions

@@ -46,7 +46,7 @@ import {
   setTimerBeepEnabled,
   useAssessmentTimerBeeper
 } from '../utils/timerAudio';
-import { shuffleArray, shuffleQuizQuestions } from '../utils/quizQuestionOrder';
+import { shuffleArray } from '../utils/quizQuestionOrder';
 import { CORRECTION_DISPLAY_SECONDS, formatQuizDuration, getQuestionTimeSeconds, getQuizTotalTimeSeconds } from '../utils/quizTiming';
 import { formatCorrectReorderAnswer, formatReorderAnswer } from '../utils/quizReorder';
 import {
@@ -80,6 +80,22 @@ import {
   AssessmentQuestionHeader,
   AssessmentShell
 } from '../components/AssessmentRunner';
+import { AudioPlayer } from '../components/audio/AudioPlayer';
+import {
+  GroupedListeningPanel,
+  GroupedQcmOptions,
+  GroupedQuestionCard
+} from '../components/audio/GroupedListeningPanel';
+import {
+  computeEffectiveAssessmentTotalSeconds,
+  computeRecommendedAudioGroupSeconds,
+  getAudioGroupTotalSeconds,
+  getAudioTrackFromQuestion,
+  getContiguousAudioGroup,
+  mergeMissingAudioMetadata,
+  resolveQuestionsWithAudioTracks,
+  shuffleQuestionsPreservingAudioGroups
+} from '../utils/audioMedia';
 import { LessonsStudentView } from './LessonsStudentView';
 import { StudentWrittenExamsView } from './StudentWrittenExamsView';
 import { ExercisesStudentView } from './ExercisesStudentView';
@@ -264,6 +280,8 @@ export const StudentSpaceView: React.FC<StudentSpaceViewProps> = ({
   const [isRetryAttempt, setIsRetryAttempt] = useState(false);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState<number>(0);
   const [questionSecondsRemaining, setQuestionSecondsRemaining] = useState<number>(0);
+  const [audioGroupMaxOverrides, setAudioGroupMaxOverrides] = useState<Record<string, number>>({});
+  const extendedAudioKeysRef = useRef<Set<string>>(new Set());
   const [quizAnswers, setQuizAnswers] = useState<Record<string, string>>({});
   const quizAnswersRef = useRef<Record<string, string>>({});
   const quizDraftQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -645,14 +663,54 @@ export const StudentSpaceView: React.FC<StudentSpaceViewProps> = ({
     return () => clearInterval(timer);
   }, [activeQuiz, quizSecondsRemaining, incorrectFeedback?.isOpen, isPracticeMode]);
 
+  const activeAudioGroup = activeQuiz
+    ? getContiguousAudioGroup(activeQuiz.questions || [], currentQuestionIndex)
+    : null;
+  const activeAudioTimerKey = activeAudioGroup ? `group:${activeAudioGroup.key}` : `single:${currentQuestionIndex}`;
   const activeQuestionMaxSeconds = activeQuiz
-    ? getQuestionTimeSeconds(activeQuiz.questions[currentQuestionIndex])
+    ? (audioGroupMaxOverrides[activeAudioTimerKey] ?? (activeAudioGroup
+        ? getAudioGroupTotalSeconds(activeAudioGroup.items, activeAudioGroup.track.time_limit_seconds, getQuestionTimeSeconds)
+        : getQuestionTimeSeconds(activeQuiz.questions[currentQuestionIndex])))
     : 30;
+
+  const handleAudioDurationLoaded = React.useCallback((durationSeconds: number) => {
+    if (!activeQuiz || !Number.isFinite(durationSeconds) || durationSeconds <= 0) return;
+    const questions = activeQuiz.questions || [];
+    const safeIdx = Math.min(Math.max(0, currentQuestionIndex), Math.max(0, questions.length - 1));
+    const group = getContiguousAudioGroup(questions, safeIdx);
+    const key = group ? `group:${group.key}` : `single:${safeIdx}`;
+    if (extendedAudioKeysRef.current.has(key)) return;
+
+    const currentQ = questions[safeIdx];
+    const explicitLimit = group ? group.track.time_limit_seconds : currentQ?.audio_time_limit_seconds;
+    if (explicitLimit != null && explicitLimit >= Math.ceil(durationSeconds)) {
+      extendedAudioKeysRef.current.add(key);
+      return;
+    }
+
+    const baseSeconds = group
+      ? getAudioGroupTotalSeconds(group.items, group.track.time_limit_seconds, getQuestionTimeSeconds)
+      : (currentQ ? getQuestionTimeSeconds(currentQ) : 0);
+    const qCount = group ? group.items.length : 1;
+    const maxPlays = group ? group.track.max_plays : currentQ?.audio_max_plays;
+    const recommended = computeRecommendedAudioGroupSeconds(durationSeconds, qCount, maxPlays);
+    extendedAudioKeysRef.current.add(key);
+    if (!recommended || recommended <= baseSeconds) return;
+
+    const delta = recommended - baseSeconds;
+    setAudioGroupMaxOverrides((prev) => ({ ...prev, [key]: recommended }));
+    setQuestionSecondsRemaining((prev) => prev + delta);
+    setQuizSecondsRemaining((prev) => prev + delta);
+  }, [activeQuiz, currentQuestionIndex]);
 
   useAssessmentTimerBeeper({
     active: Boolean(activeQuiz),
     paused: Boolean(incorrectFeedback?.isOpen),
-    questionKey: activeQuiz ? `${activeQuiz.id}:${currentQuestionIndex}` : '',
+    questionKey: activeQuiz
+      ? activeAudioGroup
+        ? `${activeQuiz.id}:audio-group:${activeAudioGroup.key}`
+        : `${activeQuiz.id}:${currentQuestionIndex}`
+      : '',
     questionTotalSeconds: activeQuestionMaxSeconds,
     questionSecondsRemaining: activeQuiz ? questionSecondsRemaining : null,
     totalSecondsRemaining: activeQuiz ? quizSecondsRemaining : null,
@@ -748,14 +806,21 @@ export const StudentSpaceView: React.FC<StudentSpaceViewProps> = ({
     setIncompletePhraseConfirmation(null);
     setIncorrectFeedback(null);
     setCurrentQuestionIndex(0);
+    extendedAudioKeysRef.current = new Set();
+    setAudioGroupMaxOverrides({});
+    const resolvedQuestions = resolveQuestionsWithAudioTracks(quiz.questions || [], quiz.audio_tracks);
     const randomizedQuiz = {
       ...quiz,
-      questions: shuffleQuizQuestions(quiz.questions || []).map((question) => question.type === 'reorder'
+      questions: shuffleQuestionsPreservingAudioGroups(resolvedQuestions, shuffleArray).map((question) => question.type === 'reorder'
         ? { ...question, items: shuffleArray(question.items || []) }
         : question)
     };
-    const totalSecs = getQuizTotalTimeSeconds(randomizedQuiz);
-    const firstQuestionSeconds = getQuestionTimeSeconds(randomizedQuiz.questions[0]);
+    const effectiveTotal = computeEffectiveAssessmentTotalSeconds(randomizedQuiz.questions, getQuestionTimeSeconds);
+    const totalSecs = effectiveTotal > 0 ? effectiveTotal : getQuizTotalTimeSeconds(randomizedQuiz);
+    const firstGroup = getContiguousAudioGroup(randomizedQuiz.questions, 0);
+    const firstQuestionSeconds = firstGroup
+      ? getAudioGroupTotalSeconds(firstGroup.items, firstGroup.track.time_limit_seconds, getQuestionTimeSeconds)
+      : getQuestionTimeSeconds(randomizedQuiz.questions[0]);
     setActiveQuiz(randomizedQuiz);
     setQuizSecondsRemaining(totalSecs);
     setQuestionSecondsRemaining(firstQuestionSeconds);
@@ -780,9 +845,13 @@ export const StudentSpaceView: React.FC<StudentSpaceViewProps> = ({
         }
         setPresenceStartError(null);
         setPresenceInitialization(null);
-        const launchQuiz = active.launch.questions_snapshot?.length
+        const baseLaunchQuiz = active.launch.questions_snapshot?.length
           ? { ...quiz, questions: active.launch.questions_snapshot }
           : quiz;
+        const launchQuiz = {
+          ...baseLaunchQuiz,
+          questions: mergeMissingAudioMetadata(baseLaunchQuiz.questions || [], quiz.questions || [])
+        };
         startQuizSession(launchQuiz, false, presenceInitialization.retryAuthorized === true, launchId);
       } catch (error) {
         setPresenceInitialization(null);
@@ -894,6 +963,8 @@ export const StudentSpaceView: React.FC<StudentSpaceViewProps> = ({
     setActiveQuizLaunchId(null);
     setIsPracticeMode(false);
     setCurrentQuestionIndex(0);
+    extendedAudioKeysRef.current = new Set();
+    setAudioGroupMaxOverrides({});
     quizAnswersRef.current = {};
     setQuizAnswers({});
     setQuestionSecondsRemaining(0);
@@ -904,11 +975,13 @@ export const StudentSpaceView: React.FC<StudentSpaceViewProps> = ({
     quizSubmissionLockRef.current = false;
   };
 
-  // Passage à la question suivante ou soumission finale
+  // Passage à la question suivante (ou au groupe audio suivant) ou soumission finale
   const advanceToNextQuestion = (updatedAnswers: Record<string, string>) => {
     if (!activeQuiz) return;
     const questions = activeQuiz.questions || [];
-    if (currentQuestionIndex >= questions.length - 1) {
+    const currentGroup = getContiguousAudioGroup(questions, currentQuestionIndex);
+    const jumpFromIndex = currentGroup ? currentGroup.endIndex : currentQuestionIndex;
+    if (jumpFromIndex >= questions.length - 1) {
       if (isPracticeMode) {
         finishTutorialQuiz(updatedAnswers);
       } else {
@@ -916,9 +989,14 @@ export const StudentSpaceView: React.FC<StudentSpaceViewProps> = ({
       }
       return;
     }
-    const nextIndex = Math.min(currentQuestionIndex + 1, questions.length - 1);
+    const nextIndex = Math.min(jumpFromIndex + 1, questions.length - 1);
+    const nextGroup = getContiguousAudioGroup(questions, nextIndex);
     setCurrentQuestionIndex(nextIndex);
-    setQuestionSecondsRemaining(getQuestionTimeSeconds(questions[nextIndex]));
+    setQuestionSecondsRemaining(
+      nextGroup
+        ? getAudioGroupTotalSeconds(nextGroup.items, nextGroup.track.time_limit_seconds, getQuestionTimeSeconds)
+        : getQuestionTimeSeconds(questions[nextIndex])
+    );
   };
 
   const handleCloseCorrection = () => {
@@ -935,7 +1013,76 @@ export const StudentSpaceView: React.FC<StudentSpaceViewProps> = ({
     isTimeout: boolean = false
   ) => {
     if (!activeQuiz) return;
-    const currentQ = activeQuiz.questions[currentQuestionIndex];
+    const questions = activeQuiz.questions || [];
+    const group = getContiguousAudioGroup(questions, currentQuestionIndex);
+
+    // Validation groupée lorsque plusieurs questions consécutives partagent le même fichier audio
+    if (group && group.items.length >= 2) {
+      let totalAwarded = 0;
+      let totalMax = 0;
+      const summaryLines: string[] = [];
+      const expectedLines: string[] = [];
+      let allCorrect = true;
+
+      if (isPracticeMode) {
+        for (let i = 0; i < group.items.length; i++) {
+          const item = group.items[i];
+          const ans = updatedAnswers[item.id] || '';
+          const local = calculateQuestionPointsEarned(item, ans);
+          totalAwarded += local.awardedPoints;
+          totalMax += local.maxPoints;
+          if (!local.isFullyCorrect) {
+            allCorrect = false;
+            summaryLines.push(`Q${group.startIndex + i + 1} : ${ans || '(vide)'}`);
+            expectedLines.push(`Q${group.startIndex + i + 1} : ${item.correct_answer || ''}`);
+          }
+        }
+      } else {
+        try {
+          for (let i = 0; i < group.items.length; i++) {
+            const item = group.items[i];
+            const ans = updatedAnswers[item.id] || '';
+            const feedback = activeQuiz.is_public && activeQuiz.public_id
+              ? (await supabaseService.evaluatePublicQuizAnswers(activeQuiz.public_id, { [item.id]: ans })).feedback[item.id]
+              : activeQuizLaunchId
+                ? await supabaseService.evaluateQuizLaunchQuestion(activeQuizLaunchId, item.id, ans)
+                : await supabaseService.evaluateQuizQuestion(activeQuiz.id, item.id, ans);
+            if (!feedback) throw new Error('Le serveur n’a retourné aucune correction pour cette question.');
+            totalAwarded += feedback.points;
+            totalMax += feedback.maxPoints;
+            if (!feedback.correct) {
+              allCorrect = false;
+              summaryLines.push(`Q${group.startIndex + i + 1} : ${ans || '(vide)'}`);
+              expectedLines.push(`Q${group.startIndex + i + 1} : ${feedback.expected || ''}`);
+            }
+          }
+        } catch (error) {
+          setQuizSubmissionError(error instanceof Error ? error.message : 'La correction de ce groupe audio est indisponible. Réessayez.');
+          return;
+        }
+      }
+
+      if (allCorrect) {
+        advanceToNextQuestion(updatedAnswers);
+        return;
+      }
+
+      setIncorrectFeedback({
+        isOpen: true,
+        questionNumber: group.startIndex + 1,
+        questionText: `Bilan du groupe d’écoute « ${group.track.title} » (${group.items.length} questions)`,
+        studentAnswer: summaryLines.join(' · '),
+        correctAnswer: expectedLines.join(' · '),
+        countdown: CORRECTION_DISPLAY_SECONDS,
+        pendingNextAnswers: updatedAnswers,
+        isTimeout,
+        points: totalAwarded,
+        maxPoints: totalMax
+      });
+      return;
+    }
+
+    const currentQ = questions[currentQuestionIndex];
     if (!currentQ) return;
     const studentAns = updatedAnswers[currentQ.id] || '';
 
@@ -1627,7 +1774,8 @@ export const StudentSpaceView: React.FC<StudentSpaceViewProps> = ({
                     const isMissed = sub?.status === 'missed';
                     const hasRetryAuthorization = retryAuthorizedQuizIds.has(quiz.id);
                     const isLive = canStudentStartQuiz(quiz.status, hasSubmission, hasRetryAuthorization);
-                    const durationText = formatQuizDuration(getQuizTotalTimeSeconds(quiz));
+                    const effectiveCardTotal = computeEffectiveAssessmentTotalSeconds(quiz.questions || [], getQuestionTimeSeconds);
+                    const durationText = formatQuizDuration(effectiveCardTotal > 0 ? effectiveCardTotal : getQuizTotalTimeSeconds(quiz));
 
                     const statusBadge = isLive ? (
                       <StatusBadge
@@ -1768,10 +1916,17 @@ export const StudentSpaceView: React.FC<StudentSpaceViewProps> = ({
           const totalQuestions = questions.length;
           const safeIndex = Math.min(Math.max(0, currentQuestionIndex), Math.max(0, totalQuestions - 1));
           const currentQ = questions[safeIndex];
+          const currentGroup = getContiguousAudioGroup(questions, safeIndex);
+          const groupOverrideKey = currentGroup ? `group:${currentGroup.key}` : `single:${safeIndex}`;
+          const groupTotalSecs = currentGroup
+            ? (audioGroupMaxOverrides[groupOverrideKey] ?? getAudioGroupTotalSeconds(currentGroup.items, currentGroup.track.time_limit_seconds, getQuestionTimeSeconds))
+            : null;
           const currentAnswer = currentQ ? (quizAnswers[currentQ.id] || '') : '';
-          const maxQSecs = currentQ ? getQuestionTimeSeconds(currentQ) : 1;
+          const maxQSecs = currentGroup && groupTotalSecs !== null
+            ? groupTotalSecs
+            : (audioGroupMaxOverrides[groupOverrideKey] ?? (currentQ ? getQuestionTimeSeconds(currentQ) : 1));
           const clozeInfo = currentQ?.type === 'text' ? parseQuestionClozePrompt(currentQ.question) : null;
-          const isLastQuestion = safeIndex + 1 === totalQuestions;
+          const isLastQuestion = currentGroup ? currentGroup.endIndex + 1 >= totalQuestions : safeIndex + 1 === totalQuestions;
           const screenshotProtectionActive = !isPracticeMode && shouldMonitorScreenshot(antiCheatSettings);
           const integrityBanner = getAssessmentIntegrityBanner({
             mode: isPracticeMode ? 'practice_quiz' : 'official_quiz',
@@ -1848,7 +2003,13 @@ export const StudentSpaceView: React.FC<StudentSpaceViewProps> = ({
                     </>
                   ) : (
                     <>
-                      <span>{currentQ?.type === 'verbes_trous' || currentQ?.type === 'mots_trous' ? 'Corriger et continuer' : 'Valider et continuer'}</span>
+                      <span>
+                        {currentGroup
+                          ? 'Valider ce groupe et continuer'
+                          : currentQ?.type === 'verbes_trous' || currentQ?.type === 'mots_trous'
+                            ? 'Corriger et continuer'
+                            : 'Valider et continuer'}
+                      </span>
                       <ChevronRight className="h-4 w-4" />
                     </>
                   )}
@@ -1901,17 +2062,105 @@ export const StudentSpaceView: React.FC<StudentSpaceViewProps> = ({
                 </>
               }
             >
-              {currentQ ? (
-                <ActiveQuizQuestion
-                  key={`${activeQuiz.id}-${safeIndex}-${currentQ.id}`}
-                  question={currentQ}
-                  questionNumber={safeIndex + 1}
-                  answer={currentAnswer}
-                  prompt={clozeInfo?.hasBlanks ? clozeInfo.prompt : currentQ.question}
-                  customSentence={clozeInfo?.hasBlanks ? clozeInfo.sentence : undefined}
-                  onAnswerChange={updateQuizAnswer}
-                  onEnterPress={stableHandleAnswerAndNext}
-                />
+              {currentGroup ? (
+                <GroupedListeningPanel
+                  track={currentGroup.track}
+                  playCountKey={`quiz-audio:${activeQuiz.id}:${currentGroup.track.id}`}
+                  heading="Répondez aux questions de l’écoute"
+                  subtitle="Écoutez et réécoutez l’enregistrement puis répondez à toutes les questions avant la fin du chrono."
+                  totalQuestions={currentGroup.items.length}
+                  answeredCount={currentGroup.items.filter((item) => Boolean((quizAnswers[item.id] || '').trim())).length}
+                  answeredMap={currentGroup.items.map((item) => Boolean((quizAnswers[item.id] || '').trim()))}
+                  groupSecondsRemaining={questionSecondsRemaining}
+                  groupTotalSeconds={groupTotalSecs}
+                  onDurationLoaded={handleAudioDurationLoaded}
+                >
+                  {currentGroup.items.map((groupQ, gIdx) => {
+                    const gAnswer = quizAnswers[groupQ.id] || '';
+                    const gCloze = groupQ.type === 'text' ? parseQuestionClozePrompt(groupQ.question) : null;
+                    const isWide = groupQ.type === 'verbes_trous' || groupQ.type === 'mots_trous' || groupQ.type === 'reorder';
+                    return (
+                      <GroupedQuestionCard
+                        key={groupQ.id}
+                        number={currentGroup.startIndex + gIdx + 1}
+                        prompt={gCloze?.hasBlanks ? gCloze.prompt : groupQ.question}
+                        points={groupQ.points}
+                        answered={Boolean(gAnswer.trim())}
+                        fullWidth={isWide}
+                      >
+                        {groupQ.type === 'qcm' ? (
+                          <GroupedQcmOptions
+                            options={(groupQ.options || []).map((option) => ({ value: option, label: option }))}
+                            selectedValue={gAnswer}
+                            onSelect={(val) => updateQuizAnswer(groupQ.id, val)}
+                            disabled={questionSecondsRemaining <= 0 || isSubmitting}
+                          />
+                        ) : groupQ.type === 'reorder' ? (
+                          <QuizReorderList
+                            question={groupQ}
+                            answer={gAnswer}
+                            onChange={(val) => updateQuizAnswer(groupQ.id, val)}
+                            disabled={questionSecondsRemaining <= 0 || isSubmitting}
+                            theme="navy"
+                          />
+                        ) : groupQ.type === 'verbes_trous' && groupQ.verbes_trous ? (
+                          <VerbesTrousQuestion
+                            definition={groupQ.verbes_trous}
+                            answer={gAnswer}
+                            onChange={(val) => updateQuizAnswer(groupQ.id, val)}
+                            disabled={questionSecondsRemaining <= 0 || isSubmitting}
+                          />
+                        ) : groupQ.type === 'mots_trous' && groupQ.mots_trous ? (
+                          <MotsTrousQuestion
+                            definition={groupQ.mots_trous}
+                            answer={gAnswer}
+                            onChange={(val) => updateQuizAnswer(groupQ.id, val)}
+                            disabled={questionSecondsRemaining <= 0 || isSubmitting}
+                            mode="quiz"
+                          />
+                        ) : (
+                          <QuizClozeInput
+                            question={groupQ}
+                            customSentence={gCloze?.hasBlanks ? gCloze.sentence : undefined}
+                            answer={gAnswer}
+                            onChange={(val) => updateQuizAnswer(groupQ.id, val)}
+                            disabled={questionSecondsRemaining <= 0 || isSubmitting}
+                            theme="navy"
+                          />
+                        )}
+                      </GroupedQuestionCard>
+                    );
+                  })}
+                </GroupedListeningPanel>
+              ) : currentQ ? (
+                <>
+                  {(() => {
+                    const currentAudio = getAudioTrackFromQuestion(currentQ);
+                    if (!currentAudio) return null;
+                    return (
+                      <AudioPlayer
+                        key={currentAudio.url}
+                        src={currentAudio.url}
+                        title={currentAudio.title}
+                        filename={currentAudio.filename}
+                        maxPlays={currentAudio.max_plays}
+                        playCountKey={`quiz-audio:${activeQuiz.id}:${currentAudio.id}`}
+                        onDurationLoaded={handleAudioDurationLoaded}
+                        className="mb-4"
+                      />
+                    );
+                  })()}
+                  <ActiveQuizQuestion
+                    key={`${activeQuiz.id}-${safeIndex}-${currentQ.id}`}
+                    question={currentQ}
+                    questionNumber={safeIndex + 1}
+                    answer={currentAnswer}
+                    prompt={clozeInfo?.hasBlanks ? clozeInfo.prompt : currentQ.question}
+                    customSentence={clozeInfo?.hasBlanks ? clozeInfo.sentence : undefined}
+                    onAnswerChange={updateQuizAnswer}
+                    onEnterPress={stableHandleAnswerAndNext}
+                  />
+                </>
               ) : null}
             </AssessmentShell>
           );

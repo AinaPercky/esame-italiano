@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import type { LessonDraft, LessonBlock, LessonBlockType } from '../../types/lessons';
 import { LessonPdfStructureEditor } from './LessonPdfStructureEditor';
+import { AudioUploader } from '../audio/AudioUploader';
 
 type Props = {
   draft: LessonDraft;
@@ -25,7 +26,8 @@ const blockLabels: Record<LessonBlockType, string> = {
   formula: 'Formule grammaticale',
   exceptions: 'Exceptions',
   discovery: 'Questionnaire guidé',
-  module: 'Module pédagogique'
+  module: 'Module pédagogique',
+  listening: 'Écoute audio (MP3)'
 };
 
 const blockTemplates: Record<LessonBlockType, any> = {
@@ -43,7 +45,8 @@ const blockTemplates: Record<LessonBlockType, any> = {
   formula: { title: 'Formule grammaticales', formulas: [{ label: '', parts: [{ text: '', kind: 'fixed' }, { text: '', kind: 'slot', hint: '' }], examples: [{ it: '', fr: '' }] }] },
   exceptions: { title: 'Exceptions', items: [{ rule: '', explanation: '', examples: [{ it: '', fr: '' }] }] },
   discovery: { steps: [{ id: 'step-1', kind: 'choose', prompt: '', data: { options: [{ text: '', correct: true, reply: '' }, { text: '', correct: false, reply: '' }] }, hints: [''], ok: '', ko: '', insight: '' }] },
-  module: { title: '', emoji: '📘', tag_type: 'theme', blocks: [{ type: 'tip', content: { text: '' } }] }
+  module: { title: '', emoji: '📘', tag_type: 'theme', blocks: [{ type: 'tip', content: { text: '' } }] },
+  listening: { title: 'Écoute audio', description: 'Écoutez l’enregistrement puis répondez aux questions.', audio_url: '', audio_filename: '', transcript: '', max_plays: null }
 };
 
 const humanize = (key: string) => key
@@ -163,6 +166,10 @@ const DiscoveryQuestionEditor: React.FC<{ content: any; onChange: (content: any)
         {field('Titre', definition.titre, value => updateDefinition({ titre: value }))}
         {field('Consigne', definition.consigne, value => updateDefinition({ consigne: value }), true)}
         <label className="block"><span className={labelClass}>Points par phrase</span><input type="number" min="1" className={inputClass} value={definition.points_par_phrase ?? 1} onChange={e => updateDefinition({ points_par_phrase: Math.max(1, Number(e.target.value)) })} /></label>
+        <label className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#0b3c5d]" checked={Boolean(definition.reutiliser_banque)} onChange={e => updateDefinition({ reutiliser_banque: e.target.checked })} />
+          <span><strong className="font-semibold text-slate-900">Autoriser la réutilisation des mots de la banque</strong><span className="mt-0.5 block text-[11px] text-slate-500">Utile pour des exercices de choix répétés (ex. « ne » / « ci » pour plusieurs phrases). Détecté aussi automatiquement si la banque contient moins de mots que de phrases ou si une réponse attendue se répète.</span></span>
+        </label>
         <section className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
           <div className="flex items-center justify-between"><h5 className="text-xs font-bold text-slate-700">Banque de mots ({(definition.banque || []).length})</h5>
             <button type="button" onClick={() => updateDefinition({ banque: [...(definition.banque || []), ''] })} className="rounded-lg border border-[#0b3c5d]/20 bg-white px-2.5 py-2 text-xs font-semibold text-[#0b3c5d]"><Plus size={13} className="mr-1 inline" />Ajouter un mot</button></div>
@@ -243,6 +250,31 @@ const DiscoveryQuestionEditor: React.FC<{ content: any; onChange: (content: any)
         <h6 className="text-xs font-bold text-[#0b3c5d]">Contenu et corrigé</h6>
         {renderQuestionData(step, index)}
       </div>
+      <AudioUploader
+        scope="lessons"
+        label="Audio MP3 de cette question (facultatif)"
+        helperText="Laissez vide si la question porte sur le bloc écoute de la leçon."
+        value={{
+          url: step.data?.audio_url || '',
+          title: step.data?.audio_title || '',
+          filename: step.data?.audio_filename,
+          max_plays: step.data?.audio_max_plays ?? null
+        }}
+        onChange={(next) => patchData(index, {
+          audio_url: next.url || undefined,
+          audio_title: next.title || undefined,
+          audio_filename: next.filename,
+          audio_max_plays: next.max_plays ?? null
+        })}
+        onRemove={() => patchData(index, {
+          audio_url: undefined,
+          audio_title: undefined,
+          audio_filename: undefined,
+          audio_max_plays: null
+        })}
+        showMaxPlaysField
+        compact
+      />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {field('Message si correct', step.ok, value => patchStep(index, { ok: value }))}
         {field('Message si incorrect', step.ko, value => patchStep(index, { ko: value }))}
@@ -432,7 +464,59 @@ export const LessonVisualEditor: React.FC<Props> = ({ draft, onChange }) => {
                 </div>
               </header>
               <div className="space-y-4 p-3 sm:p-4">
-                {block.type === 'rules_table' ? renderTableEditor(block, index) : block.type === 'discovery' ? <DiscoveryQuestionEditor content={block.content || { steps: [] }} onChange={next => updateBlock(index, { ...block, content: next })} /> : renderNode(block.content, [], 'Contenu', 0, index, block)}
+                {block.type === 'listening' ? (
+                  <div className="space-y-3">
+                    <AudioUploader
+                      scope="lessons"
+                      label="Fichier audio MP3 de la leçon"
+                      helperText="Les questions de découverte liées à cet audio s’affichent ensemble sous le lecteur avec ce chronomètre commun (facultatif)."
+                      value={{
+                        url: block.content?.audio_url || '',
+                        title: block.content?.title || '',
+                        filename: block.content?.audio_filename,
+                        max_plays: block.content?.max_plays ?? null,
+                        time_limit_seconds: block.content?.time_limit_seconds ?? null
+                      }}
+                      onChange={(next) => updateBlock(index, {
+                        ...block,
+                        content: {
+                          ...block.content,
+                          audio_url: next.url,
+                          title: next.title ?? block.content?.title ?? '',
+                          audio_filename: next.filename,
+                          max_plays: next.max_plays ?? null,
+                          time_limit_seconds: next.time_limit_seconds ?? null
+                        }
+                      })}
+                      onRemove={() => updateBlock(index, {
+                        ...block,
+                        content: { ...block.content, audio_url: '', audio_filename: undefined, time_limit_seconds: null }
+                      })}
+                      showMaxPlaysField
+                      showTimeLimitField
+                    />
+                    <label className="block">
+                      <span className={labelClass}>Consigne / description (facultatif)</span>
+                      <textarea
+                        rows={2}
+                        className={inputClass}
+                        value={block.content?.description || ''}
+                        onChange={(e) => updateBlock(index, { ...block, content: { ...block.content, description: e.target.value } })}
+                        placeholder="Ex. Écoutez deux fois le dialogue avant de répondre aux questions."
+                      />
+                    </label>
+                    <label className="block">
+                      <span className={labelClass}>Transcription affichable par l’élève (facultatif)</span>
+                      <textarea
+                        rows={3}
+                        className={inputClass}
+                        value={block.content?.transcript || ''}
+                        onChange={(e) => updateBlock(index, { ...block, content: { ...block.content, transcript: e.target.value } })}
+                        placeholder="Texte complet de l’enregistrement…"
+                      />
+                    </label>
+                  </div>
+                ) : block.type === 'rules_table' ? renderTableEditor(block, index) : block.type === 'discovery' ? <DiscoveryQuestionEditor content={block.content || { steps: [] }} onChange={next => updateBlock(index, { ...block, content: next })} /> : renderNode(block.content, [], 'Contenu', 0, index, block)}
               </div>
             </article>
           );

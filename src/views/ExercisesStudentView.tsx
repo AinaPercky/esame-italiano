@@ -33,6 +33,18 @@ import {
   AssessmentQuestionHeader,
   AssessmentShell
 } from '../components/AssessmentRunner';
+import { AudioPlayer } from '../components/audio/AudioPlayer';
+import {
+  GroupedListeningPanel,
+  GroupedQcmOptions,
+  GroupedQuestionCard
+} from '../components/audio/GroupedListeningPanel';
+import {
+  computeRecommendedAudioGroupSeconds,
+  getAudioGroupTotalSeconds,
+  getAudioTrackFromQuestion,
+  getContiguousAudioGroup
+} from '../utils/audioMedia';
 import {
   LearningCard,
   LearningCardFooter,
@@ -126,6 +138,8 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
   const [answer, setAnswer] = useState('');
   const [correction, setCorrection] = useState<ExerciseCorrection | null>(null);
   const [remaining, setRemaining] = useState(0);
+  const [groupRemaining, setGroupRemaining] = useState<number | null>(null);
+  const [groupTotalSecs, setGroupTotalSecs] = useState<number | null>(null);
   const [correctionSeconds, setCorrectionSeconds] = useState(CORRECTION_DISPLAY_SECONDS);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => isTimerBeepEnabled());
   const [loading, setLoading] = useState(true);
@@ -134,6 +148,8 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
   const timeoutLock = useRef(false);
   const advanceLock = useRef(false);
   const serverClockOffset = useRef(0);
+  const groupTimerKeyRef = useRef('');
+  const extendedExerciseAudioKeysRef = useRef<Set<string>>(new Set());
   const localSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   const toggleSound = () => {
@@ -161,8 +177,35 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
 
   useEffect(() => { void refresh(); }, [refresh]);
 
+  const activeExerciseGroup = batchMode && batchBundle
+    ? getContiguousAudioGroup(batchBundle.questions.map((item) => item.question), batchIndex)
+    : null;
+
   useEffect(() => {
     if (!active || correction) return;
+    if (activeExerciseGroup) {
+      const groupKey = `${active.attempt_id}:${activeExerciseGroup.key}:${activeExerciseGroup.startIndex}`;
+      const total = getAudioGroupTotalSeconds(
+        activeExerciseGroup.items,
+        activeExerciseGroup.track.time_limit_seconds,
+        (item) => Math.max(1, Number(item.time_limit_seconds) || 30)
+      );
+      if (groupTimerKeyRef.current !== groupKey) {
+        groupTimerKeyRef.current = groupKey;
+        setGroupTotalSecs(total);
+        setGroupRemaining(total);
+      }
+      const timer = window.setInterval(() => {
+        setGroupRemaining((prev) => {
+          if (prev === null) return total;
+          return Math.max(0, prev - 1);
+        });
+      }, 1000);
+      return () => window.clearInterval(timer);
+    }
+    groupTimerKeyRef.current = '';
+    setGroupRemaining(null);
+    setGroupTotalSecs(null);
     const update = () => {
       const seconds = Math.max(0, Math.ceil((new Date(active.deadline_at).getTime() - (Date.now() - serverClockOffset.current)) / 1000));
       setRemaining(seconds);
@@ -170,7 +213,7 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
     update();
     const timer = window.setInterval(update, 250);
     return () => window.clearInterval(timer);
-  }, [active, correction]);
+  }, [active, correction, activeExerciseGroup?.key, activeExerciseGroup?.startIndex]);
 
   const applyAttemptState = useCallback(async (result: ExerciseAttemptQuestion | { completed: true; attempt_id: string }) => {
     if ('completed' in result && result.completed) {
@@ -223,6 +266,20 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
     setRemaining(secondsRemaining);
   }, []);
 
+  const updateGroupQuestionAnswer = useCallback((questionId: string, value: string) => {
+    if (active && questionId === active.question.id) {
+      setAnswer(value);
+    }
+    if (!batchMode || !active) return;
+    const nextAnswers = { ...batchAnswers, [questionId]: value };
+    setBatchAnswers(nextAnswers);
+    const write = localSaveQueueRef.current.catch(() => undefined).then(() =>
+      saveWrittenExamDraft(active.attempt_id, nextAnswers, batchIndex)
+    );
+    localSaveQueueRef.current = write;
+    void write.catch((e) => setError(e instanceof Error ? e.message : 'La sauvegarde locale a échoué.'));
+  }, [active, batchAnswers, batchIndex, batchMode]);
+
   const updateAnswer = useCallback((value: string) => {
     setAnswer(value);
     if (!batchMode || !active) return;
@@ -239,6 +296,113 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
     if (!active || submitting || correction) return;
     setSubmitting(true); setError('');
     if (batchMode && batchBundle) {
+      // Si un groupe d'écoute est actif (>= 2 questions liées au même MP3), on valide et avance le groupe entier.
+      if (activeExerciseGroup) {
+        const nextAnswers = { ...batchAnswers };
+        if (value !== undefined) nextAnswers[active.question.id] = value;
+        const localWrite = localSaveQueueRef.current.catch(() => undefined).then(() =>
+          saveWrittenExamDraft(active.attempt_id, nextAnswers, activeExerciseGroup.endIndex)
+        );
+        localSaveQueueRef.current = localWrite;
+        try {
+          await localWrite;
+          const isLastGroup = activeExerciseGroup.endIndex >= batchBundle.questions.length - 1;
+          if (isLastGroup) {
+            const submitted = await exerciseService.submitAttemptBatch(active.attempt_id, nextAnswers);
+            try { await deleteWrittenExamDraft(active.attempt_id); } catch { /* remise confirmée */ }
+            const completedReview: ExerciseAttemptReview = {
+              attempt_id: active.attempt_id,
+              exercise_id: batchBundle.exercise_id,
+              score: submitted.score,
+              max_score: submitted.max_score,
+              status: 'completed',
+              started_at: batchBundle.started_at,
+              completed_at: submitted.completed_at || new Date().toISOString(),
+              questions: batchBundle.questions.map((item) => {
+                const questionId = item.question.id;
+                const graded = submitted.feedback?.[questionId] || {
+                  correct: false,
+                  points: 0,
+                  max_points: Number(item.question.points) || 0,
+                  expected: null,
+                  timed_out: false,
+                  question_id: questionId
+                };
+                return {
+                  question_id: questionId,
+                  question: item.question.question,
+                  type: item.question.type,
+                  points: graded.max_points,
+                  answer: nextAnswers[questionId] ?? null,
+                  correct: graded.correct,
+                  points_awarded: graded.points,
+                  max_points: graded.max_points,
+                  timed_out: graded.timed_out,
+                  expected: graded.expected,
+                  explanation: graded.explanation,
+                  options: item.question.options,
+                  items: item.question.items,
+                  verbes_trous: item.question.verbes_trous,
+                  mots_trous: item.question.mots_trous,
+                  audio_url: item.question.audio_url,
+                  audio_title: item.question.audio_title,
+                  audio_filename: item.question.audio_filename,
+                  audio_max_plays: item.question.audio_max_plays,
+                  audio_time_limit_seconds: item.question.audio_time_limit_seconds
+                };
+              })
+            };
+            setAttemptReview(completedReview);
+            setHistoryExerciseId(batchBundle.exercise_id);
+            setBatchBundle(null);
+            setBatchAnswers({});
+            setBatchIndex(0);
+            setBatchMode(false);
+            setActive(null);
+            setCorrection(null);
+            setAnswer('');
+            groupTimerKeyRef.current = '';
+            setGroupRemaining(null);
+            setGroupTotalSecs(null);
+            onFullscreenChange(false);
+            await refresh();
+          } else {
+            let currentBundle = batchBundle;
+            let cursor = batchIndex;
+            let lastTransition: any = null;
+            while (cursor <= activeExerciseGroup.endIndex) {
+              const stepQ = currentBundle.questions[cursor]?.question;
+              if (!stepQ) break;
+              const transition = await exerciseService.advanceAttemptBatch(
+                active.attempt_id,
+                stepQ.id,
+                nextAnswers[stepQ.id] ?? ''
+              );
+              cursor = transition.current_question_index;
+              currentBundle = withBatchQuestionTiming(currentBundle, cursor, transition);
+              lastTransition = transition;
+              if (cursor > activeExerciseGroup.endIndex) break;
+            }
+            groupTimerKeyRef.current = '';
+            setGroupRemaining(null);
+            setGroupTotalSecs(null);
+            setBatchBundle(currentBundle);
+            setBatchIndex(cursor);
+            const nextWrite = localSaveQueueRef.current.catch(() => undefined).then(() =>
+              saveWrittenExamDraft(active.attempt_id, nextAnswers, cursor)
+            );
+            localSaveQueueRef.current = nextWrite;
+            await nextWrite;
+            activateBatchQuestion(currentBundle, cursor, nextAnswers, lastTransition || undefined);
+          }
+        } catch (e) {
+          setError(e instanceof Error ? e.message : 'Validation du groupe audio impossible. Réessayez.');
+        } finally {
+          setSubmitting(false);
+        }
+        return;
+      }
+
       const currentAnswer = value === undefined ? answer : value;
       const nextAnswers = { ...batchAnswers, [active.question.id]: currentAnswer };
       setBatchAnswers(nextAnswers);
@@ -296,7 +460,12 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
                 options: item.question.options,
                 items: item.question.items,
                 verbes_trous: item.question.verbes_trous,
-                mots_trous: item.question.mots_trous
+                mots_trous: item.question.mots_trous,
+                audio_url: item.question.audio_url,
+                audio_title: item.question.audio_title,
+                audio_filename: item.question.audio_filename,
+                audio_max_plays: item.question.audio_max_plays,
+                audio_time_limit_seconds: item.question.audio_time_limit_seconds
               };
             })
           };
@@ -355,22 +524,31 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
       }
     } catch (e) { setError(e instanceof Error ? e.message : 'Validation impossible. Réessayez.'); }
     finally { setSubmitting(false); }
-  }, [active, answer, applyAttemptState, correction, submitting, batchMode, batchBundle, batchAnswers, batchIndex, activateBatchQuestion, onFullscreenChange, refresh]);
+  }, [active, answer, applyAttemptState, correction, submitting, batchMode, batchBundle, batchAnswers, batchIndex, activateBatchQuestion, activeExerciseGroup, onFullscreenChange, refresh]);
 
   useEffect(() => {
-    if (active && remaining <= 0 && !correction && !submitting && !timeoutLock.current) {
+    const effectiveRemaining = activeExerciseGroup && groupRemaining !== null ? groupRemaining : remaining;
+    if (active && effectiveRemaining <= 0 && !correction && !submitting && !timeoutLock.current) {
       timeoutLock.current = true;
-      void submit('');
+      void submit(activeExerciseGroup ? undefined : '');
     }
     if (!active || correction) timeoutLock.current = false;
-  }, [active, remaining, correction, submitting, submit]);
+  }, [active, remaining, groupRemaining, activeExerciseGroup, correction, submitting, submit]);
 
   useAssessmentTimerBeeper({
     active: Boolean(active),
     paused: Boolean(correction),
-    questionKey: active ? `${active.attempt_id}:${active.question_number}` : '',
-    questionTotalSeconds: Math.max(1, Number(active?.question?.time_limit_seconds || active?.seconds_remaining || 30)),
-    questionSecondsRemaining: active ? remaining : null,
+    questionKey: active
+      ? activeExerciseGroup
+        ? `${active.attempt_id}:audio-group:${activeExerciseGroup.key}`
+        : `${active.attempt_id}:${active.question_number}`
+      : '',
+    questionTotalSeconds: activeExerciseGroup && groupTotalSecs
+      ? groupTotalSecs
+      : Math.max(1, Number(active?.question?.time_limit_seconds || active?.seconds_remaining || 30)),
+    questionSecondsRemaining: active
+      ? (activeExerciseGroup && groupRemaining !== null ? groupRemaining : remaining)
+      : null,
     totalSecondsRemaining: null,
     soundEnabled
   });
@@ -606,8 +784,14 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
   if (active) {
     const q = active.question;
     const clozeInfo = q.type === 'text' ? parseQuestionClozePrompt(q.question) : null;
-    const maxQuestionSecs = Math.max(1, Number(q.time_limit_seconds || active.seconds_remaining || 30));
-    const isLastQuestion = active.question_number >= active.question_count;
+    const isInAudioGroup = Boolean(activeExerciseGroup);
+    const effectiveRemaining = isInAudioGroup && groupRemaining !== null ? groupRemaining : remaining;
+    const maxQuestionSecs = isInAudioGroup && groupTotalSecs
+      ? groupTotalSecs
+      : Math.max(1, Number(q.time_limit_seconds || active.seconds_remaining || 30));
+    const isLastQuestion = isInAudioGroup && activeExerciseGroup && batchBundle
+      ? activeExerciseGroup.endIndex >= batchBundle.questions.length - 1
+      : active.question_number >= active.question_count;
 
     return (
       <AssessmentShell
@@ -620,7 +804,7 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
         title={activeExerciseTitle}
         questionIndex={active.question_number - 1}
         totalQuestions={active.question_count}
-        questionSecondsRemaining={remaining}
+        questionSecondsRemaining={effectiveRemaining}
         questionTotalSeconds={maxQuestionSecs}
         totalSecondsRemaining={null}
         soundEnabled={soundEnabled}
@@ -637,17 +821,19 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
           !correction ? (
             <button
               type="button"
-              disabled={submitting || remaining <= 0}
+              disabled={submitting || effectiveRemaining <= 0}
               onClick={() => void submit()}
               className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#072a3f] px-6 py-2.5 text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-[#0b3c5d] disabled:opacity-45 sm:w-auto"
             >
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
               <span>
-                {batchMode
-                  ? isLastQuestion ? 'Remettre l’exercice' : 'Enregistrer et continuer'
-                  : q.type === 'verbes_trous' || q.type === 'mots_trous'
-                    ? isLastQuestion ? 'Corriger et terminer' : 'Corriger et continuer'
-                    : isLastQuestion ? 'Valider et terminer' : 'Valider la réponse'}
+                {isInAudioGroup
+                  ? isLastQuestion ? 'Valider et remettre l’exercice' : 'Valider ce groupe et continuer'
+                  : batchMode
+                    ? isLastQuestion ? 'Remettre l’exercice' : 'Enregistrer et continuer'
+                    : q.type === 'verbes_trous' || q.type === 'mots_trous'
+                      ? isLastQuestion ? 'Corriger et terminer' : 'Corriger et continuer'
+                      : isLastQuestion ? 'Valider et terminer' : 'Valider la réponse'}
               </span>
             </button>
           ) : correction.correct ? (
@@ -719,25 +905,141 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
           />
         }
       >
-        <AssessmentQuestionHeader
-          questionNumber={active.question_number}
-          type={q.type}
-          points={q.points}
-          prompt={clozeInfo?.hasBlanks ? clozeInfo.prompt : q.question}
-        />
+        {activeExerciseGroup ? (
+          <GroupedListeningPanel
+            track={activeExerciseGroup.track}
+            playCountKey={`exercise-audio:${active.attempt_id}:${activeExerciseGroup.track.id}`}
+            heading="Répondez aux questions de l’écoute"
+            subtitle="Écoutez et réécoutez l’enregistrement puis répondez à toutes les questions avant la fin du chrono."
+            totalQuestions={activeExerciseGroup.items.length}
+            answeredCount={activeExerciseGroup.items.filter((item) => hasSubmittedAnswer(batchAnswers[item.id])).length}
+            answeredMap={activeExerciseGroup.items.map((item) => hasSubmittedAnswer(batchAnswers[item.id]))}
+            groupSecondsRemaining={groupRemaining}
+            groupTotalSeconds={groupTotalSecs}
+            onDurationLoaded={(durationSeconds) => {
+              if (!active || !activeExerciseGroup || !Number.isFinite(durationSeconds) || durationSeconds <= 0) return;
+              const extKey = `${active.attempt_id}:${activeExerciseGroup.key}:${activeExerciseGroup.startIndex}`;
+              if (extendedExerciseAudioKeysRef.current.has(extKey)) return;
+              const explicit = activeExerciseGroup.track.time_limit_seconds;
+              if (explicit != null && explicit >= Math.ceil(durationSeconds)) {
+                extendedExerciseAudioKeysRef.current.add(extKey);
+                return;
+              }
+              const baseSecs = groupTotalSecs ?? getAudioGroupTotalSeconds(
+                activeExerciseGroup.items,
+                activeExerciseGroup.track.time_limit_seconds,
+                (item) => Math.max(1, Number(item.time_limit_seconds) || 30)
+              );
+              const recommended = computeRecommendedAudioGroupSeconds(
+                durationSeconds,
+                activeExerciseGroup.items.length,
+                activeExerciseGroup.track.max_plays
+              );
+              extendedExerciseAudioKeysRef.current.add(extKey);
+              if (!recommended || recommended <= baseSecs) return;
+              const delta = recommended - baseSecs;
+              setGroupTotalSecs(recommended);
+              setGroupRemaining((prev) => (prev === null ? recommended : prev + delta));
+            }}
+          >
+            {activeExerciseGroup.items.map((groupQ, gIdx) => {
+              const rawVal = batchAnswers[groupQ.id];
+              const gAnswer = typeof rawVal === 'string' ? rawVal : rawVal == null ? '' : JSON.stringify(rawVal);
+              const gCloze = groupQ.type === 'text' ? parseQuestionClozePrompt(groupQ.question) : null;
+              const isWide = groupQ.type === 'verbes_trous' || groupQ.type === 'mots_trous' || groupQ.type === 'reorder';
+              const isDisabled = submitting || (groupRemaining !== null && groupRemaining <= 0);
+              return (
+                <GroupedQuestionCard
+                  key={groupQ.id}
+                  number={activeExerciseGroup.startIndex + gIdx + 1}
+                  prompt={gCloze?.hasBlanks ? gCloze.prompt : groupQ.question}
+                  points={groupQ.points}
+                  answered={hasSubmittedAnswer(rawVal)}
+                  fullWidth={isWide}
+                >
+                  {groupQ.type === 'qcm' ? (
+                    <GroupedQcmOptions
+                      options={(groupQ.options || []).map((option) => ({ value: option, label: option }))}
+                      selectedValue={gAnswer}
+                      onSelect={(val) => updateGroupQuestionAnswer(groupQ.id, val)}
+                      disabled={isDisabled}
+                    />
+                  ) : groupQ.type === 'reorder' ? (
+                    <QuizReorderList
+                      question={groupQ}
+                      answer={gAnswer}
+                      onChange={(val) => updateGroupQuestionAnswer(groupQ.id, val)}
+                      disabled={isDisabled}
+                      theme="navy"
+                    />
+                  ) : groupQ.type === 'verbes_trous' && groupQ.verbes_trous ? (
+                    <VerbesTrousQuestion
+                      definition={groupQ.verbes_trous as any}
+                      answer={gAnswer}
+                      onChange={(val) => updateGroupQuestionAnswer(groupQ.id, val)}
+                      disabled={isDisabled}
+                    />
+                  ) : groupQ.type === 'mots_trous' && groupQ.mots_trous ? (
+                    <MotsTrousQuestion
+                      definition={groupQ.mots_trous as any}
+                      answer={gAnswer}
+                      onChange={(val) => updateGroupQuestionAnswer(groupQ.id, val)}
+                      disabled={isDisabled}
+                      mode="exercise"
+                    />
+                  ) : (
+                    <QuizClozeInput
+                      question={groupQ}
+                      customSentence={gCloze?.hasBlanks ? gCloze.sentence : undefined}
+                      answer={gAnswer}
+                      onChange={(val) => updateGroupQuestionAnswer(groupQ.id, val)}
+                      disabled={isDisabled}
+                      theme="navy"
+                    />
+                  )}
+                </GroupedQuestionCard>
+              );
+            })}
+          </GroupedListeningPanel>
+        ) : (
+          <>
+            <AssessmentQuestionHeader
+              questionNumber={active.question_number}
+              type={q.type}
+              points={q.points}
+              prompt={clozeInfo?.hasBlanks ? clozeInfo.prompt : q.question}
+            />
 
-        {correction && !correction.correct ? (
-          <div role="status" className="rounded-2xl border border-[#f3c5cc] bg-[#fef2f4] p-4 text-sm text-[#9f1239]">
-            <p className="flex items-center gap-2 font-bold">
-              <XCircle className="h-4 w-4 shrink-0" />
-              <span>Réponse incorrecte · consultez la correction détaillée</span>
-            </p>
-          </div>
-        ) : !correction ? (
-          <div key={`${active.attempt_id}-${active.question_number}-${q.id}`}>
-            {renderQuestion(q, clozeInfo?.hasBlanks ? clozeInfo.sentence : undefined)}
-          </div>
-        ) : null}
+            {(() => {
+              const currentAudio = getAudioTrackFromQuestion(q);
+              if (!currentAudio) return null;
+              return (
+                <AudioPlayer
+                  key={currentAudio.url}
+                  src={currentAudio.url}
+                  title={currentAudio.title}
+                  filename={currentAudio.filename}
+                  maxPlays={currentAudio.max_plays}
+                  playCountKey={`exercise-audio:${active.attempt_id}:${currentAudio.id}`}
+                  className="mb-4"
+                />
+              );
+            })()}
+
+            {correction && !correction.correct ? (
+              <div role="status" className="rounded-2xl border border-[#f3c5cc] bg-[#fef2f4] p-4 text-sm text-[#9f1239]">
+                <p className="flex items-center gap-2 font-bold">
+                  <XCircle className="h-4 w-4 shrink-0" />
+                  <span>Réponse incorrecte · consultez la correction détaillée</span>
+                </p>
+              </div>
+            ) : !correction ? (
+              <div key={`${active.attempt_id}-${active.question_number}-${q.id}`}>
+                {renderQuestion(q, clozeInfo?.hasBlanks ? clozeInfo.sentence : undefined)}
+              </div>
+            ) : null}
+          </>
+        )}
       </AssessmentShell>
     );
   }
@@ -985,6 +1287,14 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
                   </StatusBadge>
                 </div>
                 <div className="space-y-2 p-3.5 sm:p-4">
+                  {question.audio_url && (
+                    <AudioPlayer
+                      src={question.audio_url}
+                      title={question.audio_title || 'Extrait audio'}
+                      filename={question.audio_filename}
+                      compact
+                    />
+                  )}
                   <div className={'rounded-xl border p-3 ' + (question.correct && !unanswered ? 'border-[#bfe3ce] bg-[#eef9f3]' : 'border-rose-200 bg-rose-50')}>
                     <p className="mb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Votre réponse</p>
                     <p className={'break-words text-sm font-semibold ' + (question.correct && !unanswered ? 'text-[#145c3d]' : 'text-rose-800')}>

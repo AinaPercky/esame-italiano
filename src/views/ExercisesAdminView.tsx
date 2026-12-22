@@ -47,6 +47,13 @@ import {
   ExerciseQuizConverterPanel,
   type ConverterDirection
 } from '../components/ExerciseQuizConverterPanel';
+import { QuizAudioTracksManager, QuestionAudioSelector } from '../components/audio/QuizAudioTracksManager';
+import {
+  ListeningAudioTrack,
+  applyTrackMetadataToQuestions,
+  detachTrackFromQuestions,
+  extractAudioTracksFromQuestions
+} from '../utils/audioMedia';
 import {
   LearningCard,
   LearningCardFooter,
@@ -226,6 +233,24 @@ export const ExercisesAdminView: React.FC<Props> = ({ classes, initialExerciseId
       setJson(JSON.stringify(document, null, 2));
     } catch {
       // Le panneau n'est disponible que lorsque le JSON est valide.
+    }
+  };
+
+  const [extraAudioTracks, setExtraAudioTracks] = useState<ListeningAudioTrack[]>([]);
+
+  const exerciseAudioTracks = useMemo(() => {
+    const questions = parsed?.questions || [];
+    return extractAudioTracksFromQuestions(questions, extraAudioTracks);
+  }, [parsed?.questions, extraAudioTracks]);
+
+  const mutateExerciseJsonQuestions = (updater: (questions: QuizQuestion[]) => QuizQuestion[]) => {
+    try {
+      const document = JSON.parse(json);
+      if (!Array.isArray(document.questions)) return;
+      document.questions = updater(document.questions);
+      setJson(JSON.stringify(document, null, 2));
+    } catch {
+      // Ignore if JSON is currently invalid.
     }
   };
 
@@ -1519,6 +1544,46 @@ export const ExercisesAdminView: React.FC<Props> = ({ classes, initialExerciseId
                 )}
 
                 {parsed && (
+                  <QuizAudioTracksManager
+                    scope="exercises"
+                    tracks={exerciseAudioTracks}
+                    questions={parsed.questions}
+                    onAddOrUpdateTrack={(track) => {
+                      setExtraAudioTracks((prev) => {
+                        const exists = prev.some((item) => item.id === track.id);
+                        return exists ? prev.map((item) => (item.id === track.id ? track : item)) : [...prev, track];
+                      });
+                      mutateExerciseJsonQuestions((qs) => applyTrackMetadataToQuestions(qs, track));
+                    }}
+                    onRemoveTrack={(track) => {
+                      setExtraAudioTracks((prev) => prev.filter((item) => item.id !== track.id));
+                      mutateExerciseJsonQuestions((qs) => detachTrackFromQuestions(qs, track.id, track.url));
+                    }}
+                    onAddQuestionForTrack={(track) => {
+                      mutateExerciseJsonQuestions((qs) => [
+                        ...qs,
+                        {
+                          id: `q_${Date.now()}_${qs.length + 1}`,
+                          type: 'qcm',
+                          question: 'Écoutez l’extrait et choisissez la bonne réponse.',
+                          options: ['Option A', 'Option B', 'Option C'],
+                          correct_answer: 'Option A',
+                          points: 1,
+                          time_limit_seconds: 30,
+                          explanation: '',
+                          audio_track_id: track.id,
+                          audio_url: track.url,
+                          audio_title: track.title,
+                          audio_filename: track.filename,
+                          audio_max_plays: track.max_plays ?? null,
+                          audio_time_limit_seconds: track.time_limit_seconds ?? null
+                        }
+                      ]);
+                    }}
+                  />
+                )}
+
+                {parsed && (
                   <div className="space-y-3 rounded-xl border border-[#d8e6ee] bg-[#f5f9fc] p-3">
                     <div>
                       <h4 className="text-xs font-extrabold text-[#0b3c5d]">Compétences par question</h4>
@@ -1545,6 +1610,41 @@ export const ExercisesAdminView: React.FC<Props> = ({ classes, initialExerciseId
                             className="min-h-9 w-full rounded-lg border border-[#cfe1ec] px-2.5 py-2 font-mono text-xs font-normal text-[#072a3f]"
                           />
                         </label>
+                        {exerciseAudioTracks.length > 0 && (
+                          <div className="sm:col-span-2">
+                            <QuestionAudioSelector
+                              tracks={exerciseAudioTracks}
+                              selectedTrackId={question.audio_track_id}
+                              selectedAudioUrl={question.audio_url}
+                              onSelectTrack={(track) => {
+                                mutateExerciseJsonQuestions((qs) =>
+                                  qs.map((item, qIdx) => {
+                                    if (qIdx !== index) return item;
+                                    if (!track) {
+                                      const cleared = { ...item };
+                                      delete cleared.audio_track_id;
+                                      delete cleared.audio_url;
+                                      delete cleared.audio_title;
+                                      delete cleared.audio_filename;
+                                      delete cleared.audio_max_plays;
+                                      delete cleared.audio_time_limit_seconds;
+                                      return cleared;
+                                    }
+                                    return {
+                                      ...item,
+                                      audio_track_id: track.id,
+                                      audio_url: track.url,
+                                      audio_title: track.title,
+                                      audio_filename: track.filename,
+                                      audio_max_plays: track.max_plays ?? null,
+                                      audio_time_limit_seconds: track.time_limit_seconds ?? null
+                                    };
+                                  })
+                                );
+                              }}
+                            />
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>

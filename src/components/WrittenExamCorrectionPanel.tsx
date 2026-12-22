@@ -33,6 +33,8 @@ import {
   getWrittenQuestionExplanation,
   type OrderedWrittenQuestion
 } from '../utils/writtenExamCorrectionDisplay';
+import { AudioPlayer } from './audio/AudioPlayer';
+import { isLikelyMp3Url } from '../utils/audioMedia';
 import { downloadWrittenExamCopyPdf, getWrittenQuestionAutoScore } from './WrittenExamCopy';
 import { hasPendingExpressionWritingScore, type WrittenQuestionType } from '../utils/writtenExam';
 
@@ -1334,7 +1336,7 @@ export const WrittenExamCorrectionPanel: React.FC<WrittenExamCorrectionPanelProp
                           const breakdown = buildWrittenQuestionCorrectionBreakdown(question, rawAnswer);
                           const explanation = getWrittenQuestionExplanation(question);
                           const quickOptions = resolveQuickScoreOptions(maximum, autoPts);
-                          const hasSupport = Boolean(section?.support_text || section?.support_url);
+                          const hasSupport = Boolean(section?.support_text || section?.support_url || section?.support_audio_url);
 
                           return (
                             <article
@@ -1436,11 +1438,25 @@ export const WrittenExamCorrectionPanel: React.FC<WrittenExamCorrectionPanelProp
                                 </h4>
 
                                 {supportOpen && hasSupport && (
-                                  <div className="mt-2 max-h-40 overflow-y-auto rounded-lg border border-[#d8e6ee] bg-[#f8fbfd] p-3 text-xs leading-relaxed text-[#072a3f]">
+                                  <div className="mt-2 max-h-64 space-y-2 overflow-y-auto rounded-lg border border-[#d8e6ee] bg-[#f8fbfd] p-3 text-xs leading-relaxed text-[#072a3f]">
+                                    {section.support_audio_url && (
+                                      <AudioPlayer
+                                        src={section.support_audio_url}
+                                        title={section.support_audio_title || `Audio — ${section.title}`}
+                                        compact
+                                      />
+                                    )}
                                     {section.support_text && (
                                       <p className="whitespace-pre-wrap">{section.support_text}</p>
                                     )}
-                                    {section.support_url && (
+                                    {section.support_url && isLikelyMp3Url(section.support_url) && (
+                                      <AudioPlayer
+                                        src={section.support_url}
+                                        title={section.support_audio_title || `Audio — ${section.title}`}
+                                        compact
+                                      />
+                                    )}
+                                    {section.support_url && !isLikelyMp3Url(section.support_url) && (
                                       <a
                                         href={section.support_url}
                                         target="_blank"
