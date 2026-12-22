@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { A1_TEMPLATE, L135_TEMPLATE, DEFAULT_WRITTEN_EXPRESSION_TIME_LIMIT_SECONDS, createWrittenExamFromTemplate, createQuestion, createSection, getWrittenExamTotals, validateWrittenExam, applyWrittenExamOrder, getWrittenQuestionTimeLimit, getTimedQuestionIndex, getTimedQuestionRemainingSeconds, formatWrittenExamSaveError, formatWrittenExamTimeSaveError, shouldDisqualifyWrittenExamVisibilityChange, hasPendingExpressionWritingScore, getWrittenAttemptCorrectionStatus, groupWrittenExamIntegrityEvents, isExpressionEcriteQuestion, countExpressionEcriteWords, formatWrittenDurationLabel, captureLiveExpressionAnswer, stripWrittenExamJsonComments, parseWrittenExamImport } from './writtenExam';
+import { A1_TEMPLATE, L135_TEMPLATE, DEFAULT_WRITTEN_EXPRESSION_TIME_LIMIT_SECONDS, createWrittenExamFromTemplate, createQuestion, createSection, getWrittenExamTotals, validateWrittenExam, applyWrittenExamOrder, getWrittenQuestionTimeLimit, getSectionEffectiveQuestionDurations, getTimedQuestionIndex, getTimedQuestionRemainingSeconds, formatWrittenExamSaveError, formatWrittenExamTimeSaveError, shouldDisqualifyWrittenExamVisibilityChange, hasPendingExpressionWritingScore, getWrittenAttemptCorrectionStatus, groupWrittenExamIntegrityEvents, isExpressionEcriteQuestion, countExpressionEcriteWords, formatWrittenDurationLabel, captureLiveExpressionAnswer, stripWrittenExamJsonComments, parseWrittenExamImport } from './writtenExam';
 
 test('the two built-in JSON templates create independent new exams, not persisted exam records',()=>{
  const a1=createWrittenExamFromTemplate(A1_TEMPLATE);
@@ -322,5 +322,38 @@ test('parseWrittenExamImport strips BOM/comments safely, filters fake class IDs,
  assert.equal(importedEssay.exam.sections[0].questions[0].manual_review,true);
  assert.equal(importedEssay.exam.sections[0].questions[0].time_limit_seconds,DEFAULT_WRITTEN_EXPRESSION_TIME_LIMIT_SECONDS);
  assert.deepEqual(importedEssay.exam.sections[0].questions[0].answer_key,{});
+});
+
+test('grouped audio sections extend the last question duration to honor support_audio_time_limit_seconds while leaving normal sections unchanged',()=>{
+ const groupedAudioSection={
+  id:'sec-audio',
+  support_audio_url:'https://cdn.example.com/audio/dialogo.mp3',
+  support_audio_time_limit_seconds:180,
+  questions:[
+   {id:'q1',type:'qcm',time_limit_seconds:17},
+   {id:'q2',type:'qcm',time_limit_seconds:17},
+   {id:'q3',type:'text',time_limit_seconds:32}
+  ]
+ };
+ assert.deepEqual(getSectionEffectiveQuestionDurations(groupedAudioSection),[17,17,146]);
+
+ // Non-audio section or single-question audio section keeps raw per-question durations
+ const normalSection={
+  id:'sec-text',
+  support_audio_time_limit_seconds:300,
+  questions:[
+   {id:'n1',type:'qcm',time_limit_seconds:17},
+   {id:'n2',type:'text',time_limit_seconds:32}
+  ]
+ };
+ assert.deepEqual(getSectionEffectiveQuestionDurations(normalSection),[17,32]);
+
+ const sections=[groupedAudioSection,normalSection];
+ const startedAt='2026-12-22T10:00:00.000Z';
+ // At t=+100s (well past 17+17+32=66s), the student is still inside the grouped audio section (q3, 80s left)
+ assert.equal(getTimedQuestionIndex(sections,startedAt,new Date(startedAt).getTime()+100_000),2);
+ assert.equal(getTimedQuestionRemainingSeconds(sections,2,startedAt,new Date(startedAt).getTime()+100_000),80);
+ // At t=+180s, the student advances to n1 of normalSection
+ assert.equal(getTimedQuestionIndex(sections,startedAt,new Date(startedAt).getTime()+180_000),3);
 });
 

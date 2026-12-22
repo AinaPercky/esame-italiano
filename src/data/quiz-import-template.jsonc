@@ -78,10 +78,14 @@
 //   }
 //
 // time_limit_seconds est facultatif : valeur par défaut 17 s pour qcm/reorder, 32 s pour text.
-// Compréhension orale (MP3, facultatif) :
-// - Vous pouvez déclarer "audio_tracks": [{ "id": "aud-1", "title": "Dialogue", "url": "https://.../audio.mp3", "max_plays": 2 }] au niveau du quiz.
-// - Sur chaque question liée à une piste : ajoutez "audio_track_id": "aud-1" (ou directement "audio_url", "audio_title", "audio_max_plays").
-// - Plusieurs questions peuvent partager le même fichier MP3, et un quiz peut contenir plusieurs pistes audio.
+// Compréhension orale (MP3) et questionnaires groupés (facultatif) :
+// - Déclarez "audio_tracks": [{ "id": "aud-1", "title": "Dialogue", "url": "https://.../audio.mp3", "filename": "audio.mp3", "max_plays": 2, "time_limit_seconds": 240 }] au niveau du quiz.
+//   * max_plays : entier 1..20 ou null (illimité).
+//   * time_limit_seconds : durée commune en secondes (10..7200) pour écouter/réécouter le MP3 et répondre à toutes les questions du groupe.
+//     Si omis (ou inférieur à la durée du MP3), le chronomètre s’ajuste automatiquement côté élève à la durée réelle de l’audio.
+// - Sur chaque question liée à une piste : ajoutez "audio_track_id": "aud-1" (ou directement "audio_url", "audio_title", "audio_max_plays", "audio_time_limit_seconds").
+// - Regroupement automatique : 2 questions ou plus partageant la même piste audio s’affichent ensemble dans une grille à 2 colonnes sous le lecteur MP3
+//   avec un chronomètre commun, et restent regroupées même lorsque l’ordre des questions est mélangé. Un même quiz peut contenir plusieurs pistes audio.
 // competency (facultatif) décrit la compétence ciblée en langage clair; skill_code (facultatif) est son identifiant stable en SNAKE_CASE.\n// Garder le même skill_code pour la même compétence dans les quiz et exercices. Ne pas déduire ces champs du seul titre ou niveau.\n// error_categories et error_category_map restent facultatifs et doivent être définis/validés par l’enseignant.\n// points détermine le barème; explanation (facultative) est montrée dans la correction.
 // Les commentaires sont ignorés par l’importateur et ne modifient pas les données du quiz.
 

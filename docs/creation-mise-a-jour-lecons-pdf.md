@@ -9,7 +9,7 @@ Ce guide décrit la préparation d'une leçon, l'organisation de ses titres et s
 1. Ouvrir l'administration des leçons et créer une nouvelle leçon ou modifier un brouillon existant.
 2. Renseigner le titre italien, le titre français, le niveau, la durée et l'objectif.
 3. Construire les blocs pédagogiques dans l'ordre de lecture souhaité.
-4. Conserver les blocs interactifs `dialogue` et `discovery` pour l'expérience élève ; ils ne sont pas exportés comme sections de cours dans le PDF.
+4. Conserver les blocs interactifs `dialogue`, `listening` (écoute MP3 et questions groupées) et `discovery` pour l'expérience élève ; ils ne sont pas exportés comme sections de cours dans le PDF.
 5. Vérifier les exemples, tableaux, règles, exceptions et exercices avant l'enregistrement.
 
 ## 2. Organiser les titres dans « Structure du PDF »

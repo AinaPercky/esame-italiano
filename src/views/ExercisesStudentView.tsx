@@ -151,6 +151,8 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
   const groupTimerKeyRef = useRef('');
   const extendedExerciseAudioKeysRef = useRef<Set<string>>(new Set());
   const localSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const batchAnswersRef = useRef<Record<string, unknown>>({});
+  const answerRef = useRef<string>('');
 
   const toggleSound = () => {
     const next = !soundEnabled;
@@ -228,7 +230,9 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
     serverClockOffset.current = Date.now() - new Date(nextQuestion.server_now).getTime();
     setActive(nextQuestion);
     setCorrection(nextQuestion.correction || null);
-    setAnswer(nextQuestion.correction?.student_answer == null ? '' : String(nextQuestion.correction.student_answer));
+    const restoredSingle = nextQuestion.correction?.student_answer == null ? '' : String(nextQuestion.correction.student_answer);
+    answerRef.current = restoredSingle;
+    setAnswer(restoredSingle);
     timeoutLock.current = false;
     setRemaining(nextQuestion.seconds_remaining);
   }, [onFullscreenChange, refresh]);
@@ -260,37 +264,44 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
     };
     setActive(nextQuestion);
     setCorrection(null);
+    batchAnswersRef.current = answers;
     const savedAnswer = answers[item.question.id];
-    setAnswer(typeof savedAnswer === 'string' ? savedAnswer : savedAnswer == null ? '' : JSON.stringify(savedAnswer));
+    const normalizedSaved = typeof savedAnswer === 'string' ? savedAnswer : savedAnswer == null ? '' : JSON.stringify(savedAnswer);
+    answerRef.current = normalizedSaved;
+    setAnswer(normalizedSaved);
     timeoutLock.current = false;
     setRemaining(secondsRemaining);
   }, []);
 
   const updateGroupQuestionAnswer = useCallback((questionId: string, value: string) => {
     if (active && questionId === active.question.id) {
+      answerRef.current = value;
       setAnswer(value);
     }
     if (!batchMode || !active) return;
-    const nextAnswers = { ...batchAnswers, [questionId]: value };
+    const nextAnswers = { ...batchAnswersRef.current, [questionId]: value };
+    batchAnswersRef.current = nextAnswers;
     setBatchAnswers(nextAnswers);
     const write = localSaveQueueRef.current.catch(() => undefined).then(() =>
       saveWrittenExamDraft(active.attempt_id, nextAnswers, batchIndex)
     );
     localSaveQueueRef.current = write;
     void write.catch((e) => setError(e instanceof Error ? e.message : 'La sauvegarde locale a échoué.'));
-  }, [active, batchAnswers, batchIndex, batchMode]);
+  }, [active, batchIndex, batchMode]);
 
   const updateAnswer = useCallback((value: string) => {
+    answerRef.current = value;
     setAnswer(value);
     if (!batchMode || !active) return;
-    const nextAnswers = { ...batchAnswers, [active.question.id]: value };
+    const nextAnswers = { ...batchAnswersRef.current, [active.question.id]: value };
+    batchAnswersRef.current = nextAnswers;
     setBatchAnswers(nextAnswers);
     const write = localSaveQueueRef.current.catch(() => undefined).then(() =>
       saveWrittenExamDraft(active.attempt_id, nextAnswers, batchIndex)
     );
     localSaveQueueRef.current = write;
     void write.catch((e) => setError(e instanceof Error ? e.message : 'La sauvegarde locale a échoué.'));
-  }, [active, batchAnswers, batchIndex, batchMode]);
+  }, [active, batchIndex, batchMode]);
 
   const submit = useCallback(async (value?: string) => {
     if (!active || submitting || correction) return;
@@ -298,8 +309,9 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
     if (batchMode && batchBundle) {
       // Si un groupe d'écoute est actif (>= 2 questions liées au même MP3), on valide et avance le groupe entier.
       if (activeExerciseGroup) {
-        const nextAnswers = { ...batchAnswers };
+        const nextAnswers = { ...batchAnswersRef.current };
         if (value !== undefined) nextAnswers[active.question.id] = value;
+        batchAnswersRef.current = nextAnswers;
         const localWrite = localSaveQueueRef.current.catch(() => undefined).then(() =>
           saveWrittenExamDraft(active.attempt_id, nextAnswers, activeExerciseGroup.endIndex)
         );
@@ -308,6 +320,20 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
           await localWrite;
           const isLastGroup = activeExerciseGroup.endIndex >= batchBundle.questions.length - 1;
           if (isLastGroup) {
+            let currentBundle = batchBundle;
+            let cursor = batchIndex;
+            while (cursor < activeExerciseGroup.endIndex) {
+              const stepQ = currentBundle.questions[cursor]?.question;
+              if (!stepQ) break;
+              const transition = await exerciseService.advanceAttemptBatch(
+                active.attempt_id,
+                stepQ.id,
+                nextAnswers[stepQ.id] ?? ''
+              );
+              cursor = transition.current_question_index;
+              currentBundle = withBatchQuestionTiming(currentBundle, cursor, transition);
+              if (cursor >= activeExerciseGroup.endIndex) break;
+            }
             const submitted = await exerciseService.submitAttemptBatch(active.attempt_id, nextAnswers);
             try { await deleteWrittenExamDraft(active.attempt_id); } catch { /* remise confirmée */ }
             const completedReview: ExerciseAttemptReview = {
@@ -355,11 +381,13 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
             setAttemptReview(completedReview);
             setHistoryExerciseId(batchBundle.exercise_id);
             setBatchBundle(null);
+            batchAnswersRef.current = {};
             setBatchAnswers({});
             setBatchIndex(0);
             setBatchMode(false);
             setActive(null);
             setCorrection(null);
+            answerRef.current = '';
             setAnswer('');
             groupTimerKeyRef.current = '';
             setGroupRemaining(null);
@@ -403,8 +431,10 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
         return;
       }
 
-      const currentAnswer = value === undefined ? answer : value;
-      const nextAnswers = { ...batchAnswers, [active.question.id]: currentAnswer };
+      const rawCurrent = value === undefined ? (batchAnswersRef.current[active.question.id] ?? answerRef.current) : value;
+      const currentAnswer = typeof rawCurrent === 'string' ? rawCurrent : rawCurrent == null ? '' : JSON.stringify(rawCurrent);
+      const nextAnswers = { ...batchAnswersRef.current, [active.question.id]: currentAnswer };
+      batchAnswersRef.current = nextAnswers;
       setBatchAnswers(nextAnswers);
       const localWrite = localSaveQueueRef.current.catch(() => undefined).then(() =>
         saveWrittenExamDraft(active.attempt_id, nextAnswers, batchIndex)
@@ -505,7 +535,7 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
       return;
     }
     try {
-      const result = await exerciseService.submitAnswer(active.attempt_id, value === undefined ? answer : value);
+      const result = await exerciseService.submitAnswer(active.attempt_id, value === undefined ? answerRef.current : value);
       if (result.correct) {
         if (!advanceLock.current) {
           advanceLock.current = true;
@@ -524,13 +554,13 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
       }
     } catch (e) { setError(e instanceof Error ? e.message : 'Validation impossible. Réessayez.'); }
     finally { setSubmitting(false); }
-  }, [active, answer, applyAttemptState, correction, submitting, batchMode, batchBundle, batchAnswers, batchIndex, activateBatchQuestion, activeExerciseGroup, onFullscreenChange, refresh]);
+  }, [active, applyAttemptState, correction, submitting, batchMode, batchBundle, batchIndex, activateBatchQuestion, activeExerciseGroup, onFullscreenChange, refresh]);
 
   useEffect(() => {
     const effectiveRemaining = activeExerciseGroup && groupRemaining !== null ? groupRemaining : remaining;
     if (active && effectiveRemaining <= 0 && !correction && !submitting && !timeoutLock.current) {
       timeoutLock.current = true;
-      void submit(activeExerciseGroup ? undefined : '');
+      void submit();
     }
     if (!active || correction) timeoutLock.current = false;
   }, [active, remaining, groupRemaining, activeExerciseGroup, correction, submitting, submit]);
@@ -622,8 +652,9 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
     try {
       if (batchMode && batchBundle) {
         if (batchIndex < batchBundle.questions.length - 1) {
-          const currentAnswer = batchAnswers[active.question.id] ?? answer;
-          const nextAnswers = { ...batchAnswers, [active.question.id]: currentAnswer };
+          const currentAnswer = batchAnswersRef.current[active.question.id] ?? answerRef.current;
+          const nextAnswers = { ...batchAnswersRef.current, [active.question.id]: currentAnswer };
+          batchAnswersRef.current = nextAnswers;
           setBatchAnswers(nextAnswers);
           await localSaveQueueRef.current.catch(() => undefined);
           const transition = await exerciseService.advanceAttemptBatch(
@@ -744,7 +775,7 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
       );
     }
     if (question.type === 'reorder') {
-      return <QuizReorderList question={question} answer={answer} onChange={setAnswer} theme="navy"/>;
+      return <QuizReorderList question={question} answer={answer} onChange={updateAnswer} theme="navy"/>;
     }
     if (question.type === 'verbes_trous' && question.verbes_trous) {
       return (
@@ -773,8 +804,11 @@ export const ExercisesStudentView: React.FC<ExercisesStudentViewProps> = ({ onFu
     onFullscreenChange(false);
     setActive(null);
     setBatchBundle(null);
+    batchAnswersRef.current = {};
+    setBatchAnswers({});
     setBatchMode(false);
     setCorrection(null);
+    answerRef.current = '';
     setAnswer('');
     setError('');
     timeoutLock.current = false;

@@ -315,7 +315,7 @@ const QuizDropdown: React.FC<{ choices: LessonQuizChoice[]; onSubmit: (choice: L
           <legend>Choisissez une réponse</legend>
           <div className="lesson-quiz-radio-options">
             {choices.map((choice, index) => {
-              const checked = selectedId === choice.id;
+              const checked = Boolean(selectedId) && selectedId === choice.id;
               const inputId = `${radioGroupId}-${choice.id}`;
               return (
                 <label key={choice.id} htmlFor={inputId} className={`lesson-quiz-radio-option ${checked ? 'is-selected' : ''} ${disabled ? 'is-disabled' : ''}`}>

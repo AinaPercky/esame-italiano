@@ -308,4 +308,44 @@ test('computeRecommendedAudioGroupSeconds sizes group timer above audio duration
   assert.equal(computeRecommendedAudioGroupSeconds(null, 4, null), null);
 });
 
+test('timeout migration and student runners preserve already-answered questions without pressing Valider', async () => {
+  const { readFileSync } = await import('node:fs');
+  const migrationSql = readFileSync(
+    new URL('../../supabase/migrations/20261222120000_preserve_answered_on_timeout.sql', import.meta.url),
+    'utf8'
+  );
+  const exercisesView = readFileSync(new URL('../views/ExercisesStudentView.tsx', import.meta.url), 'utf8');
+  const writtenExamsView = readFileSync(new URL('../views/StudentWrittenExamsView.tsx', import.meta.url), 'utf8');
+  const studentSpaceView = readFileSync(new URL('../views/StudentSpaceView.tsx', import.meta.url), 'utf8');
+
+  // Exercises SQL: answered questions are graded (v_timed_out := NOT v_has_answer AND ...)
+  assert.match(migrationSql, /CREATE OR REPLACE FUNCTION public\.exercise_has_submitted_answer/);
+  assert.match(migrationSql, /v_timed_out := NOT v_has_answer\s+AND \(v_attempt\.current_question_deadline_at IS NULL OR clock_timestamp\(\) >= v_attempt\.current_question_deadline_at\);/);
+  // Quiz launch-scoped SQL: merges unvalidated browser answers with DB-evaluated ones and keeps v_raw_score on timeout
+  assert.match(migrationSql, /v_answers := v_browser_answers \|\| coalesce\(v_eval_answers, '\{\}'::jsonb\);/);
+  assert.match(migrationSql, /v_score := v_raw_score;/);
+  // Written exam SQL: grouped audio sections allow answering/submitting any question in the active group
+  assert.match(migrationSql, /CREATE OR REPLACE FUNCTION public\.written_exam_question_windows/);
+  assert.match(migrationSql, /CASE WHEN v_win\.is_grouped_audio THEN v_win\.section_start_offset ELSE v_win\.offset_seconds END/);
+
+  // Exercises UI: timeout submits live draft instead of wiping it with '' and advances last group before submitAttemptBatch
+  assert.doesNotMatch(exercisesView, /void submit\(activeExerciseGroup \? undefined : ''\)/);
+  assert.match(exercisesView, /while \(cursor < activeExerciseGroup\.endIndex\)/);
+  assert.match(exercisesView, /batchAnswersRef\.current/);
+
+  // Written Exams UI: grouped audio uses effective durations and checks group remaining time in updateAnswer
+  assert.match(writtenExamsView, /getSectionEffectiveQuestionDurations/);
+  assert.match(writtenExamsView, /targetRemainingSeconds <= 0/);
+
+  // Quiz UI: timeout banner tells students their answered questions are counted even without clicking Valider
+  assert.match(studentSpaceView, /prises en compte pour le calcul de votre note/);
+
+  // QCM components: no option may appear checked/active when unanswered (even if an option value is empty)
+  const runner = readFileSync(new URL('../components/AssessmentRunner.tsx', import.meta.url), 'utf8');
+  const groupedPanel = readFileSync(new URL('../components/audio/GroupedListeningPanel.tsx', import.meta.url), 'utf8');
+  const lessonRenderer = readFileSync(new URL('../components/lessons/LessonRenderer.tsx', import.meta.url), 'utf8');
+  assert.match(runner, /Boolean\(selectedValue\) && selectedValue === opt\.value/);
+  assert.match(groupedPanel, /Boolean\(selectedValue\) && selectedValue === opt\.value/);
+  assert.match(lessonRenderer, /Boolean\(selectedId\) && selectedId === choice\.id/);
+});
 

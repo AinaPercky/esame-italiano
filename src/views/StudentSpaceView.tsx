@@ -1624,7 +1624,7 @@ export const StudentSpaceView: React.FC<StudentSpaceViewProps> = ({
                       ⏰ Temps imparti écoulé !
                     </h3>
                     <p className="text-xs text-rose-800">
-                      Votre réponse n'a pas pu être validée avant la fin du chronomètre dédié au quiz. Votre note pour ce quiz a été fixée à <strong>0 / 20</strong> selon le règlement officiel.
+                      Le chronomètre dédié au quiz est arrivé à expiration : votre quiz a été clôturé automatiquement. Toutes les réponses déjà saisies (y compris sans appui préalable sur « Valider ») ont bien été prises en compte pour le calcul de votre note.
                     </p>
                   </div>
                 </div>

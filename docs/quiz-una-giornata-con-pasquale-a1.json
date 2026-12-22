@@ -1,0 +1,93 @@
+{
+  "title": "Compréhension A1 – Una giornata con Pasquale",
+  "description": "Ogni giorno Pasquale, che lavora come medico, si reca in ospedale. Al mattino si sveglia molto presto, perché il suo turno comincia alle 7:00. Pasquale va al lavoro in automobile, perché ha un posto riservato nel parcheggio dell'ospedale e in questo modo non perde tempo. La specializzazione di Pasquale è la pediatria, e questo vuol dire che cura i bambini. Poter aiutare un bambino che soffre è quello che Pasquale desidera maggiormente. Durante la sua pausa pranzo, Pasquale passa il tempo con i colleghi con i quali ama mangiare e parlare dei pazienti che hanno visitato al mattino. Il suo turno di lavoro termina alle 18:00, ma spesso può capitare che debba rimanere anche la notte per qualche emergenza.",
+  "category": "Compréhension écrite",
+  "level": "A1",
+  "duration_minutes": 6,
+  "questions": [
+    {
+      "type": "qcm",
+      "question": "Che lavoro fa Pasquale?",
+      "options": [
+        "L'insegnante",
+        "Il medico",
+        "L'astronauta",
+        "L'autista"
+      ],
+      "correct_answer": "Il medico",
+      "points": 1,
+      "time_limit_seconds": 30,
+      "explanation": "Il testo dice: « Ogni giorno Pasquale, che lavora come medico, si reca in ospedale. »"
+    },
+    {
+      "type": "qcm",
+      "question": "Qual è la specializzazione di Pasquale?",
+      "options": [
+        "La pediatria",
+        "La neurologia",
+        "La cardiologia",
+        "Non ha specializzazione"
+      ],
+      "correct_answer": "La pediatria",
+      "points": 1,
+      "time_limit_seconds": 30,
+      "explanation": "La specializzazione di Pasquale è la pediatria (cura i bambini)."
+    },
+    {
+      "type": "qcm",
+      "question": "Con quale mezzo Pasquale si reca al lavoro?",
+      "options": [
+        "In autobus",
+        "A piedi",
+        "In bicicletta",
+        "In automobile"
+      ],
+      "correct_answer": "In automobile",
+      "points": 1,
+      "time_limit_seconds": 30,
+      "explanation": "Pasquale va al lavoro in automobile perché ha un posto riservato nel parcheggio."
+    },
+    {
+      "type": "qcm",
+      "question": "Qual è la cosa che Pasquale ama del suo lavoro?",
+      "options": [
+        "Il guadagno",
+        "L'orario di lavoro",
+        "Curare i bambini",
+        "Non ama il suo lavoro"
+      ],
+      "correct_answer": "Curare i bambini",
+      "points": 1,
+      "time_limit_seconds": 30,
+      "explanation": "Poter aiutare e curare un bambino che soffre è ciò che desidera maggiormente."
+    },
+    {
+      "type": "qcm",
+      "question": "A che ora inizia il turno di Pasquale?",
+      "options": [
+        "Alle 7:00",
+        "Alle 10:00",
+        "Alle 15:00",
+        "Non ha un turno"
+      ],
+      "correct_answer": "Alle 7:00",
+      "points": 1,
+      "time_limit_seconds": 30,
+      "explanation": "Al mattino il suo turno comincia alle 7:00."
+    },
+    {
+      "type": "qcm",
+      "question": "A che ora finisce il turno Pasquale?",
+      "options": [
+        "Alle 18:00 sempre",
+        "Alle 18:00 ma spesso resta la notte",
+        "Alle 20:00",
+        "Non ha un turno"
+      ],
+      "correct_answer": "Alle 18:00 ma spesso resta la notte",
+      "points": 1,
+      "time_limit_seconds": 30,
+      "explanation": "Il suo turno termina alle 18:00, ma spesso può capitare che resti anche la notte per qualche emergenza."
+    }
+  ]
+}

@@ -146,3 +146,41 @@ Règles :
 4. `competency` décrit l’objectif mesurable de la question, pas la réponse attendue ni la catégorie générale (ex. « Grammaire »).
 5. `error_categories` et `error_category_map` restent facultatifs et réservés à une définition validée par l’enseignant ; ne pas les générer automatiquement.
 6. Lors d’une conversion quiz ↔ exercice, conserver ces métadonnées sans modifier les contenus, notes ou tentatives d’origine.
+
+## Écoute MP3 et questionnaires groupés
+
+Le module Exercices prend en charge l’import de fichiers audio MP3 (bucket `learning-audio`, `.mp3` jusqu’à 20 Mo ou URL HTTP/HTTPS) et le regroupement de plusieurs questions autour d’un même enregistrement.
+
+Champs facultatifs portés sur chaque question de `questions[]` :
+
+| Champ | Type | Rôle |
+|---|---|---|
+| `audio_track_id` | chaîne | Identifiant stable regroupant les questions qui partagent le même fichier audio (ex. `aud-1`). |
+| `audio_url` | chaîne | URL HTTP/HTTPS du fichier MP3. |
+| `audio_title` | chaîne | Titre affiché sur le lecteur audio. |
+| `audio_filename` | chaîne | Nom de fichier facultatif. |
+| `audio_max_plays` | entier (`1..20`) ou `null` | Nombre maximal d’écoutes autorisées (`null` = illimité). |
+| `audio_time_limit_seconds` | entier (`10..7200`) ou `null` | Durée commune en secondes pour écouter/réécouter le MP3 et répondre à tout le groupe. |
+
+```json
+{
+  "id": "q_audio_1",
+  "type": "qcm",
+  "question": "Dove si svolge il dialogo?",
+  "options": ["Al bar", "In stazione", "In banca"],
+  "correct_answer": "Al bar",
+  "points": 1,
+  "time_limit_seconds": 30,
+  "audio_track_id": "aud-bar",
+  "audio_url": "https://.../learning-audio/exercises/dialogue-bar.mp3",
+  "audio_title": "Dialogue au bar",
+  "audio_max_plays": 3,
+  "audio_time_limit_seconds": 240
+}
+```
+
+Comportement :
+- **Interface enseignant** : le panneau **Pistes audio MP3** permet d’importer un ou plusieurs MP3, de remplacer un fichier sans détacher les questions liées, d’ajouter une question liée ou de rattacher en un clic les questions sans audio. La durée réelle du MP3 est détectée avec une suggestion de durée de groupe.
+- **Interface élève** : lorsque 2 questions ou plus partagent le même `audio_track_id` (ou la même `audio_url`), elles restent contiguës lors du mélange, s’affichent ensemble sous le lecteur MP3 dans une grille à 2 colonnes (choix `a / b / c / d`) et partagent un chronomètre commun. Si `audio_time_limit_seconds` est omis (ou inférieur à la durée du MP3), le minuteur s’ajuste automatiquement côté élève à la durée réelle de l’audio plus une marge de réécoute et de réponse.
+- **Base de données** : requiert l’application de `supabase/migrations/20261222090000_audio_listening_support.sql` (bucket `learning-audio`, politiques RLS et conservation de `audio_url` lors de l’assainissement élève).
+

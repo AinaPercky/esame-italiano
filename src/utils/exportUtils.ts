@@ -470,7 +470,7 @@ export const exportStudentBulletinPDF = (data: StudentBulletinData): void => {
   const quizRows = bestSubmissions.map((submission, index) => {
     const quiz = quizzes.find(item => item.id === submission.quiz_id);
     const status = submission.status === 'missed' ? 'Absent · 0/20'
-      : submission.status === 'timeout' ? 'Timeout · 0/20' : 'Terminé';
+      : submission.status === 'timeout' ? 'Temps écoulé' : 'Terminé';
     return [
       String(index + 1),
       quiz?.title || submission.quiz_title,

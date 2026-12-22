@@ -19,8 +19,21 @@ export const formatWrittenDurationLabel=(seconds:number):string=>{const safe=Mat
 export const captureLiveExpressionAnswer=(answers:Record<string,unknown>,questionId:string,liveText:string|null|undefined):Record<string,unknown>=>{if(liveText===null||liveText===undefined)return answers;if(answers[questionId]===liveText)return answers;return {...answers,[questionId]:liveText};};
 export const getDefaultWrittenQuestionTimeLimit=(question:any):number=>{const type=question?.type??question?.question_type;if(type==='expression_ecrite')return DEFAULT_WRITTEN_EXPRESSION_TIME_LIMIT_SECONDS;return type==='text'||type==='verbes_trous'||type==='mots_trous'?DEFAULT_WRITTEN_TEXT_TIME_LIMIT_SECONDS:DEFAULT_WRITTEN_QCM_TIME_LIMIT_SECONDS;};
 export const getWrittenQuestionTimeLimit=(question:any):number=>{const raw=question?.time_limit_seconds??question?.public_data?.time_limit_seconds;const value=raw===undefined||raw===null||raw===''?getDefaultWrittenQuestionTimeLimit(question):Number(raw);return Number.isInteger(value)&&value>=1&&value<=3600?value:getDefaultWrittenQuestionTimeLimit(question);};
-export const getTimedQuestionIndex=(sections:any[],startedAt:string,now=Date.now()):number=>{const flat=sections.flatMap(section=>section.questions||[]);let elapsed=Math.max(0,(now-new Date(startedAt).getTime())/1000);for(let i=0;i<flat.length;i++){const duration=getWrittenQuestionTimeLimit(flat[i]);if(elapsed<duration)return i;elapsed-=duration;}return flat.length;};
-export const getTimedQuestionRemainingSeconds=(sections:any[],index:number,startedAt:string,now=Date.now()):number=>{const flat=sections.flatMap(section=>section.questions||[]);if(index<0||index>=flat.length)return 0;const offset=flat.slice(0,index).reduce((sum,q)=>sum+getWrittenQuestionTimeLimit(q),0);const deadline=new Date(startedAt).getTime()+(offset+getWrittenQuestionTimeLimit(flat[index]))*1000;return Math.max(0,Math.ceil((deadline-now)/1000));};
+export const getSectionEffectiveQuestionDurations=(section:any):number[]=>{
+ const questions=section?.questions||[];
+ const base=questions.map((question:any)=>getWrittenQuestionTimeLimit(question));
+ const hasAudio=Boolean(section?.support_audio_url&&/^https?:\/\//i.test(String(section.support_audio_url).trim()));
+ const rawAudioLimit=Number(section?.support_audio_time_limit_seconds);
+ const sum=base.reduce((total:number,item:number)=>total+item,0);
+ if(hasAudio&&base.length>=2&&Number.isFinite(rawAudioLimit)&&rawAudioLimit>sum){
+  const next=[...base];
+  next[next.length-1]+=Math.round(rawAudioLimit-sum);
+  return next;
+ }
+ return base;
+};
+export const getTimedQuestionIndex=(sections:any[],startedAt:string,now=Date.now()):number=>{const flat=sections.flatMap(section=>getSectionEffectiveQuestionDurations(section));let elapsed=Math.max(0,(now-new Date(startedAt).getTime())/1000);for(let i=0;i<flat.length;i++){const duration=flat[i];if(elapsed<duration)return i;elapsed-=duration;}return flat.length;};
+export const getTimedQuestionRemainingSeconds=(sections:any[],index:number,startedAt:string,now=Date.now()):number=>{const flat=sections.flatMap(section=>getSectionEffectiveQuestionDurations(section));if(index<0||index>=flat.length)return 0;const offset=flat.slice(0,index).reduce((sum,d)=>sum+d,0);const deadline=new Date(startedAt).getTime()+(offset+flat[index])*1000;return Math.max(0,Math.ceil((deadline-now)/1000));};
 export const formatWrittenExamTimeSaveError=(error:unknown):string=>{
  const value=error&&typeof error==='object'?error as {code?:unknown;message?:unknown}:undefined;
  const message=typeof value?.message==='string'?value.message:'';

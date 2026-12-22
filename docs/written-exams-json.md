@@ -101,9 +101,17 @@ Ces options ne remplacent pas une surveillance physique et ne garantissent pas �
 | `fixed_position` | booléen | Si `true`, conserve la position de la section. |
 | `support_text` | chaîne | Texte partagé par les questions de la section. |
 | `support_url` | chaîne | Lien HTTP ou HTTPS vers un document externe. |
+| `support_audio_url` | chaîne | URL HTTP/HTTPS d’un fichier MP3 partagé par toutes les questions de la section. |
+| `support_audio_title` | chaîne | Titre affiché sur le lecteur MP3 de la section. |
+| `support_audio_max_plays` | entier (`1..20`) ou `null` | Limite d’écoutes autorisées (`null` = illimité). |
+| `support_audio_time_limit_seconds` | entier (`10..7200`) ou `null` | Temps conseillé/limite en secondes pour écouter/réécouter le MP3 et répondre à l’ensemble des questions de la section. |
 | `questions` | tableau | Obligatoire : au moins une question. |
 
 Un même texte de compréhension peut être placé dans `support_text` plutôt que répété dans chaque énoncé. Le lien `support_url` est facultatif ; les fichiers locaux et les téléversements directs de PDF ne sont pas pris en charge par ce champ.
+
+### Compréhension orale par section (MP3 et questions groupées)
+
+Lorsque `support_audio_url` est défini sur une section contenant **2 questions ou plus**, toutes les questions de cette section s’affichent ensemble sous le lecteur MP3 dans une grille à 2 colonnes (options `a / b / c / d`) avec un chronomètre commun pour la section, tout en conservant le mélange aléatoire des questions et l’isolation des corrigés côté serveur. La durée disponible pour la section respecte au minimum la somme des `time_limit_seconds` des questions (et le plafond `support_audio_time_limit_seconds` côté affichage). Requires `supabase/migrations/20261222090000_audio_listening_support.sql`.
 
 ## Note d’expression écrite corrigée par le professeur
 

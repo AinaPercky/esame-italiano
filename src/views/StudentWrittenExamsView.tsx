@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BookOpen, CheckCircle2, Clock, FileText, Lock, Play, Save, ShieldAlert, Send, ChevronRight, ChevronDown, RotateCcw, CalendarDays } from 'lucide-react';
 import { writtenExamService } from '../services/writtenExamService';
 import type { AuthUser } from '../services/authService';
-import { applyWrittenExamOrder, captureLiveExpressionAnswer, WrittenAttempt, getTimedQuestionIndex, getTimedQuestionRemainingSeconds, getWrittenQuestionTimeLimit, isExpressionEcriteQuestion, shouldDisqualifyWrittenExamVisibilityChange } from '../utils/writtenExam';
+import { applyWrittenExamOrder, captureLiveExpressionAnswer, WrittenAttempt, getSectionEffectiveQuestionDurations, getTimedQuestionIndex, getTimedQuestionRemainingSeconds, getWrittenQuestionTimeLimit, isExpressionEcriteQuestion, shouldDisqualifyWrittenExamVisibilityChange } from '../utils/writtenExam';
 import { QuizClozeInput, parseQuestionClozePrompt } from '../components/QuizClozeInput';
 import { QuizReorderList } from '../components/QuizReorderList';
 import { VerbesTrousQuestion } from '../components/verbesTrous/VerbesTrousQuestion';
@@ -194,7 +194,7 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
     setValidating(true);
     try {
       await localSaveQueueRef.current;
-      let cursor = index;
+      let cursor = Math.max(index, getTimedQuestionIndex(orderedSections, timerStartedAtRef.current));
       while (cursor <= sectionEndIndex) {
         const stepQ = flat[cursor]?.question;
         if (!stepQ) break;
@@ -202,11 +202,20 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
           const liveText = flushLiveExpressionAnswer(stepQ.id, cursor) ?? '';
           await writtenExamService.saveQuestionAnswer(attempt.attempt_id, stepQ.id, liveText, false).catch(() => {});
         }
-        const progress = await writtenExamService.advanceQuestion(attempt.attempt_id, stepQ.id);
-        if (!progress.advanced) break;
-        timerStartedAtRef.current = progress.question_timer_started_at || timerStartedAtRef.current;
-        const serverIndex = getTimedQuestionIndex(orderedSections, timerStartedAtRef.current);
-        cursor = Math.min(flat.length - 1, Math.max(cursor + 1, serverIndex));
+        try {
+          const progress = await writtenExamService.advanceQuestion(attempt.attempt_id, stepQ.id);
+          if (!progress.advanced) break;
+          timerStartedAtRef.current = progress.question_timer_started_at || timerStartedAtRef.current;
+          const serverIndex = getTimedQuestionIndex(orderedSections, timerStartedAtRef.current);
+          cursor = Math.min(flat.length - 1, Math.max(cursor + 1, serverIndex));
+        } catch (advanceError) {
+          const refreshedIndex = getTimedQuestionIndex(orderedSections, timerStartedAtRef.current);
+          if (refreshedIndex > cursor) {
+            cursor = refreshedIndex;
+            continue;
+          }
+          throw advanceError;
+        }
       }
       const nextActiveIndex = Math.min(flat.length - 1, Math.max(sectionEndIndex + 1, cursor));
       setIndex(nextActiveIndex);
@@ -406,10 +415,30 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
   };
 
   const updateAnswer = (questionId: string, value: any) => {
-    const targetQuestion = flat.find((item) => item.question.id === questionId)?.question;
+    const targetItem = flat.find((item) => item.question.id === questionId);
+    const targetQuestion = targetItem?.question;
+    const targetSection = targetItem?.section;
+    const targetSectionAudioUrl = targetSection
+      ? (isSafeAudioUrl(targetSection.support_audio_url)
+          ? targetSection.support_audio_url
+          : isLikelyMp3Url(targetSection.support_url)
+            ? targetSection.support_url
+            : '')
+      : '';
+    const targetIsGroupedAudio = Boolean(targetSectionAudioUrl) && (targetSection?.questions?.length || 0) >= 2;
+    const targetRemainingSeconds = targetIsGroupedAudio && timerStartedAtRef.current
+      ? (() => {
+          const targetSectionPos = orderedSections.indexOf(targetSection);
+          const targetSectionOffset = orderedSections
+            .slice(0, Math.max(0, targetSectionPos))
+            .reduce((sum, sec) => sum + getSectionEffectiveQuestionDurations(sec).reduce((s, d) => s + d, 0), 0);
+          const targetSectionTotal = getSectionEffectiveQuestionDurations(targetSection).reduce((sum, d) => sum + d, 0);
+          return Math.max(0, Math.ceil((new Date(timerStartedAtRef.current).getTime() + (targetSectionOffset + targetSectionTotal) * 1000 - Date.now()) / 1000));
+        })()
+      : questionSeconds;
     if (isExpressionEcriteQuestion(targetQuestion)) {
       if (advancingRef.current || submitLock.current) return;
-    } else if (questionSeconds <= 0 || advancingRef.current || submitLock.current) {
+    } else if (targetRemainingSeconds <= 0 || advancingRef.current || submitLock.current) {
       return;
     }
     const next = { ...answersRef.current, [questionId]: value };
@@ -499,18 +528,21 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
     const sectionEndIndex = isGroupedAudioSection
       ? sectionStartIndex + sectionQuestions.length - 1
       : index;
+    const currentSectionPos = orderedSections.indexOf(current.section);
     const sectionOffsetSecs = isGroupedAudioSection
-      ? flat.slice(0, sectionStartIndex).reduce((sum, item) => sum + getWrittenQuestionTimeLimit(item.question), 0)
+      ? orderedSections
+          .slice(0, Math.max(0, currentSectionPos))
+          .reduce((sum, sec) => sum + getSectionEffectiveQuestionDurations(sec).reduce((s, d) => s + d, 0), 0)
       : 0;
-    const serverSectionSumSecs = isGroupedAudioSection
-      ? sectionQuestions.reduce((sum, item) => sum + getWrittenQuestionTimeLimit(item), 0)
+    const sectionEffectiveSumSecs = isGroupedAudioSection
+      ? getSectionEffectiveQuestionDurations(current.section).reduce((sum, d) => sum + d, 0)
       : maxQuestionSecs;
     const configuredSectionSecs = isGroupedAudioSection
       ? getAudioGroupTotalSeconds(sectionQuestions, current.section.support_audio_time_limit_seconds, getWrittenQuestionTimeLimit)
       : maxQuestionSecs;
-    const sectionTotalSecs = Math.max(serverSectionSumSecs, configuredSectionSecs);
+    const sectionTotalSecs = Math.max(sectionEffectiveSumSecs, configuredSectionSecs);
     const sectionRemainingSecs = isGroupedAudioSection && timerStartedAtRef.current
-      ? Math.max(0, Math.ceil((new Date(timerStartedAtRef.current).getTime() + (sectionOffsetSecs + serverSectionSumSecs) * 1000 - Date.now()) / 1000))
+      ? Math.max(0, Math.ceil((new Date(timerStartedAtRef.current).getTime() + (sectionOffsetSecs + sectionEffectiveSumSecs) * 1000 - Date.now()) / 1000))
       : questionSeconds;
     const effectiveDisplayRemaining = isGroupedAudioSection ? sectionRemainingSecs : questionSeconds;
     const effectiveDisplayTotal = isGroupedAudioSection ? sectionTotalSecs : maxQuestionSecs;

@@ -1,0 +1,93 @@
+{
+  "title": "Compréhension A1 – Cristina e la sua famiglia",
+  "description": "Mi chiamo Cristina, ho 11 anni e vivo in un paesino nella campagna toscana. Mio padre si chiama Giacomo ed è un apicoltore che produce del miele dolce e squisito: lui mi dice sempre che le api sono degli insetti preziosi che bisogna sempre proteggere. Mia madre, Liliana, è un'illustratrice di libri per bambini che nel tempo libero ama leggere e fare giardinaggio. Ho una sorella più piccola di me che si chiama Ginevra ed ha 7 anni: trascorriamo molto tempo insieme a giocare e a disegnare. Ogni giorno dopo la scuola vado a trovare la nonna Berta che abita vicino a noi: con lei mi piace preparare tanti dolci, come ad esempio la crostata di fragole e i biscotti.",
+  "category": "Compréhension écrite",
+  "level": "A1",
+  "duration_minutes": 6,
+  "questions": [
+    {
+      "type": "qcm",
+      "question": "Dove vive Cristina?",
+      "options": [
+        "In un borgo di montagna",
+        "In un paesino di campagna",
+        "In una grande città",
+        "In una cittadina costiera"
+      ],
+      "correct_answer": "In un paesino di campagna",
+      "points": 1,
+      "time_limit_seconds": 30,
+      "explanation": "Cristina dice: « vivo in un paesino nella campagna toscana »."
+    },
+    {
+      "type": "qcm",
+      "question": "Qual è il mestiere del papà di Cristina?",
+      "options": [
+        "Meccanico",
+        "Avvocato",
+        "Scrittore",
+        "Apicoltore"
+      ],
+      "correct_answer": "Apicoltore",
+      "points": 1,
+      "time_limit_seconds": 30,
+      "explanation": "Suo padre Giacomo è un apicoltore che produce miele."
+    },
+    {
+      "type": "qcm",
+      "question": "Come si chiama la mamma di Cristina?",
+      "options": [
+        "Paola",
+        "Liliana",
+        "Elisabetta",
+        "Laura"
+      ],
+      "correct_answer": "Liliana",
+      "points": 1,
+      "time_limit_seconds": 30,
+      "explanation": "Sua madre si chiama Liliana ed è un'illustratrice di libri per bambini."
+    },
+    {
+      "type": "qcm",
+      "question": "Cosa ama fare la mamma di Cristina nel tempo libero?",
+      "options": [
+        "Correre e nuotare",
+        "Scrivere e cucinare",
+        "Leggere e fare giardinaggio",
+        "Fare shopping e ascoltare musica"
+      ],
+      "correct_answer": "Leggere e fare giardinaggio",
+      "points": 1,
+      "time_limit_seconds": 30,
+      "explanation": "Nel tempo libero Liliana ama leggere e fare giardinaggio."
+    },
+    {
+      "type": "qcm",
+      "question": "Cristina ha fratelli o sorelle?",
+      "options": [
+        "Sì, ha una sorella più piccola",
+        "Sì, ha un fratello più piccolo",
+        "Sì, ha una sorella più grande",
+        "No, Cristina è figlia unica"
+      ],
+      "correct_answer": "Sì, ha una sorella più piccola",
+      "points": 1,
+      "time_limit_seconds": 30,
+      "explanation": "Cristina ha una sorella più piccola di 7 anni che si chiama Ginevra."
+    },
+    {
+      "type": "qcm",
+      "question": "Cosa cucina solitamente Cristina insieme alla sua nonna?",
+      "options": [
+        "Le lasagne",
+        "Le polpette",
+        "La pizza",
+        "I dolci"
+      ],
+      "correct_answer": "I dolci",
+      "points": 1,
+      "time_limit_seconds": 30,
+      "explanation": "Con la nonna Berta le piace preparare tanti dolci (crostata di fragole e biscotti)."
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+{
+  "title": "Écoute B1 – La mia nuova macchina",
+  "description": "Compréhension orale (niveau B1) — 6 questions groupées associées au fichier audio « La mia nuova macchina ». Remplacez l’URL d’exemple par votre fichier MP3 via « Remplacer le fichier MP3 ».",
+  "category": "Compréhension orale",
+  "level": "B1",
+  "duration_minutes": 6,
+  "audio_tracks": [
+    {
+      "id": "aud-la-mia-nuova-macchina",
+      "title": "La mia nuova macchina (B1)",
+      "url": "https://example.com/audio/la-mia-nuova-macchina.mp3",
+      "filename": "la-mia-nuova-macchina.mp3",
+      "max_plays": 3,
+      "time_limit_seconds": 360
+    }
+  ],
+  "questions": [
+    {
+      "type": "qcm",
+      "question": "Perché ho deciso di comprare una macchina nuova?",
+      "options": [
+        "Perché ne volevo due",
+        "Perché mia moglie ne aveva bisogno",
+        "Perché quella vecchia si è rotta",
+        "Perché non mi piaceva quella vecchia"
+      ],
+      "correct_answer": "Perché quella vecchia si è rotta",
+      "points": 1,
+      "time_limit_seconds": 30,
+      "audio_track_id": "aud-la-mia-nuova-macchina",
+      "explanation": "Ho dovuto comprare una macchina nuova perché quella vecchia si è rotta."
+    },
+    {
+      "type": "qcm",
+      "question": "Dove lavoro?",
+      "options": [
+        "In un panificio",
+        "In una pizzeria",
+        "In una fabbrica",
+        "In una scuola"
+      ],
+      "correct_answer": "In una fabbrica",
+      "points": 1,
+      "time_limit_seconds": 30,
+      "audio_track_id": "aud-la-mia-nuova-macchina",
+      "explanation": "Lavoro in una fabbrica (Fiat)."
+    },
+    {
+      "type": "qcm",
+      "question": "Mia moglie di che colore voleva la macchina?",
+      "options": [
+        "Grigia",
+        "Bianca o rosso scuro",
+        "Nera",
+        "Viola"
+      ],
+      "correct_answer": "Bianca o rosso scuro",
+      "points": 1,
+      "time_limit_seconds": 30,
+      "audio_track_id": "aud-la-mia-nuova-macchina",
+      "explanation": "Mia moglie preferiva il bianco o il rosso scuro."
+    },
+    {
+      "type": "qcm",
+      "question": "Qual è lo sconto riservato ai dipendenti Fiat?",
+      "options": [
+        "20%",
+        "15%",
+        "10%",
+        "25%"
+      ],
+      "correct_answer": "20%",
+      "points": 1,
+      "time_limit_seconds": 30,
+      "audio_track_id": "aud-la-mia-nuova-macchina",
+      "explanation": "I dipendenti Fiat hanno diritto a uno sconto."
+    },
+    {
+      "type": "qcm",
+      "question": "Di quale colore sono le macchine più vendute?",
+      "options": [
+        "Bianco o rosso scuro",
+        "Nero",
+        "Grigio",
+        "Blu scuro"
+      ],
+      "correct_answer": "Grigio",
+      "points": 1,
+      "time_limit_seconds": 30,
+      "audio_track_id": "aud-la-mia-nuova-macchina",
+      "explanation": "Il grigio è il colore delle macchine più vendute."
+    },
+    {
+      "type": "qcm",
+      "question": "Perché il grigio è un buon colore?",
+      "options": [
+        "Perché è maschile",
+        "Perché è femminile",
+        "Perché si sporca di meno",
+        "Perché è per i giovani"
+      ],
+      "correct_answer": "Perché si sporca di meno",
+      "points": 1,
+      "time_limit_seconds": 30,
+      "audio_track_id": "aud-la-mia-nuova-macchina",
+      "explanation": "Il grigio è pratico perché si sporca di meno."
+    }
+  ]
+}

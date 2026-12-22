@@ -515,7 +515,7 @@ export const AssessmentQcmOptions: React.FC<AssessmentQcmOptionsProps> = ({
       className={`grid grid-cols-1 gap-3 ${useTwoColumns ? 'sm:grid-cols-2' : ''}`}
     >
       {options.map((opt, idx) => {
-        const isSelected = selectedValue === opt.value;
+        const isSelected = Boolean(selectedValue) && selectedValue === opt.value;
         const letter = String.fromCharCode(65 + idx);
         return (
           <button

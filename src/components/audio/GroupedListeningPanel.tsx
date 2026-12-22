@@ -254,7 +254,7 @@ export const GroupedQcmOptions: React.FC<GroupedQcmOptionsProps> = ({
   return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
       {options.map((opt, idx) => {
-        const isSelected = selectedValue === opt.value;
+        const isSelected = Boolean(selectedValue) && selectedValue === opt.value;
         const letter = OPTION_LETTERS[idx] || String(idx + 1);
         const isMarkedCorrect = revealStatus !== 'pending' && Boolean(correctValues?.includes(opt.value));
         const isMarkedWrong = revealStatus === 'incorrect' && isSelected && !isMarkedCorrect;

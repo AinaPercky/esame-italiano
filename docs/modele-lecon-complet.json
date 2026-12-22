@@ -33,7 +33,8 @@
       "recap": "content.bullets[] et model facultatif (it/fr); synthèse « À retenir » affichée après le quiz inductif. Toujours forcé à la toute fin de la leçon (avant la carte mentale dans le PDF), même s’il est placé au début du JSON ou imbriqué dans un module.",
       "formula": "content.title, content.pdf facultatif et formulas[]: label, parts[] (text, kind=slot/fixed/operator, hint facultatif), examples[]. Révélé après le quiz inductif.",
       "exceptions": "content.title, content.pdf facultatif et items[]: rule, explanation, examples[]. Révélé après le quiz inductif.",
-      "discovery": "content.steps[]: quiz guidé; id, kind, prompt, data, hints (maximum 3), ok, ko et insight. Interactif dans l’application, non imprimé dans le PDF.",
+      "discovery": "content.steps[]: quiz guidé; id, kind, prompt, data, hints (maximum 3), ok, ko et insight. Chaque étape peut aussi inclure data.audio_url (MP3), data.audio_title, data.audio_filename et data.audio_max_plays, ou renvoyer via data.source vers un bloc listening. Interactif dans l’application, non imprimé dans le PDF.",
+      "listening": "Bloc d’écoute MP3 interactive : content.title, content.description facultative, content.audio_url (MP3 HTTP/HTTPS ou bucket learning-audio), content.audio_filename facultatif, content.max_plays (entier 1..20 ou null), content.time_limit_seconds (10..7200 ou null pour chrono groupé), content.transcript facultatif. Toutes les questions discovery liées à ce bloc (via data.source ou automatiquement s’il n’y a qu’un seul bloc listening sans audio par question) s’affichent regroupées en grille 2 colonnes sous le lecteur MP3. Non imprimé dans le PDF.",
       "module": "content.title, emoji facultatif, tag_type facultatif, content.pdf facultatif et content.blocks[] imbriqués. Sert de conteneur hiérarchique naturel pour regrouper titres, sous-titres et sous-sous-titres."
     },
     "pdfStructureAndHierarchy": {
