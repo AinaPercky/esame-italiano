@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createWrittenExamSubjectPdf } from './writtenExamSubjectPdf';
+import { createWrittenExamSubjectPdf, getWrittenExamQuestionScoringLabel, getWrittenExamSubjectSummary } from './writtenExamSubjectPdf';
 import type { WrittenExam } from './writtenExam';
 
 test('teacher subject PDF renders shared reading text and cloze questions without mutating the definition', () => {
@@ -60,5 +60,16 @@ test('teacher subject PDF renders shared reading text and cloze questions withou
   const before = JSON.stringify(exam);
   const pdf = createWrittenExamSubjectPdf(exam);
   assert.ok(pdf.output('arraybuffer').byteLength > 1000);
+  const summary = getWrittenExamSubjectSummary(exam);
+  assert.equal(summary.totalPoints, 16);
+  assert.equal(summary.durationMinutes, 90);
+  assert.deepEqual(summary.sections.map(section => section.points), [4, 2]);
+  assert.match(getWrittenExamQuestionScoringLabel(exam.sections[1].questions[0]), /pt\(s\) par phrase/);
   assert.equal(JSON.stringify(exam), before, 'PDF generation must not mutate the exam or its private answer keys');
+});
+
+test('teacher subject PDF scoring labels distinguish QCM, verb gaps, word gaps and written expression', () => {
+  assert.equal(getWrittenExamQuestionScoringLabel({ type: 'qcm', points: 2 } as WrittenExam['sections'][number]['questions'][number]), '2 pt(s) pour la bonne réponse');
+  assert.equal(getWrittenExamQuestionScoringLabel({ type: 'mots_trous', points: 6, mots_trous: { points_par_phrase: 2, banque: [], phrases: [{ id: '1', debut: '', fin: '' }, { id: '2', debut: '', fin: '' }, { id: '3', debut: '', fin: '' }] } } as WrittenExam['sections'][number]['questions'][number]), '2 pt(s) par mot correctement placé');
+  assert.match(getWrittenExamQuestionScoringLabel({ type: 'expression_ecrite', points: 10 } as WrittenExam['sections'][number]['questions'][number]), /correction manuelle/);
 });
