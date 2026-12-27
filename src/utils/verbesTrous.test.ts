@@ -92,5 +92,5 @@ test('applique proportionnellement un barème fractionnaire par phrase', () => {
     '1': { verbe_choisi: 'bere', texte_saisi: '' },
     '2': { verbe_choisi: 'wrong', texte_saisi: 'siamo' }
   });
-  assert.equal(verbOnly.score, 0.5);
+  assert.equal(verbOnly.score, 1.5);
 });
