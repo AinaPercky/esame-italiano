@@ -80,7 +80,8 @@ export const QuizClozeInput: React.FC<QuizClozeInputProps> = ({
   theme = 'amber',
   autoFocus = false,
   onEnterPress,
-  customSentence
+  customSentence,
+  specialCharacterSet = 'legacy'
 }) => {
   const isNavy = theme === 'navy';
   const expectedAnswers = getQuestionExpectedAnswers(question);
