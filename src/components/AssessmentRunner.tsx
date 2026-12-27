@@ -122,6 +122,41 @@ export const AssessmentShell: React.FC<AssessmentShellProps> = ({
   const onScreenshotAttemptRef = useRef(onScreenshotAttempt);
   onScreenshotAttemptRef.current = onScreenshotAttempt;
 
+  // Keep the fixed exam shell aligned with the *visible* mobile viewport.
+  // Mobile browsers resize/pan visualViewport when the software keyboard opens;
+  // updating CSS variables directly avoids a React render for every viewport event.
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const shell = shellRef.current;
+    if (!shell) return;
+
+    let frame = 0;
+    const syncVisibleViewport = () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        const viewport = window.visualViewport;
+        const height = viewport?.height ?? window.innerHeight;
+        const top = viewport?.offsetTop ?? 0;
+        shell.style.setProperty('--assessment-viewport-height', `${Math.max(0, height)}px`);
+        shell.style.setProperty('--assessment-viewport-top', `${Math.max(0, top)}px`);
+      });
+    };
+
+    syncVisibleViewport();
+    window.addEventListener('resize', syncVisibleViewport);
+    window.addEventListener('orientationchange', syncVisibleViewport);
+    window.visualViewport?.addEventListener('resize', syncVisibleViewport);
+    window.visualViewport?.addEventListener('scroll', syncVisibleViewport);
+
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener('resize', syncVisibleViewport);
+      window.removeEventListener('orientationchange', syncVisibleViewport);
+      window.visualViewport?.removeEventListener('resize', syncVisibleViewport);
+      window.visualViewport?.removeEventListener('scroll', syncVisibleViewport);
+    };
+  }, []);
+
   useEffect(() => {
     if (!screenshotProtectionEnabled) {
       setCaptureBlocked(false);
@@ -217,7 +252,12 @@ export const AssessmentShell: React.FC<AssessmentShellProps> = ({
         }}
         onCopy={handleClipboardBlock}
         onCut={handleClipboardBlock}
-        className={`fixed inset-0 ${zIndexClass} flex min-h-0 flex-col overflow-hidden bg-[#f3f8fb] text-[#072a3f] animate-fade-in ${
+        ref={shellRef}
+        style={{
+          top: 'var(--assessment-viewport-top, 0px)',
+          height: 'var(--assessment-viewport-height, 100vh)'
+        }}
+        className={`fixed inset-x-0 bottom-auto ${zIndexClass} flex min-h-0 flex-col overflow-hidden bg-[#f3f8fb] text-[#072a3f] animate-fade-in ${
           screenshotProtectionEnabled ? 'select-none [&_input]:select-text [&_textarea]:select-text print:hidden' : ''
         }`}
       >
