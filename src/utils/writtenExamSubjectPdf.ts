@@ -39,7 +39,7 @@ const numberLabel = (value: number) => Number.isInteger(value)
   ? String(value)
   : value.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
 
-const questionScoringLabel = (question: WrittenQuestion): string => {
+export const getWrittenExamQuestionScoringLabel = (question: WrittenQuestion): string => {
   const points = questionPoints(question);
   if (question.type === 'verbes_trous' && question.verbes_trous) {
     const perPhrase = Number(question.verbes_trous.points_par_phrase) || 3;
@@ -73,6 +73,16 @@ const formatMinutes = (seconds: number) => {
 const totalExamPoints = (exam: WrittenExam) =>
   exam.sections.reduce((sum, section) => sum + sectionPoints(section), 0)
   + Math.max(0, Number(exam.expression_writing_max_points) || 0);
+
+export const getWrittenExamSubjectSummary = (exam: WrittenExam) => ({
+  sections: exam.sections.map((section) => ({
+    title: section.title,
+    durationSeconds: sectionDuration(section),
+    points: sectionPoints(section)
+  })),
+  durationMinutes: Number(exam.duration_minutes) || 0,
+  totalPoints: totalExamPoints(exam)
+});
 
 /** Creates a student-facing exam PDF. Private answer keys and explanations are never printed. */
 export function createWrittenExamSubjectPdf(exam: WrittenExam): jsPDF {
@@ -143,7 +153,7 @@ export function createWrittenExamSubjectPdf(exam: WrittenExam): jsPDF {
     doc.setFont('helvetica', 'italic');
     doc.setFontSize(8);
     doc.setTextColor(...MUTED);
-    const scoring = questionScoringLabel(question);
+    const scoring = getWrittenExamQuestionScoringLabel(question);
     const scoringLines = doc.splitTextToSize(`Barème : ${scoring}`, CONTENT_WIDTH);
     ensure(scoringLines.length * 4 + 1);
     doc.text(scoringLines, MARGIN, y);
