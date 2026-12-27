@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type { WrittenExam, WrittenQuestion, WrittenSection } from './writtenExam';
-import { formatWrittenDurationLabel, getDefaultWrittenQuestionTimeLimit } from './writtenExam';
+import { formatWrittenDurationLabel, getSectionEffectiveQuestionDurations, getWrittenQuestionTimeLimit } from './writtenExam';
 
 const PAGE_WIDTH = 210;
 const PAGE_HEIGHT = 297;
@@ -29,11 +29,10 @@ const shuffled = <T,>(values: T[]): T[] => {
 
 const questionPoints = (question: WrittenQuestion) => Math.max(0, Number(question.points) || 0);
 const sectionPoints = (section: WrittenSection) => section.questions.reduce((sum, question) => sum + questionPoints(question), 0);
-const questionDuration = (question: WrittenQuestion) => {
-  const configured = Number(question.time_limit_seconds);
-  return Number.isFinite(configured) && configured > 0 ? configured : getDefaultWrittenQuestionTimeLimit(question);
-};
-const sectionDuration = (section: WrittenSection) => section.questions.reduce((sum, question) => sum + questionDuration(question), 0);
+const questionDuration = (section: WrittenSection, index: number) =>
+  getSectionEffectiveQuestionDurations(section)[index] ?? getWrittenQuestionTimeLimit(section.questions[index]);
+const sectionDuration = (section: WrittenSection) =>
+  getSectionEffectiveQuestionDurations(section).reduce((sum, seconds) => sum + seconds, 0);
 
 const numberLabel = (value: number) => Number.isInteger(value)
   ? String(value)
@@ -240,7 +239,7 @@ export function createWrittenExamSubjectPdf(exam: WrittenExam): jsPDF {
     (section.questions || []).forEach((question, questionIndex) => {
       globalQuestionNumber += 1;
       const title = questionTitle(question, questionIndex + 1);
-      exerciseHeading(title, questionDuration(question), question, questionIndex + 1);
+      exerciseHeading(title, questionDuration(section, questionIndex), question, questionIndex + 1);
       const nestedTitle = question.verbes_trous?.titre || question.mots_trous?.titre;
       if (question.prompt && question.prompt !== nestedTitle) paragraph(question.prompt, 9.5, 4.8);
       if (question.audio_url) paragraph((question.audio_title || 'Audio') + ' : ' + question.audio_url, 8, 4);
