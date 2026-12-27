@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { ItalianCharacterKeyboard } from './ItalianCharacterKeyboard';
 import { ShieldAlert } from 'lucide-react';
 import { countExpressionEcriteWords } from '../utils/writtenExam';
 
@@ -22,6 +23,26 @@ export const ExpressionEcriteInput: React.FC<ExpressionEcriteInputProps> = ({
   onBlockedClipboard
 }) => {
   const [notice, setNotice] = useState<string>('');
+  const internalTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const setTextareaRefs = (node: HTMLTextAreaElement | null) => {
+    internalTextareaRef.current = node;
+    if (typeof textareaRef === 'function') textareaRef(node);
+    else if (textareaRef) textareaRef.current = node;
+  };
+  const insertCharacter = (character: string) => {
+    if (disabled) return;
+    const textarea = internalTextareaRef.current;
+    if (!textarea) return;
+    const start = textarea.selectionStart ?? value.length;
+    const end = textarea.selectionEnd ?? value.length;
+    const next = value.slice(0, start) + character + value.slice(end);
+    onChange(next);
+    requestAnimationFrame(() => {
+      textarea.focus();
+      const position = start + character.length;
+      textarea.setSelectionRange(position, position);
+    });
+  };
   const wordCount = countExpressionEcriteWords(value);
   const charCount = value.length;
 
@@ -78,7 +99,7 @@ export const ExpressionEcriteInput: React.FC<ExpressionEcriteInputProps> = ({
       </div>
 
       <textarea
-        ref={textareaRef}
+        ref={setTextareaRefs}
         value={value}
         disabled={disabled}
         onChange={event => {
@@ -131,6 +152,8 @@ export const ExpressionEcriteInput: React.FC<ExpressionEcriteInputProps> = ({
         placeholder={placeholder}
         className="min-h-[260px] w-full resize-y rounded-xl border border-[#b9cfdd] bg-white px-4 py-3.5 text-[15px] leading-relaxed text-[#072a3f] outline-none transition-colors placeholder:text-slate-400 focus:border-[#0b3c5d] focus:ring-2 focus:ring-[#0b3c5d]/15 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 sm:min-h-[340px] sm:text-base sm:leading-7"
       />
+
+      <ItalianCharacterKeyboard onInsert={insertCharacter} disabled={disabled} />
 
       {notice && (
         <p
