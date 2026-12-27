@@ -9,6 +9,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   Clock,
+  Copy,
   Download,
   ExternalLink,
   FileText,
@@ -127,6 +128,33 @@ export const WrittenExamCorrectionPanel: React.FC<WrittenExamCorrectionPanelProp
   const [error, setError] = useState<string | null>(null);
   const [mobileDetailOpen, setMobileDetailOpen] = useState(true);
   const [pendingNav, setPendingNav] = useState<PendingNavigationAction | null>(null);
+  const [copiedResponseId, setCopiedResponseId] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState<string | null>(null);
+
+  const copyStudentResponse = async (responseId: string, text: string) => {
+    if (!text.trim()) return;
+    setCopyError(null);
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const temporaryInput = document.createElement('textarea');
+        temporaryInput.value = text;
+        temporaryInput.setAttribute('readonly', '');
+        temporaryInput.style.position = 'fixed';
+        temporaryInput.style.opacity = '0';
+        temporaryInput.style.pointerEvents = 'none';
+        document.body.appendChild(temporaryInput);
+        temporaryInput.select();
+        const copied = document.execCommand('copy');
+        temporaryInput.remove();
+        if (!copied) throw new Error('Clipboard unavailable');
+      }
+      setCopiedResponseId(responseId);
+    } catch {
+      setCopyError('Copie impossible automatiquement. Sélectionnez le texte puis utilisez Ctrl+C ou le menu Copier.');
+    }
+  };
 
   const dialogRef = useRef<HTMLElement | null>(null);
   const detailScrollRef = useRef<HTMLDivElement | null>(null);
@@ -1859,21 +1887,40 @@ export const WrittenExamCorrectionPanel: React.FC<WrittenExamCorrectionPanelProp
                                   <div className="space-y-3">
                                     <div className="overflow-hidden rounded-xl border border-[#d8e6ee] bg-white">
                                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e3ecf2] bg-[#f8fbfd] px-4 py-2.5 text-xs">
-                                        <span className="font-bold uppercase tracking-wider text-[#46657a]">
-                                          Texte rédigé par l’élève
-                                        </span>
-                                        <span className="font-mono font-semibold tabular-nums text-[#0b3c5d]">
-                                          {breakdown.wordCount} mot{breakdown.wordCount > 1 ? 's' : ''} · {breakdown.charCount} caractère{breakdown.charCount > 1 ? 's' : ''}
-                                        </span>
+                                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                          <span className="font-bold uppercase tracking-wider text-[#46657a]">
+                                            Texte rédigé par l’élève
+                                          </span>
+                                          <span className="font-mono font-semibold tabular-nums text-[#0b3c5d]">
+                                            {breakdown.wordCount} mot{breakdown.wordCount > 1 ? 's' : ''} · {breakdown.charCount} caractère{breakdown.charCount > 1 ? 's' : ''}
+                                          </span>
+                                        </div>
+                                        {breakdown.hasResponse && (
+                                          <button
+                                            type="button"
+                                            onClick={() => void copyStudentResponse(question.id, breakdown.studentText)}
+                                            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#cfe1ec] bg-white px-3 py-1.5 font-bold text-[#0b3c5d] transition hover:bg-[#eaf3f8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2fa36b]"
+                                            aria-label="Copier le texte rédigé par l’élève"
+                                            title="Copier le texte complet"
+                                          >
+                                            {copiedResponseId === question.id ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+                                            {copiedResponseId === question.id ? 'Copié' : 'Copier le texte'}
+                                          </button>
+                                        )}
                                       </div>
                                       <div className="max-h-[420px] overflow-y-auto p-4 sm:p-5">
                                         {breakdown.hasResponse ? (
-                                          <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-[#072a3f] sm:text-base sm:leading-7">
+                                          <p className="select-text cursor-text whitespace-pre-wrap break-words text-[15px] leading-relaxed text-[#072a3f] sm:text-base sm:leading-7">
                                             {breakdown.studentText}
                                           </p>
                                         ) : (
                                           <p className="text-sm italic text-slate-400">
                                             Aucun texte saisi par l’élève.
+                                          </p>
+                                        )}
+                                        {copyError && (
+                                          <p role="status" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                                            {copyError}
                                           </p>
                                         )}
                                       </div>
