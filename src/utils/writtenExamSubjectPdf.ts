@@ -8,7 +8,7 @@ const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
 const BOTTOM = 278;
 
 const safeName = (value: string) =>
-  value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase()
+  value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'examen';
 
 const shuffled = <T,>(values: T[]): T[] => {
