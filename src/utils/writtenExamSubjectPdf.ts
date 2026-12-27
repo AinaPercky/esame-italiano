@@ -1,11 +1,18 @@
 import { jsPDF } from 'jspdf';
-import type { WrittenExam, WrittenQuestion } from './writtenExam';
+import autoTable from 'jspdf-autotable';
+import type { WrittenExam, WrittenQuestion, WrittenSection } from './writtenExam';
+import { formatWrittenDurationLabel, getDefaultWrittenQuestionTimeLimit } from './writtenExam';
 
 const PAGE_WIDTH = 210;
 const PAGE_HEIGHT = 297;
-const MARGIN = 16;
+const MARGIN = 14;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
 const BOTTOM = 278;
+const NAVY: [number, number, number] = [11, 60, 93];
+const DARK_NAVY: [number, number, number] = [7, 42, 63];
+const PALE_BLUE: [number, number, number] = [230, 240, 247];
+const BODY: [number, number, number] = [35, 48, 58];
+const MUTED: [number, number, number] = [95, 108, 119];
 
 const safeName = (value: string) =>
   value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -20,15 +27,62 @@ const shuffled = <T,>(values: T[]): T[] => {
   return result;
 };
 
+const questionPoints = (question: WrittenQuestion) => Math.max(0, Number(question.points) || 0);
+const sectionPoints = (section: WrittenSection) => section.questions.reduce((sum, question) => sum + questionPoints(question), 0);
+const questionDuration = (question: WrittenQuestion) => {
+  const configured = Number(question.time_limit_seconds);
+  return Number.isFinite(configured) && configured > 0 ? configured : getDefaultWrittenQuestionTimeLimit(question);
+};
+const sectionDuration = (section: WrittenSection) => section.questions.reduce((sum, question) => sum + questionDuration(question), 0);
+
+const numberLabel = (value: number) => Number.isInteger(value)
+  ? String(value)
+  : value.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+
+const questionScoringLabel = (question: WrittenQuestion): string => {
+  const points = questionPoints(question);
+  if (question.type === 'verbes_trous' && question.verbes_trous) {
+    const perPhrase = Number(question.verbes_trous.points_par_phrase) || 3;
+    const count = question.verbes_trous.phrases?.length || 0;
+    const partVerb = numberLabel(perPhrase / 3);
+    const partConjugation = numberLabel((perPhrase * 2) / 3);
+    return count
+      ? `${numberLabel(perPhrase)} pt(s) par phrase : ${partVerb} pour le verbe + ${partConjugation} pour la conjugaison`
+      : `${numberLabel(points)} pt(s)`;
+  }
+  if (question.type === 'mots_trous' && question.mots_trous) {
+    const perPhrase = Number(question.mots_trous.points_par_phrase) || 1;
+    return `${numberLabel(perPhrase)} pt(s) par mot correctement placé`;
+  }
+  if (question.type === 'qcm') return `${numberLabel(points)} pt(s) pour la bonne réponse`;
+  if (question.type === 'reorder') return `${numberLabel(points)} pt(s) · notation partielle selon les positions correctes`;
+  if (question.type === 'expression_ecrite') return `${numberLabel(points)} pt(s) · correction manuelle du professeur`;
+  if (question.manual_review) return `${numberLabel(points)} pt(s) · correction manuelle`;
+  return `${numberLabel(points)} pt(s)`;
+};
+
+const questionTitle = (question: WrittenQuestion, index: number) =>
+  question.verbes_trous?.titre || question.mots_trous?.titre || `Exercice ${index}`;
+
+const formatMinutes = (seconds: number) => {
+  if (!seconds) return '—';
+  const roundedMinutes = Math.round(seconds / 60);
+  return roundedMinutes > 0 ? `${roundedMinutes} min` : formatWrittenDurationLabel(seconds);
+};
+
+const totalExamPoints = (exam: WrittenExam) =>
+  exam.sections.reduce((sum, section) => sum + sectionPoints(section), 0)
+  + Math.max(0, Number(exam.expression_writing_max_points) || 0);
+
 /** Creates a student-facing exam PDF. Private answer keys and explanations are never printed. */
 export function createWrittenExamSubjectPdf(exam: WrittenExam): jsPDF {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-  let y = 19;
+  let y = 18;
 
   const ensure = (height: number) => {
     if (y + height > BOTTOM) {
       doc.addPage();
-      y = 19;
+      y = 18;
     }
   };
 
@@ -37,7 +91,7 @@ export function createWrittenExamSubjectPdf(exam: WrittenExam): jsPDF {
     if (!text) return;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(size);
-    doc.setTextColor(35, 48, 58);
+    doc.setTextColor(...BODY);
     const lines = doc.splitTextToSize(text, CONTENT_WIDTH - indent);
     ensure(lines.length * lineHeight + 2);
     doc.text(lines, MARGIN + indent, y);
@@ -57,62 +111,114 @@ export function createWrittenExamSubjectPdf(exam: WrittenExam): jsPDF {
     y += 3;
   };
 
-  const sectionHeading = (title: string, points: number) => {
-    ensure(15);
-    doc.setFillColor(230, 240, 247);
-    doc.roundedRect(MARGIN, y - 5, CONTENT_WIDTH, 10, 1.5, 1.5, 'F');
+  const sectionHeading = (title: string, duration: number, points: number) => {
+    ensure(14);
+    doc.setFillColor(...NAVY);
+    doc.rect(MARGIN, y - 5, CONTENT_WIDTH, 10, 'F');
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(11);
-    doc.setTextColor(7, 42, 63);
-    doc.text(title, MARGIN + 3, y + 1.5);
+    doc.setFontSize(10.5);
+    doc.setTextColor(255, 255, 255);
+    const titleWidth = CONTENT_WIDTH - 57;
+    const titleLines = doc.splitTextToSize(title.toLocaleUpperCase(), titleWidth);
+    doc.text(titleLines.slice(0, 1), MARGIN + 3, y + 1.2);
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.text(points > 0 ? points + ' points' : ' ', PAGE_WIDTH - MARGIN - 3, y + 1.5, { align: 'right' });
-    y += 11;
+    doc.setFontSize(8.5);
+    doc.text(`${formatMinutes(duration)} · ${numberLabel(points)} points`, PAGE_WIDTH - MARGIN - 3, y + 1.2, { align: 'right' });
+    y += 12;
   };
 
-  const questionHeading = (index: number, question: WrittenQuestion) => {
-    ensure(14);
+  const exerciseHeading = (title: string, duration: number, question: WrittenQuestion, index: number) => {
+    ensure(13);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9.5);
-    doc.setTextColor(11, 60, 93);
-    doc.text('Question ' + index + ' · ' + (Number(question.points) || 0) + ' pt(s)', MARGIN, y);
+    doc.setTextColor(...DARK_NAVY);
+    const meta = `${formatMinutes(duration)} · ${numberLabel(questionPoints(question))} points`;
+    const titleLines = doc.splitTextToSize(`${index}. ${title}`, CONTENT_WIDTH - 52);
+    doc.text(titleLines.slice(0, 1), MARGIN, y);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(...MUTED);
+    doc.text(meta, PAGE_WIDTH - MARGIN, y, { align: 'right' });
     y += 5;
-    paragraph(question.prompt, 10, 5);
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(8);
+    doc.setTextColor(...MUTED);
+    const scoring = questionScoringLabel(question);
+    const scoringLines = doc.splitTextToSize(`Barème : ${scoring}`, CONTENT_WIDTH);
+    ensure(scoringLines.length * 4 + 1);
+    doc.text(scoringLines, MARGIN, y);
+    y += scoringLines.length * 4 + 1;
   };
 
+  // Première page : identité, durée globale et tableau récapitulatif comme le sujet de référence.
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(18);
-  doc.setTextColor(7, 42, 63);
+  doc.setFontSize(17);
+  doc.setTextColor(...DARK_NAVY);
   const titleLines = doc.splitTextToSize(exam.title || 'Sujet d’examen', CONTENT_WIDTH);
   doc.text(titleLines, MARGIN, y);
-  y += titleLines.length * 8 + 2;
+  y += titleLines.length * 7.5 + 3;
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
-  doc.setTextColor(75, 90, 102);
-  const metadata = [exam.level, exam.duration_minutes ? exam.duration_minutes + ' minutes' : '', exam.target_language === 'it' ? 'Italien' : exam.target_language]
-    .filter(Boolean).join(' · ');
-  if (metadata) { doc.text(metadata, MARGIN, y); y += 6; }
+  doc.setTextColor(...BODY);
+  const level = exam.level ? ` · Niveau ${exam.level}` : '';
+  const language = exam.target_language === 'it' ? 'Italien' : exam.target_language;
+  doc.text(`${language || 'Examen'}${level}`, MARGIN, y);
+  y += 6;
+  doc.text('Nom : ........................................', MARGIN, y);
+  doc.text('Prénom : ........................................', 82, y);
+  doc.text('Date : ........................', 153, y);
+  y += 8;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(...DARK_NAVY);
+  doc.text(`Durée totale : ${formatMinutes(Number(exam.duration_minutes || 0) * 60)}`, MARGIN, y);
+  y += 4;
+
+  const summaryRows: Array<[string, string, string, string]> = exam.sections.map((section, index) => [
+    `${index + 1} – ${section.title}`,
+    formatMinutes(sectionDuration(section)),
+    numberLabel(sectionPoints(section)),
+    ''
+  ]);
+  if (Number(exam.expression_writing_max_points) > 0) {
+    summaryRows.push(['Expression écrite (correction manuelle)', '—', numberLabel(Number(exam.expression_writing_max_points)), '']);
+  }
+  summaryRows.push([
+    'Total',
+    formatMinutes(Number(exam.duration_minutes || 0) * 60),
+    numberLabel(totalExamPoints(exam)),
+    '______'
+  ]);
+
+  autoTable(doc, {
+    startY: y + 2,
+    head: [['Partie', 'Durée', 'Points', 'Note']],
+    body: summaryRows,
+    theme: 'grid',
+    styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 2.2, textColor: BODY, lineColor: [185, 196, 204], lineWidth: 0.2 },
+    headStyles: { fillColor: [230, 235, 240], textColor: DARK_NAVY, fontStyle: 'bold', lineWidth: 0.2 },
+    columnStyles: { 0: { cellWidth: 105 }, 1: { cellWidth: 27, halign: 'center' }, 2: { cellWidth: 22, halign: 'center' }, 3: { cellWidth: 26, halign: 'center' } },
+    margin: { left: MARGIN, right: MARGIN },
+    didParseCell: (data) => {
+      if (data.section === 'body' && data.row.index === summaryRows.length - 1) {
+        data.cell.styles.fontStyle = 'bold';
+        data.cell.styles.fillColor = PALE_BLUE;
+        data.cell.styles.textColor = DARK_NAVY;
+      }
+    }
+  });
+  const lastAutoTableY = (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY;
+  y = (lastAutoTableY || y + 25) + 9;
+
   if (exam.description) paragraph(exam.description, 9, 4.5);
 
-  doc.setDrawColor(150, 165, 176);
-  doc.line(MARGIN, y, PAGE_WIDTH - MARGIN, y);
-  y += 8;
-  paragraph('Nom : ____________________________________    Prénom : ____________________________________', 9, 5);
-  paragraph('Classe : __________________________________    Date : ______________________________________', 9, 5);
-  const total = (exam.sections || []).reduce((sum, section) =>
-    sum + (section.questions || []).reduce((part, question) => part + (Number(question.points) || 0), 0), 0)
-    + (Number(exam.expression_writing_max_points) || 0);
-  paragraph('Durée : ' + (exam.duration_minutes || '—') + ' min     Note : ______ / ' + total, 9, 5);
-  y += 3;
-
-  let questionNumber = 0;
-  (exam.sections || []).forEach((section) => {
-    sectionHeading(section.title || 'Section', Number(section.points) || 0);
+  let globalQuestionNumber = 0;
+  (exam.sections || []).forEach((section, sectionIndex) => {
+    sectionHeading(section.title || `Partie ${sectionIndex + 1}`, sectionDuration(section), sectionPoints(section));
     if (section.instructions) paragraph(section.instructions, 9, 4.5);
     if (section.support_text) {
-      paragraph('Document / texte support', 9, 5);
+      paragraph('Texte support', 9, 5);
       paragraph(section.support_text, 10, 5);
     }
     if (section.support_url) paragraph('Document complémentaire : ' + section.support_url, 8, 4);
@@ -121,9 +227,12 @@ export function createWrittenExamSubjectPdf(exam: WrittenExam): jsPDF {
       if (section.support_audio_max_plays) paragraph('Nombre d’écoutes autorisées : ' + section.support_audio_max_plays, 8, 4);
     }
 
-    (section.questions || []).forEach((question) => {
-      questionNumber += 1;
-      questionHeading(questionNumber, question);
+    (section.questions || []).forEach((question, questionIndex) => {
+      globalQuestionNumber += 1;
+      const title = questionTitle(question, questionIndex + 1);
+      exerciseHeading(title, questionDuration(question), question, questionIndex + 1);
+      const nestedTitle = question.verbes_trous?.titre || question.mots_trous?.titre;
+      if (question.prompt && question.prompt !== nestedTitle) paragraph(question.prompt, 9.5, 4.8);
       if (question.audio_url) paragraph((question.audio_title || 'Audio') + ' : ' + question.audio_url, 8, 4);
 
       if (question.type === 'qcm') {
@@ -136,17 +245,15 @@ export function createWrittenExamSubjectPdf(exam: WrittenExam): jsPDF {
         });
       } else if (question.type === 'verbes_trous' && question.verbes_trous) {
         const exercise = question.verbes_trous;
-        if (exercise.titre) paragraph(exercise.titre, 9, 5);
         if (exercise.consigne) paragraph(exercise.consigne, 9, 4.5);
-        if (exercise.banque?.length) paragraph('Banque de verbes : ' + shuffled(exercise.banque).join(' · '), 9, 5);
+        if (exercise.banque?.length) paragraph('Verbi : ' + shuffled(exercise.banque).join(' · '), 9, 5);
         (exercise.phrases || []).forEach((phrase, index) => paragraph(
           (index + 1) + '. ' + (phrase.debut || '') + ' ____________________ ' + (phrase.fin || ''), 9.5, 6
         ));
       } else if (question.type === 'mots_trous' && question.mots_trous) {
         const exercise = question.mots_trous;
-        if (exercise.titre) paragraph(exercise.titre, 9, 5);
         if (exercise.consigne) paragraph(exercise.consigne, 9, 4.5);
-        if (exercise.banque?.length) paragraph('Banque de mots : ' + shuffled(exercise.banque).join(' · '), 9, 5);
+        if (exercise.banque?.length) paragraph('Parole : ' + shuffled(exercise.banque).join(' · '), 9, 5);
         (exercise.phrases || []).forEach((phrase, index) => paragraph(
           (index + 1) + '. ' + (phrase.debut || '') + ' ____________________ ' + (phrase.fin || ''), 9.5, 6
         ));
@@ -171,8 +278,8 @@ export function createWrittenExamSubjectPdf(exam: WrittenExam): jsPDF {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(125, 135, 145);
-    doc.text('PerckyLingua · Sujet d’examen', MARGIN, PAGE_HEIGHT - 8);
-    doc.text(page + ' / ' + pageCount, PAGE_WIDTH - MARGIN, PAGE_HEIGHT - 8, { align: 'right' });
+    doc.text('PerckyLingua – Sujet d’examen', MARGIN, PAGE_HEIGHT - 8);
+    doc.text(`Page ${page} / ${pageCount}`, PAGE_WIDTH - MARGIN, PAGE_HEIGHT - 8, { align: 'right' });
   }
   return doc;
 }
