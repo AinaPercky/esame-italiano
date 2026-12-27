@@ -380,5 +380,6 @@ test('groups written reading comprehension text and its questions in one section
  assert.equal(hasGroupedReadingQuestions({...reading,title:'Compréhension écrite'}),true);
  assert.equal(hasGroupedReadingQuestions({...reading,support_text:'   '}),false);
  assert.equal(hasGroupedReadingQuestions({...reading,questions:[{id:'q1',type:'qcm'}]}),false);
- assert.equal(hasGroupedReadingQuestions({...reading,title:'Grammaire et vocabulaire'}),false);
+ assert.equal(hasGroupedReadingQuestions({...reading,title:'Grammaire et vocabulaire'}),true);
+ assert.equal(hasGroupedReadingQuestions({...reading,title:'Vero o falso?'}),true);
 });
