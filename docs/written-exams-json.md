@@ -297,6 +297,8 @@ Chaque question possède au minimum :
 - `time_limit_seconds` : temps individuel en secondes (1 à 3600 ; 17 s par défaut pour `qcm`/`reorder`, 32 s pour `text`/`verbes_trous`/`mots_trous`, et 900 s soit 15 min pour `expression_ecrite`) ;
 - `answer_key` : clé de correction (`{}` pour une question corrigée manuellement ou une `expression_ecrite`).
 
+Pour les détails propres aux deux exercices à banque, consulter aussi les guides [Verbes à trous](verbes-trous.md) et [Mots à trous](mots-trous.md). Ces deux types sont à placer dans des sections pédagogiques distinctes dans un examen composite.
+
 Un modèle complet **prêt à copier et importer** contenant les 6 types de questions est disponible dans `src/data/written-exam-import-template.jsonc` ainsi que directement dans le panneau **Importer / coller JSON** de l’éditeur **Examens écrits** (boutons **Copier le modèle** et **Utiliser ce modèle**).
 
 ### Temps individuel et ordre anti-triche
