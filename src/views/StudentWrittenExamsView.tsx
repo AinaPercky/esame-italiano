@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BookOpen, CheckCircle2, Clock, FileText, Lock, Play, Save, ShieldAlert, Send, ChevronRight, ChevronDown, RotateCcw, CalendarDays } from 'lucide-react';
 import { writtenExamService } from '../services/writtenExamService';
 import type { AuthUser } from '../services/authService';
-import { applyWrittenExamOrder, captureLiveExpressionAnswer, WrittenAttempt, getSectionEffectiveQuestionDurations, getTimedQuestionIndex, getTimedQuestionRemainingSeconds, getWrittenQuestionTimeLimit, hasGroupedGapQuestions, isExpressionEcriteQuestion, shouldDisqualifyWrittenExamVisibilityChange } from '../utils/writtenExam';
+import { applyWrittenExamOrder, captureLiveExpressionAnswer, WrittenAttempt, getSectionEffectiveQuestionDurations, getTimedQuestionIndex, getTimedQuestionRemainingSeconds, getWrittenQuestionTimeLimit, hasGroupedGapQuestions, hasGroupedReadingQuestions, isExpressionEcriteQuestion, shouldDisqualifyWrittenExamVisibilityChange } from '../utils/writtenExam';
 import { QuizClozeInput, parseQuestionClozePrompt } from '../components/QuizClozeInput';
 import { QuizReorderList } from '../components/QuizReorderList';
 import { VerbesTrousQuestion } from '../components/verbesTrous/VerbesTrousQuestion';
@@ -523,7 +523,8 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
     const sectionQuestions: any[] = current.section.questions || [];
     const isGroupedAudioSection = Boolean(sectionAudioUrl) && sectionQuestions.length >= 2;
     const isGroupedGapSection = hasGroupedGapQuestions(current.section);
-    const isGroupedSection = isGroupedAudioSection || hasGroupedGapQuestions;
+    const isGroupedReadingSection = !sectionAudioUrl && hasGroupedReadingQuestions(current.section);
+    const isGroupedSection = isGroupedAudioSection || isGroupedGapSection || isGroupedReadingSection;
     const sectionStartIndex = isGroupedSection
       ? flat.findIndex((item) => item.section === current.section)
       : index;
@@ -682,8 +683,9 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
               time_limit_seconds: sectionTotalSecs
             } : undefined}
             playCountKey={`exam-audio:${attempt.attempt_id}:${current.section.id}`}
-            heading={current.section.title || 'Compréhension orale'}
-            subtitle={sectionAudioUrl ? "Écoutez et réécoutez l’enregistrement puis répondez à toutes les questions de cette section avant la fin du chrono." : "Complétez toutes les phrases de cette partie : placez chaque verbe à l'infinitif puis conjuguez-le, ou placez directement le mot demandé."}
+            heading={isGroupedReadingSection ? 'Questions de compréhension' : current.section.title || 'Compréhension orale'}
+            kind={sectionAudioUrl ? 'audio' : isGroupedReadingSection ? 'reading' : 'exercise'}
+            subtitle={sectionAudioUrl ? "Écoutez et réécoutez l’enregistrement puis répondez à toutes les questions de cette section avant la fin du chrono." : isGroupedReadingSection ? 'Lisez le texte dans son intégralité, puis répondez aux questions en vous appuyant sur les informations et les indices du document.' : "Complétez toutes les phrases de cette partie : placez chaque verbe à l'infinitif puis conjuguez-le, ou placez directement le mot demandé."}
             totalQuestions={sectionQuestions.length}
             answeredCount={sectionQuestions.filter((sq) => Boolean(answers[sq.id])).length}
             answeredMap={sectionQuestions.map((sq) => Boolean(answers[sq.id]))}
@@ -698,9 +700,21 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
                     </p>
                   )}
                   {current.section.support_text && (
-                    <div className="whitespace-pre-wrap rounded-xl border border-[#cfe1ec] bg-white p-3.5 text-sm leading-relaxed text-[#072a3f]">
-                      {current.section.support_text}
-                    </div>
+                    isGroupedReadingSection ? (
+                      <section aria-labelledby="written-reading-passage-title" className="overflow-hidden rounded-2xl border border-[#cfe1ec] bg-white shadow-sm">
+                        <div className="flex items-center gap-2 border-b border-[#e5eff5] bg-[#f7fafc] px-4 py-3">
+                          <BookOpen className="h-4 w-4 shrink-0 text-[#0b3c5d]" aria-hidden="true" />
+                          <h3 id="written-reading-passage-title" className="text-xs font-extrabold uppercase tracking-wider text-[#0b3c5d]">Texte à lire</h3>
+                        </div>
+                        <div className="whitespace-pre-wrap break-words px-4 py-4 text-sm leading-7 text-[#17384c] sm:px-5 sm:py-5">
+                          {current.section.support_text}
+                        </div>
+                      </section>
+                    ) : (
+                      <div className="whitespace-pre-wrap rounded-xl border border-[#cfe1ec] bg-white p-3.5 text-sm leading-relaxed text-[#072a3f]">
+                        {current.section.support_text}
+                      </div>
+                    )
                   )}
                   {current.section.support_url && !isLikelyMp3Url(current.section.support_url) && (
                     <a
