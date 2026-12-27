@@ -10,7 +10,7 @@ Dans l'éditeur d'un quiz ou d'un examen, ajouter **Verbes à trous avec banque*
 - la banque (un verbe par ligne, verbes pièges autorisés) ;
 - pour chaque phrase : début, fin, verbe attendu et une ou plusieurs conjugaisons acceptées.
 
-Règles de validation : au moins une phrase, banque de taille supérieure ou égale au nombre de phrases, aucun doublon dans la banque, aucun verbe attendu répété, chaque verbe attendu présent dans la banque et au moins une réponse acceptée par phrase. Le barème est calculé à 3 points par phrase.
+Règles de validation : au moins une phrase, banque de taille supérieure ou égale au nombre de phrases, aucun doublon dans la banque, aucun verbe attendu répété, chaque verbe attendu présent dans la banque et au moins une réponse acceptée par phrase. Le barème est de **3 points par phrase par défaut**. Le champ `points_par_phrase` permet de choisir un autre barème ; le total de la question doit être égal à `phrases.length × points_par_phrase`.
 
 ## Format JSON d'un quiz
 
@@ -46,6 +46,8 @@ Règles de validation : au moins une phrase, banque de taille supérieure ou ég
 
 Le total `points` vaut ici 6 pour les deux phrases. Les réponses sont comparées sans tenir compte de la casse ni des espaces superflus ; les accents restent significatifs.
 
+Dans un sujet d’examen composite, placer les questions `verbes_trous` dans une section dédiée **Grammaire / Conjugaison**. Ne pas les mélanger dans cette section avec les questions `mots_trous` : celles-ci appartiennent à une section distincte **Vocabulaire**. Voir aussi le [guide des mots à trous](mots-trous.md) et le [guide général de création des sujets](written-exams-json.md).
+
 ## Format JSON d'un examen composite
 
 Dans `sections[].questions[]`, utiliser :
@@ -60,7 +62,7 @@ Les données envoyées à l'élève ne contiennent jamais `answer_key`. La migra
 
 ## Barème
 
-Chaque phrase vaut 3 points : 1 point pour le verbe attendu placé et 2 points si la conjugaison correspond à l'une des réponses acceptées. Une phrase sans verbe placé vaut 0. Les verbes inutilisés ne rapportent aucun point.
+Avec le barème par défaut, chaque phrase vaut 3 points : 1 point pour le verbe attendu placé et 2 points si la conjugaison correspond à l'une des réponses acceptées. Si `points_par_phrase` est personnalisé, la répartition conserve la même proportion (un tiers pour le verbe, deux tiers pour la conjugaison). Une phrase sans verbe placé vaut 0. Les verbes inutilisés ne rapportent aucun point.
 
 ## Séquence — ouverture, placement et soumission
 

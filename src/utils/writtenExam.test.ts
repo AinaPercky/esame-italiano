@@ -358,13 +358,18 @@ test('grouped audio sections extend the last question duration to honor support_
 });
 
 
-test('groups mixed verb-gap and word-gap questions in one section without merging unrelated question types',()=>{
- const grouped={questions:[
-  {id:'verbs',type:'verbes_trous'},
-  {id:'words',type:'mots_trous'}
+test('keeps verb-gap grammar and word-gap vocabulary in separate groups',()=>{
+ const verbs={questions:[
+  {id:'verbs-1',type:'verbes_trous'},
+  {id:'verbs-2',type:'verbes_trous'}
  ]};
- assert.equal(hasGroupedGapQuestions(grouped),true);
- assert.equal(hasGroupedGapQuestions({questions:[{question_type:'verbes_trous'},{question_type:'mots_trous'}]}),true);
+ const words={questions:[
+  {id:'words-1',type:'mots_trous'},
+  {id:'words-2',type:'mots_trous'}
+ ]};
+ assert.equal(hasGroupedGapQuestions(verbs),true);
+ assert.equal(hasGroupedGapQuestions(words),true);
+ assert.equal(hasGroupedGapQuestions({questions:[{question_type:'verbes_trous'},{question_type:'mots_trous'}]}),false);
  assert.equal(hasGroupedGapQuestions({questions:[{type:'verbes_trous'}]}),false);
  assert.equal(hasGroupedGapQuestions({questions:[{type:'verbes_trous'},{type:'qcm'}]}),false);
  assert.equal(hasGroupedGapQuestions({questions:[]}),false);

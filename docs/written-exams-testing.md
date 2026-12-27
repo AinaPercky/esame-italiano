@@ -8,7 +8,8 @@
 ## Couverture automatisée
 - `src/utils/writtenExam.test.ts` : canevas A1/L135, barèmes, validation, ordre et chronomètres.
 - `src/services/writtenExamService.integration.test.ts` : sauvegarde et publication professeur, examens disponibles, démarrage élève, timer serveur, réponse/validation, remise, correction, publication des résultats, lecture du corrigé et propagation des erreurs.
-- `src/components/WrittenExamCopy.test.ts` : génération PDF professeur.
+- `src/utils/writtenExamSubjectPdf.test.ts` : génération du sujet d’examen PDF côté professeur, avec texte-support et questions à trous.
+- `src/components/WrittenExamCopy.test.ts` : génération PDF de la feuille de copie corrigée côté professeur.
 - `src/components/WrittenExamStudentCopy.test.ts` : génération PDF élève et conservation de la réponse originale.
 
 Le test du service utilise un client Supabase RPC simulé. Il vérifie le contrat de service et les appels RPC, mais ne valide pas les fonctions PostgreSQL/RLS sur une base réelle et n'automatise pas le navigateur.
@@ -25,7 +26,7 @@ Le test du service utilise un client Supabase RPC simulé. Il vérifie le contra
 7. Remettre la copie et vérifier les réponses dans le compte professeur.
 8. Corriger automatiquement et manuellement, saisir la note d'expression écrite si elle existe et contrôler les notes brutes/normalisées et la disqualification éventuelle.
 9. Avant publication, vérifier que le corrigé est inaccessible à l'élève. Après publication, contrôler réponses, réponses attendues, points, statuts et note.
-10. Télécharger les PDF professeur et élève et vérifier leur contenu.
+10. Depuis l’éditeur professeur, télécharger le sujet PDF et vérifier le titre, les champs d’identité, les consignes, les textes-supports, les questions, les banques et l’absence de corrigés. Télécharger ensuite les PDF de feuille de copie professeur et élève et vérifier leur contenu.
 11. Tester les refus : élève non affecté, réponse après expiration, question inactive, publication incomplète et accès au corrigé d'un autre élève.
 12. Supprimer uniquement les données de test.
 

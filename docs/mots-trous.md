@@ -61,6 +61,8 @@ Règles de validation :
 
 Remarque sur l’import JSON : l’importateur accepte aussi le format aplati (`titre`, `consigne`, `points_par_phrase`, `banque`, `phrases` directement à la racine de la question) et le normalise automatiquement vers l’objet imbriqué `mots_trous`.
 
+Dans un sujet d’examen composite, placer les questions `mots_trous` dans une section dédiée **Vocabulaire**. Ne pas les mélanger dans la section **Grammaire / Conjugaison** qui contient les questions `verbes_trous`. Voir aussi le [guide des verbes à trous](verbes-trous.md) et le [guide général de création des sujets](written-exams-json.md).
+
 ## Format JSON d'un examen composite
 
 Dans `sections[].questions[]`, utiliser :
