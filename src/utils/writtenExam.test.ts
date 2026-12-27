@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { A1_TEMPLATE, L135_TEMPLATE, DEFAULT_WRITTEN_EXPRESSION_TIME_LIMIT_SECONDS, createWrittenExamFromTemplate, createQuestion, createSection, getWrittenExamTotals, validateWrittenExam, applyWrittenExamOrder, getWrittenQuestionTimeLimit, getSectionEffectiveQuestionDurations, getTimedQuestionIndex, getTimedQuestionRemainingSeconds, formatWrittenExamSaveError, formatWrittenExamTimeSaveError, shouldDisqualifyWrittenExamVisibilityChange, hasPendingExpressionWritingScore, getWrittenAttemptCorrectionStatus, groupWrittenExamIntegrityEvents, isExpressionEcriteQuestion, countExpressionEcriteWords, formatWrittenDurationLabel, captureLiveExpressionAnswer, stripWrittenExamJsonComments, parseWrittenExamImport } from './writtenExam';
+import { A1_TEMPLATE, L135_TEMPLATE, DEFAULT_WRITTEN_EXPRESSION_TIME_LIMIT_SECONDS, createWrittenExamFromTemplate, createQuestion, createSection, getWrittenExamTotals, validateWrittenExam, applyWrittenExamOrder, getWrittenQuestionTimeLimit, getSectionEffectiveQuestionDurations, isGroupedGapSection, getTimedQuestionIndex, getTimedQuestionRemainingSeconds, formatWrittenExamSaveError, formatWrittenExamTimeSaveError, shouldDisqualifyWrittenExamVisibilityChange, hasPendingExpressionWritingScore, getWrittenAttemptCorrectionStatus, groupWrittenExamIntegrityEvents, isExpressionEcriteQuestion, countExpressionEcriteWords, formatWrittenDurationLabel, captureLiveExpressionAnswer, stripWrittenExamJsonComments, parseWrittenExamImport } from './writtenExam';
 
 test('the two built-in JSON templates create independent new exams, not persisted exam records',()=>{
  const a1=createWrittenExamFromTemplate(A1_TEMPLATE);
@@ -357,3 +357,15 @@ test('grouped audio sections extend the last question duration to honor support_
  assert.equal(getTimedQuestionIndex(sections,startedAt,new Date(startedAt).getTime()+180_000),3);
 });
 
+
+test('groups mixed verb-gap and word-gap questions in one section without merging unrelated question types',()=>{
+ const grouped={questions:[
+  {id:'verbs',type:'verbes_trous'},
+  {id:'words',type:'mots_trous'}
+ ]};
+ assert.equal(isGroupedGapSection(grouped),true);
+ assert.equal(isGroupedGapSection({questions:[{question_type:'verbes_trous'},{question_type:'mots_trous'}]}),true);
+ assert.equal(isGroupedGapSection({questions:[{type:'verbes_trous'}]}),false);
+ assert.equal(isGroupedGapSection({questions:[{type:'verbes_trous'},{type:'qcm'}]}),false);
+ assert.equal(isGroupedGapSection({questions:[]}),false);
+});
