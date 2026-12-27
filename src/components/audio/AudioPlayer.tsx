@@ -260,13 +260,13 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
         </div>
       </div>
 
-      <div className="mt-3 flex items-center gap-2.5">
+      <div className="mt-4 grid grid-cols-[44px_minmax(0,1fr)] items-center gap-x-3 gap-y-3 sm:flex sm:gap-3">
         <button
           type="button"
           onClick={togglePlay}
           disabled={isLimitReached}
           aria-label={isPlaying ? 'Mettre en pause' : 'Lire l’audio'}
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#072a3f] text-white shadow-sm transition hover:bg-[#0b3c5d] disabled:cursor-not-allowed disabled:bg-slate-300"
+          className="row-span-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#072a3f] text-white shadow-sm transition hover:bg-[#0b3c5d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2fa36b] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300 sm:row-auto sm:h-12 sm:w-12"
         >
           {isLoading && !isPlaying ? (
             <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
@@ -277,9 +277,9 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
           )}
         </button>
 
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="relative flex h-6 items-center">
-            <div className="pointer-events-none h-2 w-full overflow-hidden rounded-full bg-[#d8e6ee]">
+        <div className="min-w-0 space-y-1.5 sm:flex-1">
+          <div className="relative flex h-8 items-center">
+            <div className="pointer-events-none absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-[#d8e6ee]">
               <div
                 className="h-full rounded-full bg-[#2fa36b] transition-[width] duration-100"
                 style={{ width: `${progressPercent}%` }}
@@ -294,7 +294,8 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
               onChange={handleSeek}
               disabled={duration <= 0}
               aria-label="Position de lecture audio"
-              className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+              aria-valuetext={`${formatAudioTime(currentTime)} sur ${duration > 0 ? formatAudioTime(duration) : 'durée inconnue'}`}
+              className="audio-player-seek relative z-[1] h-8 w-full cursor-pointer bg-transparent accent-[#2fa36b] disabled:cursor-not-allowed disabled:opacity-50"
             />
           </div>
           <div className="flex items-center justify-between text-[11px] font-semibold tabular-nums text-[#527084]">
@@ -303,21 +304,22 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="col-span-2 grid grid-cols-3 items-center gap-2 sm:col-span-1 sm:ml-auto sm:flex sm:shrink-0 sm:gap-1">
           <button
             type="button"
             onClick={handleRestart}
             disabled={isLimitReached}
             title="Recommencer depuis le début"
             aria-label="Recommencer depuis le début"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#d8e6ee] bg-white text-[#072a3f] transition hover:bg-[#edf5fa] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-[#d8e6ee] bg-white px-2 text-[#072a3f] transition hover:bg-[#edf5fa] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2fa36b] disabled:cursor-not-allowed disabled:opacity-50 sm:h-10 sm:w-10 sm:px-0"
           >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="text-[11px] font-semibold sm:sr-only">Reprendre</span>
           </button>
 
           {showSpeedControl && (
             <div
-              className="inline-flex h-10 items-center rounded-xl border border-[#d8e6ee] bg-white"
+              className="inline-flex h-11 min-w-0 items-center justify-center rounded-xl border border-[#d8e6ee] bg-white sm:h-10"
               role="group"
               aria-label="Vitesse de lecture"
             >
@@ -326,12 +328,12 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
                 onClick={() => stepSpeed(-1)}
                 disabled={playbackRate <= SPEED_OPTIONS[0]}
                 aria-label="Ralentir la lecture"
-                className="inline-flex h-full w-7 items-center justify-center rounded-l-xl text-xs font-extrabold text-[#072a3f] transition hover:bg-[#edf5fa] disabled:opacity-35"
+                className="inline-flex h-full min-w-[30px] items-center justify-center rounded-l-xl px-1 text-sm font-extrabold text-[#072a3f] transition hover:bg-[#edf5fa] disabled:opacity-35"
               >
                 −
               </button>
               <span
-                className="min-w-[40px] text-center text-[11px] font-extrabold tabular-nums text-[#072a3f]"
+                className="min-w-[38px] text-center text-[11px] font-extrabold tabular-nums text-[#072a3f]"
                 title="Vitesse de lecture actuelle"
               >
                 {Math.round(playbackRate * 100)}%
@@ -341,7 +343,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
                 onClick={() => stepSpeed(1)}
                 disabled={playbackRate >= SPEED_OPTIONS[SPEED_OPTIONS.length - 1]}
                 aria-label="Accélérer la lecture"
-                className="inline-flex h-full w-7 items-center justify-center rounded-r-xl text-xs font-extrabold text-[#072a3f] transition hover:bg-[#edf5fa] disabled:opacity-35"
+                className="inline-flex h-full min-w-[30px] items-center justify-center rounded-r-xl px-1 text-sm font-extrabold text-[#072a3f] transition hover:bg-[#edf5fa] disabled:opacity-35"
               >
                 +
               </button>
@@ -353,13 +355,14 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
             onClick={toggleMute}
             title={isMuted ? 'Réactiver le son' : 'Couper le son'}
             aria-label={isMuted ? 'Réactiver le son' : 'Couper le son'}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#d8e6ee] bg-white text-[#072a3f] transition hover:bg-[#edf5fa]"
+            className="inline-flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-[#d8e6ee] bg-white px-2 text-[#072a3f] transition hover:bg-[#edf5fa] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2fa36b] sm:h-10 sm:w-10 sm:px-0"
           >
             {isMuted ? (
-              <VolumeX className="h-4 w-4 text-rose-600" aria-hidden="true" />
+              <VolumeX className="h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
             ) : (
-              <Volume2 className="h-4 w-4" aria-hidden="true" />
+              <Volume2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             )}
+            <span className="text-[11px] font-semibold sm:sr-only">{isMuted ? 'Son' : 'Muet'}</span>
           </button>
         </div>
       </div>
