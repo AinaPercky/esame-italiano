@@ -35,6 +35,19 @@ export const VerbesTrousQuestion: React.FC<Props> = ({
   }, [phrases, activeId]);
 
   const publish = useCallback((next: VerbesTrousAnswers) => onChange(JSON.stringify(next)), [onChange]);
+  const choose = (verb: string, requestedTarget = activeId) => {
+    if (disabled || !remaining.includes(verb)) return;
+    const target = answers[requestedTarget]?.verbe_choisi ? trouverPhraseVide(phrases, answers) : requestedTarget;
+    if (!target) return;
+    const next = placerVerbe(answers, target, verb);
+    setActiveId(target);
+    publish(next);
+    requestAnimationFrame(() => {
+      inputRefs.current[target]?.focus();
+      inputRefs.current[target]?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+  };
+
   useEffect(() => {
     if (!touchDrag) return;
     const onMove = (event: TouchEvent) => {
@@ -65,19 +78,6 @@ export const VerbesTrousQuestion: React.FC<Props> = ({
       window.removeEventListener('touchcancel', onEnd);
     };
   }, [Boolean(touchDrag)]);
-
-  const choose = (verb: string, requestedTarget = activeId) => {
-    if (disabled || !remaining.includes(verb)) return;
-    const target = answers[requestedTarget]?.verbe_choisi ? trouverPhraseVide(phrases, answers) : requestedTarget;
-    if (!target) return;
-    const next = placerVerbe(answers, target, verb);
-    setActiveId(target);
-    publish(next);
-    requestAnimationFrame(() => {
-      inputRefs.current[target]?.focus();
-      inputRefs.current[target]?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    });
-  };
   const remove = (id: string) => {
     if (disabled) return;
     setActiveId(id);
