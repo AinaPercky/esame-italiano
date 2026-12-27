@@ -23,6 +23,8 @@ export const VerbesTrousQuestion: React.FC<Props> = ({
   const answers = useMemo(() => parseVerbesTrousAnswers(answer), [answer]);
   const remaining = useMemo(() => banqueRestante(definition.banque || [], answers), [definition.banque, answers]);
   const [activeId, setActiveId] = useState<string>(String(phrases[0]?.id ?? ''));
+  const [draggedVerb, setDraggedVerb] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const score = useMemo(() => answerKey ? noterQuiz(definition, answer, answerKey) : null, [answerKey, answer, definition]);
 
@@ -31,9 +33,9 @@ export const VerbesTrousQuestion: React.FC<Props> = ({
   }, [phrases, activeId]);
 
   const publish = useCallback((next: VerbesTrousAnswers) => onChange(JSON.stringify(next)), [onChange]);
-  const choose = (verb: string) => {
+  const choose = (verb: string, requestedTarget = activeId) => {
     if (disabled || !remaining.includes(verb)) return;
-    const target = answers[activeId]?.verbe_choisi ? trouverPhraseVide(phrases, answers) : activeId;
+    const target = answers[requestedTarget]?.verbe_choisi ? trouverPhraseVide(phrases, answers) : requestedTarget;
     if (!target) return;
     const next = placerVerbe(answers, target, verb);
     setActiveId(target);
@@ -91,7 +93,7 @@ export const VerbesTrousQuestion: React.FC<Props> = ({
           <div className="vt-bank">
             <p className="mb-2 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--vt-muted)' }}>Banque des verbes · utilisez chaque verbe une fois</p>
             <div className="vt-bank-list flex gap-2 flex-wrap">
-              {remaining.length ? remaining.map((verb) => <button type="button" key={verb} className="vt-chip" disabled={disabled} onClick={() => choose(verb)}>{verb}</button>) : <p className="py-2 text-sm font-semibold" style={{ color: 'var(--vt-ok)' }}>✓ Tous les verbes sont placés</p>}
+              {remaining.length ? remaining.map((verb) => <button type="button" key={verb} className="vt-chip" disabled={disabled} draggable={!disabled} onDragStart={(event) => { if (disabled) return; setDraggedVerb(verb); event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', verb); }} onDragEnd={() => { setDraggedVerb(null); setDragOverId(null); }} onClick={() => choose(verb)}>{verb}</button>) : <p className="py-2 text-sm font-semibold" style={{ color: 'var(--vt-ok)' }}>✓ Tous les verbes sont placés</p>}
             </div>
             <div className="mt-3 flex justify-between gap-2 text-xs" style={{ color: 'var(--vt-muted)' }}>
               <span>Verbes placés {phrases.filter((p) => answers[String(p.id)]?.verbe_choisi).length}/{phrases.length}</span>
@@ -110,12 +112,12 @@ export const VerbesTrousQuestion: React.FC<Props> = ({
             const phraseScore = score?.phrases.find((item) => String(item.id) === id);
             const correct = Boolean(showCorrection && phraseScore?.correct);
             return <article key={id} className={'vt-card ' + (showCorrection ? (correct ? 'ok' : 'ko') : activeId === id ? 'active' : '')} onClick={() => !disabled && setActiveId(id)}>
-              <div className="vt-sentence"><span className="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold" style={{ background: 'var(--vt-chip)', color: 'var(--vt-blue)' }}>{index + 1}</span>{phrase.debut}{chosen ? <button type="button" disabled={disabled} className="vt-chip inline-flex items-center gap-2 align-middle" aria-label={'Retirer le verbe ' + chosen} onClick={(event) => { event.stopPropagation(); remove(id); }}>{chosen}{!disabled && ' ✕'}</button> : <button type="button" className="vt-slot" disabled={disabled} onClick={(event) => { event.stopPropagation(); setActiveId(id); }}>{'touche un verbe'}</button>}{phrase.fin}</div>
+              <div className="vt-sentence"><span className="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold" style={{ background: 'var(--vt-chip)', color: 'var(--vt-blue)' }}>{index + 1}</span>{phrase.debut}{chosen ? <button type="button" disabled={disabled} className="vt-chip inline-flex items-center gap-2 align-middle" aria-label={'Retirer le verbe ' + chosen} onClick={(event) => { event.stopPropagation(); remove(id); }}>{chosen}{!disabled && ' ✕'}</button> : <button type="button" className={'vt-slot ' + (dragOverId === id ? 'bg-sky-100' : '')} disabled={disabled} onClick={(event) => { event.stopPropagation(); setActiveId(id); }} onDragOver={(event) => { if (disabled || !draggedVerb) return; event.preventDefault(); event.dataTransfer.dropEffect = 'move'; setDragOverId(id); }} onDragLeave={() => setDragOverId((current) => current === id ? null : current)} onDrop={(event) => { event.preventDefault(); const verb = draggedVerb || event.dataTransfer.getData('text/plain'); if (verb) choose(verb, id); setDraggedVerb(null); setDragOverId(null); }}>{dragOverId === id ? 'Déposer ici' : 'glisser un verbe'}</button>}{phrase.fin}</div>
               {chosen && <div className="mt-2 space-y-1">
                 <label className="block text-xs font-semibold" htmlFor={'vt-' + id} style={{ color: 'var(--vt-muted)' }}>Conjugue « {chosen} » avec le sujet de la phrase</label>
                 <input ref={(node) => { inputRefs.current[id] = node; }} id={'vt-' + id} className="vt-input" lang="it" value={answers[id]?.texte_saisi || ''} disabled={disabled} autoComplete="off" autoCapitalize="off" spellCheck={false} enterKeyHint="next" onFocus={() => setActiveId(id)} onChange={(event) => updateText(id, event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); const next = nextEmpty(id); if (next) { setActiveId(String(next.id)); requestAnimationFrame(() => inputRefs.current[String(next.id)]?.focus()); } else { (event.currentTarget as HTMLInputElement).blur(); onEnterPress?.(); } } }} />
               </div>}
-              {showCorrection && phraseScore && <div className={'vt-feedback-' + (correct ? 'ok' : 'ko') + ' mt-3 rounded-xl p-3 text-sm'}>{phraseScore.total}/3 · Réponse : <strong>{phraseScore.expectedVerb} → {phraseScore.expectedAnswers[0] || '—'}</strong></div>}
+              {showCorrection && phraseScore && <div className={'vt-feedback-' + (correct ? 'ok' : 'ko') + ' mt-3 rounded-xl p-3 text-sm'}>{phraseScore.total}/{definition.points_par_phrase || 3} · Réponse : <strong>{phraseScore.expectedVerb} → {phraseScore.expectedAnswers[0] || '—'}</strong></div>}
             </article>;
           })}
           {showCorrection && score && <div className="rounded-2xl p-4 text-center" style={{ background: 'var(--vt-chip)' }}><p aria-live="polite" className="text-2xl font-black">{score.score} / {score.maxScore}</p><p className="text-sm">{score.score === score.maxScore ? 'Excellent !' : score.score >= score.maxScore * .6 ? 'Bien, continue !' : 'À retravailler'}</p></div>}
