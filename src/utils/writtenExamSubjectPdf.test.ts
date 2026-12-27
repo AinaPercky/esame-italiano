@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createWrittenExamSubjectPdf, getWrittenExamQuestionScoringLabel, getWrittenExamSubjectSummary } from './writtenExamSubjectPdf';
+import {
+  createWrittenExamSubjectPdf,
+  getWrittenExamQuestionScoringLabel,
+  getWrittenExamSubjectSummary,
+  sanitizePdfText
+} from './writtenExamSubjectPdf';
 import type { WrittenExam } from './writtenExam';
 
 test('teacher subject PDF renders shared reading text and cloze questions without mutating the definition', () => {
@@ -73,4 +78,120 @@ test('teacher subject PDF scoring labels distinguish QCM, verb gaps, word gaps a
   assert.equal(getWrittenExamQuestionScoringLabel({ id: 'qcm-test', type: 'qcm', prompt: 'Question', points: 2, answer_key: {} } as WrittenExam['sections'][number]['questions'][number]), '2 pt(s) pour la bonne réponse');
   assert.equal(getWrittenExamQuestionScoringLabel({ id: 'mots-test', type: 'mots_trous', prompt: 'Question', points: 6, answer_key: {}, mots_trous: { points_par_phrase: 2, banque: [], phrases: [{ id: '1', debut: '', fin: '' }, { id: '2', debut: '', fin: '' }, { id: '3', debut: '', fin: '' }] } } as WrittenExam['sections'][number]['questions'][number]), '2 pt(s) par mot correctement placé');
   assert.match(getWrittenExamQuestionScoringLabel({ id: 'expression-test', type: 'expression_ecrite', prompt: 'Question', points: 10, answer_key: {} } as WrittenExam['sections'][number]['questions'][number]), /correction manuelle/);
+});
+
+test('sanitizePdfText replaces arrows and unsupported Unicode while keeping French/Italian accents', () => {
+  assert.equal(
+    sanitizePdfText('Esempio: (tu) Compra [il pane] [a me]! → Compramelo!'),
+    'Esempio: (tu) Compra [il pane] [a me]! -> Compramelo!'
+  );
+  assert.equal(sanitizePdfText('A\u202FB · é è à ù ì ò ç ’ « » –'), 'A B · é è à ù ì ò ç ’ « » –');
+  assert.equal(sanitizePdfText('a ≤ b ≠ c ≥ d ★'), 'a <= b != c >= d *');
+  assert.equal(sanitizePdfText('e\u0301'), 'é');
+});
+
+test('teacher subject PDF prevents UTF-16 null-byte corruption for arrow instructions and fixes singular point label', () => {
+  const exam = {
+    title: 'Imperativo e pronomi',
+    description: 'Esercizi di trasformazione.',
+    level: 'B1',
+    target_language: 'it',
+    instruction_language: 'fr',
+    duration_minutes: 6,
+    class_ids: [],
+    status: 'draft',
+    display_scale: 20,
+    expression_writing_max_points: 0,
+    max_attempts: 1,
+    shuffle_sections: false,
+    shuffle_questions: false,
+    shuffle_options: false,
+    navigation_mode: 'sequential',
+    show_score_after_publish: true,
+    show_corrections_after_publish: false,
+    integrity_settings: { fullscreen: false, warn_on_tab_switch: false, watermark: false },
+    sections: [{
+      id: 'sec-1',
+      title: 'IMPERATIVO E PRONOMI COMBINATI',
+      instructions: 'Riscrivi la frase e sostituisci le parti tra parentesi quadre con i pronomi. Esempio: (tu) Compra [il pane] [a me]! → Compramelo!',
+      points: 5,
+      shuffle: false,
+      questions: [{
+        id: 'q1',
+        type: 'text',
+        prompt: "(tu) Da' [il libro] [a me]!",
+        points: 1,
+        time_limit_seconds: 60,
+        answer_key: { acceptedAnswers: ['Dammelo!'] }
+      }, {
+        id: 'q2',
+        type: 'reorder',
+        prompt: 'Riordina le parole.',
+        points: 2,
+        items: [{ id: 'i1', text: 'Ciao' }, { id: 'i2', text: 'Marco' }],
+        answer_key: { correctOrder: ['i1', 'i2'] }
+      }]
+    }]
+  } as WrittenExam;
+
+  const pdf = createWrittenExamSubjectPdf(exam);
+  const raw = pdf.output();
+  assert.ok(!raw.includes('\u0000R'), 'PDF stream must not encode Helvetica text as UTF-16BE with null bytes');
+  assert.ok(raw.includes('->'), 'Arrow in instructions must be safely rendered as ->');
+  assert.ok(raw.includes('Compramelo!'), 'Instruction example after arrow must remain intact');
+  assert.ok(raw.includes('PARTE 1'), 'Section banner label must be in Italian');
+  assert.ok(raw.includes('1. Esercizio 1'), 'Exercise label must be in Italian');
+  assert.ok(raw.includes('CONSEGNA'), 'Instructions callout label must be in Italian');
+  assert.ok(raw.includes('Punteggio:'), 'Scoring label must appear in Italian on detailed question types');
+  assert.ok(raw.includes('Pagina 1 /'), 'Footer pagination label must be in Italian');
+  assert.ok(raw.includes('1 punto'), 'Singular 1-point exercises must render "1 punto"');
+  assert.ok(!raw.includes('1 points'), 'French plural label must not appear');
+  assert.ok(!raw.includes('Exercice '), 'French "Exercice" label must not appear');
+  assert.ok(!raw.includes('Dammelo!'), 'Private answer keys must never be printed in the student subject PDF');
+});
+
+test('inline-blank text questions omit extra full-width answer lines and fit compactly on one page', () => {
+  const inlineQuestions = Array.from({ length: 10 }, (_, idx) => ({
+    id: `p${idx + 1}`,
+    type: 'text' as const,
+    prompt: `Hai telefonato a tua madre? Sì, ___ ho telefonato stamattina (${idx + 1}).`,
+    points: 0.5,
+    time_limit_seconds: 60,
+    answer_key: { acceptedAnswers: ['le'] }
+  }));
+
+  const exam = {
+    title: 'Esame Vianova A2',
+    description: '',
+    level: 'A2',
+    target_language: 'it',
+    instruction_language: 'it',
+    duration_minutes: 9,
+    class_ids: [],
+    status: 'draft',
+    display_scale: 20,
+    expression_writing_max_points: 0,
+    max_attempts: 1,
+    shuffle_sections: false,
+    shuffle_questions: false,
+    shuffle_options: false,
+    navigation_mode: 'sequential',
+    show_score_after_publish: true,
+    show_corrections_after_publish: false,
+    integrity_settings: { fullscreen: false, warn_on_tab_switch: false, watermark: false },
+    sections: [{
+      id: 'sec-pron',
+      title: 'IL PRONOME GIUSTO',
+      instructions: 'Completa con un pronome diretto, indiretto, riflessivo, ci o ne.',
+      points: 5,
+      shuffle: false,
+      questions: inlineQuestions
+    }]
+  } as WrittenExam;
+
+  const pdf = createWrittenExamSubjectPdf(exam);
+  const raw = pdf.output();
+  assert.equal(pdf.getNumberOfPages(), 1, '10 inline-blank pronoun questions must fit comfortably on a single page');
+  assert.ok(raw.includes('__________ ho telefonato'), 'Short inline blank should be widened for handwriting');
+  assert.ok(!raw.includes('Punteggio:'), 'Plain text questions must not duplicate their point value in a Punteggio sub-line');
 });
