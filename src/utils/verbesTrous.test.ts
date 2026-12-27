@@ -71,3 +71,26 @@ test('parse les réponses JSON et trouve la première phrase vide', () => {
   const answers = parseVerbesTrousAnswers('{"1":{"verbe_choisi":"bere","texte_saisi":""}}');
   assert.equal(trouverPhraseVide(definition.phrases, answers), '2');
 });
+
+
+test('applique proportionnellement un barème fractionnaire par phrase', () => {
+  const weighted = {
+    points_par_phrase: 1.5,
+    banque: ['bere', 'essere'],
+    phrases: [
+      { id: 1, debut: 'Lui ', fin: '.', verbe: 'bere', reponses: ['beve'] },
+      { id: 2, debut: 'Noi ', fin: '.', verbe: 'essere', reponses: ['siamo'] }
+    ]
+  };
+  const complete = noterQuiz(weighted, {
+    '1': { verbe_choisi: 'bere', texte_saisi: 'beve' },
+    '2': { verbe_choisi: 'essere', texte_saisi: 'siamo' }
+  });
+  assert.equal(complete.score, 3);
+  assert.equal(complete.maxScore, 3);
+  const verbOnly = noterQuiz(weighted, {
+    '1': { verbe_choisi: 'bere', texte_saisi: '' },
+    '2': { verbe_choisi: 'wrong', texte_saisi: 'siamo' }
+  });
+  assert.equal(verbOnly.score, 0.5);
+});
