@@ -98,13 +98,14 @@ export function noterPhrase(
     .map(r => normalizeVerbesTrousAnswer(r, true))
     .filter(Boolean);
   const points_conjugaison = chosen && typed && accepted.includes(typed) ? 2 : 0;
-  const total = points_verbe + points_conjugaison;
+  const rawTotal = points_verbe + points_conjugaison;
+  const total = pointsParPhrase * rawTotal / 3;
   return {
     id: phrase.id,
     points_verbe: points_verbe as 0 | 1,
     points_conjugaison: points_conjugaison as 0 | 2,
     total: Math.min(pointsParPhrase, total),
-    correct: total === pointsParPhrase,
+    correct: rawTotal === 3,
     expectedVerb: phrase.verbe,
     expectedAnswers: phrase.reponses || []
   };
