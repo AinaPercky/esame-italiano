@@ -24,10 +24,18 @@ L'étudiant lit la consigne et les éventuels documents, rédige une réponse lo
 - Sauvegarde locale, autosauvegarde à expiration, validation et règles de temps.
 - Présentation existante et palette PerckyLingua.
 
+## Corrections appliquées dans le PR
+
+- EE-01 : textarea en 16 px minimum, avec focus visible et hauteur plus souple.
+- EE-02 : clavier en fieldset/legend, touches de 44 px, focus visible et consigne indépendante du type d'appareil.
+- EE-03 : hauteur responsive plafonnée et défilement interne conservé.
+- EE-04 : journalisation des événements de presse-papiers harmonisée pour les questions d'expression écrite en groupe.
+- EE-05 : clavier italien limité aux composants utilisés dans les examens ; le clavier historique des exercices/quiz hors examen est préservé.
+
 ## Vérification
 
-Inspection statique du code et des points d'intégration. Aucun navigateur interactif, émulateur Android/iOS, lecteur d'écran ni capture avant/après n'est disponible dans cette session. Les tests TypeScript, build et tests de composants restent à exécuter après les modifications.
+Inspection statique du code et des points d'intégration. Des assertions de rendu statique ont été ajoutées au test `ExpressionEcriteInput.test.ts`, mais elles n'ont pas encore été exécutées. Aucun navigateur interactif, émulateur Android/iOS, lecteur d'écran ni capture avant/après n'est disponible dans cette session. Le lint TypeScript, le build et les tests restent à exécuter.
 
 ## Verdict
 
-**Needs changes** — les améliorations de saisie et d'accessibilité ci-dessus sont appliquées dans cette branche, mais le verdict final dépend des tests runtime mobile/desktop et de la compilation.
+**Verdict pending verification** — les corrections ciblées sont intégrées dans cette branche, mais la compilation, les tests et le rendu runtime mobile/desktop restent à vérifier.
