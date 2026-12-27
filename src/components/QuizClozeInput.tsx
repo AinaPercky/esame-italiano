@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { QuizQuestion } from '../types';
-import { ItalianCharacterKeyboard, ITALIAN_SPECIAL_CHARACTERS } from './ItalianCharacterKeyboard';
+import { ItalianCharacterKeyboard } from './ItalianCharacterKeyboard';
 import { CLOZE_BLANK_REGEX, getQuestionExpectedAnswers, parseStudentAnswers } from '../utils/quizAnswerMatcher';
 
 export interface QuizClozeInputProps {
