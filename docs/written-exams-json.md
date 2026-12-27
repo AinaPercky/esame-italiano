@@ -186,7 +186,7 @@ Exemple de structure :
   "id": "verbes_banque",
   "type": "verbes_trous",
   "prompt": "Scegli il verbo dalla banca e coniugalo nella frase.",
-  "points": 15,
+  "points": 4.5,
   "time_limit_seconds": 900,
   "verbes_trous": {
     "titre": "Quale verbo? Quale tempo?",
@@ -250,9 +250,9 @@ Exemple de structure :
 }
 ```
 
-#### Regrouper les deux types dans une même section
+#### Organiser les sections sans mélanger grammaire et vocabulaire
 
-Dans `sections[].questions`, ajouter la question `verbes_trous` et la question `mots_trous` l'une après l'autre. Elles apparaîtront dans le même panneau avec un chronomètre commun calculé à partir des durées des questions. Le panneau ne doit pas être divisé par catégorie « grammaire » ou « vocabulaire » : c'est la section qui détermine le regroupement.
+Créer une section « Grammaire / Conjugaison » contenant les questions `verbes_trous`, puis une autre section « Vocabulaire » contenant les questions `mots_trous`. Chaque section peut regrouper plusieurs questions de son propre type. Le moteur ne rassemble dans un même panneau que les questions d'un même format ; un mélange de `verbes_trous` et `mots_trous` dans une seule section n'est pas un regroupement valide.
 
 ### Export PDF du sujet côté professeur
 
