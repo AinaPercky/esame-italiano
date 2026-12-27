@@ -349,3 +349,14 @@ test('timeout migration and student runners preserve already-answered questions 
   assert.match(lessonRenderer, /Boolean\(selectedId\) && selectedId === choice\.id/);
 });
 
+
+test('student audio player exposes a visible seek control and reflows its controls on narrow screens', async () => {
+  const { readFileSync } = await import('node:fs');
+  const player = readFileSync(new URL('../components/audio/AudioPlayer.tsx', import.meta.url), 'utf8');
+  assert.match(player, /grid-cols-\[44px_minmax\(0,1fr\)\].*sm:flex/);
+  assert.match(player, /audio-player-seek/);
+  assert.match(player, /aria-valuetext=/);
+  assert.doesNotMatch(player, /opacity-0 disabled:cursor-not-allowed/);
+  assert.match(player, /min-h-11|h-11/);
+});
+
