@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BookOpen, CheckCircle2, Clock, FileText, Lock, Play, Save, ShieldAlert, Send, ChevronRight, ChevronDown, RotateCcw, CalendarDays } from 'lucide-react';
 import { writtenExamService } from '../services/writtenExamService';
 import type { AuthUser } from '../services/authService';
-import { applyWrittenExamOrder, captureLiveExpressionAnswer, WrittenAttempt, getSectionEffectiveQuestionDurations, getTimedQuestionIndex, getTimedQuestionRemainingSeconds, getWrittenQuestionTimeLimit, isExpressionEcriteQuestion, shouldDisqualifyWrittenExamVisibilityChange } from '../utils/writtenExam';
+import { applyWrittenExamOrder, captureLiveExpressionAnswer, WrittenAttempt, getSectionEffectiveQuestionDurations, getTimedQuestionIndex, getTimedQuestionRemainingSeconds, getWrittenQuestionTimeLimit, hasGroupedGapQuestions, isExpressionEcriteQuestion, shouldDisqualifyWrittenExamVisibilityChange } from '../utils/writtenExam';
 import { QuizClozeInput, parseQuestionClozePrompt } from '../components/QuizClozeInput';
 import { QuizReorderList } from '../components/QuizReorderList';
 import { VerbesTrousQuestion } from '../components/verbesTrous/VerbesTrousQuestion';
@@ -522,31 +522,33 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
         : '';
     const sectionQuestions: any[] = current.section.questions || [];
     const isGroupedAudioSection = Boolean(sectionAudioUrl) && sectionQuestions.length >= 2;
-    const sectionStartIndex = isGroupedAudioSection
+    const isGroupedGapSection = hasGroupedGapQuestions(current.section);
+    const isGroupedSection = isGroupedAudioSection || hasGroupedGapQuestions;
+    const sectionStartIndex = isGroupedSection
       ? flat.findIndex((item) => item.section === current.section)
       : index;
-    const sectionEndIndex = isGroupedAudioSection
+    const sectionEndIndex = isGroupedSection
       ? sectionStartIndex + sectionQuestions.length - 1
       : index;
     const currentSectionPos = orderedSections.indexOf(current.section);
-    const sectionOffsetSecs = isGroupedAudioSection
+    const sectionOffsetSecs = isGroupedSection
       ? orderedSections
           .slice(0, Math.max(0, currentSectionPos))
           .reduce((sum, sec) => sum + getSectionEffectiveQuestionDurations(sec).reduce((s, d) => s + d, 0), 0)
       : 0;
-    const sectionEffectiveSumSecs = isGroupedAudioSection
+    const sectionEffectiveSumSecs = isGroupedSection
       ? getSectionEffectiveQuestionDurations(current.section).reduce((sum, d) => sum + d, 0)
       : maxQuestionSecs;
-    const configuredSectionSecs = isGroupedAudioSection
+    const configuredSectionSecs = isGroupedSection
       ? getAudioGroupTotalSeconds(sectionQuestions, current.section.support_audio_time_limit_seconds, getWrittenQuestionTimeLimit)
       : maxQuestionSecs;
     const sectionTotalSecs = Math.max(sectionEffectiveSumSecs, configuredSectionSecs);
-    const sectionRemainingSecs = isGroupedAudioSection && timerStartedAtRef.current
+    const sectionRemainingSecs = isGroupedSection && timerStartedAtRef.current
       ? Math.max(0, Math.ceil((new Date(timerStartedAtRef.current).getTime() + (sectionOffsetSecs + sectionEffectiveSumSecs) * 1000 - Date.now()) / 1000))
       : questionSeconds;
-    const effectiveDisplayRemaining = isGroupedAudioSection ? sectionRemainingSecs : questionSeconds;
-    const effectiveDisplayTotal = isGroupedAudioSection ? sectionTotalSecs : maxQuestionSecs;
-    const isLastQuestion = isGroupedAudioSection ? sectionEndIndex >= flat.length - 1 : index >= flat.length - 1;
+    const effectiveDisplayRemaining = isGroupedSection ? sectionRemainingSecs : questionSeconds;
+    const effectiveDisplayTotal = isGroupedSection ? sectionTotalSecs : maxQuestionSecs;
+    const isLastQuestion = isGroupedSection ? sectionEndIndex >= flat.length - 1 : index >= flat.length - 1;
     const screenshotProtectionActive = shouldMonitorScreenshot(antiCheatSettings);
     const integrityBanner = getAssessmentIntegrityBanner({
       mode: 'written_exam',
@@ -624,10 +626,10 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
             <button
               type="button"
               disabled={submitting || validating || effectiveDisplayRemaining <= 0}
-              onClick={() => void (isGroupedAudioSection ? moveToNextSectionAfter(sectionEndIndex) : moveToQuestion(index + 1))}
+              onClick={() => void (isGroupedSection ? moveToNextSectionAfter(sectionEndIndex) : moveToQuestion(index + 1))}
               className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#072a3f] px-6 py-2.5 text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-[#0b3c5d] disabled:opacity-50 sm:w-auto"
             >
-              <span>{isGroupedAudioSection ? 'Valider cette section et continuer' : 'Valider et continuer'}</span>
+              <span>{isGroupedSection ? 'Valider cette section et continuer' : 'Valider et continuer'}</span>
               <ChevronRight className="h-4 w-4" />
             </button>
           ) : (
@@ -670,18 +672,18 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
           ) : null
         }
       >
-        {isGroupedAudioSection && sectionAudioUrl ? (
+        {isGroupedSection ? (
           <GroupedListeningPanel
-            track={{
+            track={sectionAudioUrl ? {
               id: current.section.id,
               title: current.section.support_audio_title || `Audio — ${current.section.title}`,
               url: sectionAudioUrl,
               max_plays: current.section.support_audio_max_plays ?? null,
               time_limit_seconds: sectionTotalSecs
-            }}
+            } : undefined}
             playCountKey={`exam-audio:${attempt.attempt_id}:${current.section.id}`}
             heading={current.section.title || 'Compréhension orale'}
-            subtitle="Écoutez et réécoutez l’enregistrement puis répondez à toutes les questions de cette section avant la fin du chrono."
+            subtitle={sectionAudioUrl ? "Écoutez et réécoutez l’enregistrement puis répondez à toutes les questions de cette section avant la fin du chrono." : "Complétez toutes les phrases de cette partie : placez chaque verbe à l'infinitif puis conjuguez-le, ou placez directement le mot demandé."}
             totalQuestions={sectionQuestions.length}
             answeredCount={sectionQuestions.filter((sq) => Boolean(answers[sq.id])).length}
             answeredMap={sectionQuestions.map((sq) => Boolean(answers[sq.id]))}

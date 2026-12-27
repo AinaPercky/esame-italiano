@@ -58,7 +58,7 @@ export const MotsTrousQuestion: React.FC<Props> = ({
   );
   const bankCounts = useMemo(() => getMotsTrousBankCounts(banque), [banque]);
   const bankInstruction = isExamMode
-    ? 'Sélectionnez un mot, puis son emplacement. Vous pouvez modifier vos réponses avant de remettre la copie.'
+    ? 'Glissez chaque mot de la banque vers le trou correspondant. Vous pouvez modifier vos réponses avant de remettre la copie.'
     : mode === 'editor'
       ? 'Aperçu de l’activité dans son format élève.'
       : isReusableBank

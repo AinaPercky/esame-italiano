@@ -355,13 +355,22 @@ describe('migration SQL de sécurité et correction serveur des quiz', () => {
       "from('exam_rubrics').select('id,exam_id,title,question,example_sentence,points,position')",
       "from('evaluations').select('id,exam_id,student_id,total_score,status,max_duration_seconds,duration_used_seconds,timer_status,created_at,updated_at')",
       "from('evaluation_details').select('evaluation_id,rubric_id,is_validated,awarded_points,error_note')",
-      "from('exam_pass_order').select('id,exam_id,student_id,position,status,created_at')",
-      "from('quiz_submissions').select('id,quiz_id,quiz_title,student_id,student_name,student_number,class_id,class_name,started_at,submitted_at,answers,score,max_score,score_20,status,feedback,date,attempt_number,launch_id,attendance_status,retry_grant_id,is_counted')"
+      "from('exam_pass_order').select('id,exam_id,student_id,position,status,created_at')"
     ];
 
     for (const projection of requiredProjections) {
       assert.ok(importSection.includes(projection), `Projection manquante : ${projection}`);
     }
+
+    // Les résultats quiz sont chargés par des chemins distincts selon le rôle :
+    // RPC agrégées pour les enseignants, projection minimale pour les élèves,
+    // et pagination allégée en repli. Ne pas imposer un select direct dans importFromSupabase.
+    assert.ok(source.includes("QUIZ_SUBMISSIONS_PUBLIC_COLUMNS ="));
+    assert.ok(source.includes("'id,quiz_id,quiz_title,student_id,student_name,student_number,class_id,class_name,started_at,submitted_at,answers,score,max_score,score_20,status,feedback,date,attempt_number,launch_id,attendance_status,retry_grant_id,is_counted'"));
+    assert.ok(source.includes(".select(SupabaseService.QUIZ_SUBMISSIONS_PUBLIC_COLUMNS)"));
+    assert.ok(source.includes("private async fetchTeacherQuizSubmissions("));
+    assert.ok(source.includes("private async fetchStudentQuizSubmissions("));
+    assert.ok(source.includes("client.rpc('get_teacher_quiz_submissions')"));
   });
 });
 
