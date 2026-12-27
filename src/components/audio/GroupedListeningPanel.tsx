@@ -26,6 +26,7 @@ export interface GroupedListeningPanelProps {
   onDurationLoaded?: (durationSeconds: number) => void;
   children: React.ReactNode;
   className?: string;
+  kind?: 'audio' | 'reading' | 'exercise';
 }
 
 export const GroupedListeningPanel: React.FC<GroupedListeningPanelProps> = ({
@@ -44,7 +45,8 @@ export const GroupedListeningPanel: React.FC<GroupedListeningPanelProps> = ({
   instructions,
   onDurationLoaded,
   children,
-  className = ''
+  className = '',
+  kind = track ? 'audio' : 'exercise'
 }) => {
   const hasTimer = groupSecondsRemaining !== null && groupTotalSeconds !== null && groupTotalSeconds > 0;
   const ratio = hasTimer ? Math.max(0, Math.min(1, groupSecondsRemaining! / groupTotalSeconds!)) : 1;
@@ -130,10 +132,15 @@ export const GroupedListeningPanel: React.FC<GroupedListeningPanelProps> = ({
             Temps écoulé pour ce groupe d’écoute. Vos réponses enregistrées vont être prises en compte.
           </div>
         )}
-      </div> : <div className="rounded-3xl border border-[#d6e4ed] bg-[#f4f8fb] p-3.5 sm:p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#072a3f] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white">Exercices groupés · {totalQuestions} questions</span>
-          {hasTimer && <div className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-extrabold tabular-nums ${isExpired || isDanger ? 'border-rose-300 bg-rose-50 text-rose-700' : isWarning ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-[#c8dce8] bg-white text-[#072a3f]'}`} role="timer" aria-live="off"><Clock className="h-3.5 w-3.5"/><span>{formatAudioTime(groupSecondsRemaining)}</span><span className="font-semibold opacity-75">/ {formatAudioTime(groupTotalSeconds)}</span></div>}
+      </div> : <div className="space-y-3 rounded-3xl border border-[#d6e4ed] bg-[#f4f8fb] p-3.5 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#072a3f] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white">
+              {kind === 'reading' ? 'Compréhension écrite' : 'Exercices groupés'} · {totalQuestions} questions
+            </span>
+            {subtitle && <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[#46657a]">{subtitle}</p>}
+          </div>
+          {hasTimer && <div className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold tabular-nums ${isExpired || isDanger ? 'border-rose-300 bg-rose-50 text-rose-700' : isWarning ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-[#c8dce8] bg-white text-[#072a3f]'}`} role="timer" aria-live="off" aria-label="Temps restant pour lire le texte et répondre aux questions"><Clock className="h-3.5 w-3.5" aria-hidden="true"/><span>{formatAudioTime(groupSecondsRemaining)}</span><span className="font-semibold opacity-75">/ {formatAudioTime(groupTotalSeconds)}</span></div>}
         </div>
         {instructions}
         {isExpired && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">Temps écoulé. Vos réponses enregistrées seront prises en compte.</div>}
