@@ -19,6 +19,7 @@ export const formatWrittenDurationLabel=(seconds:number):string=>{const safe=Mat
 export const captureLiveExpressionAnswer=(answers:Record<string,unknown>,questionId:string,liveText:string|null|undefined):Record<string,unknown>=>{if(liveText===null||liveText===undefined)return answers;if(answers[questionId]===liveText)return answers;return {...answers,[questionId]:liveText};};
 export const getDefaultWrittenQuestionTimeLimit=(question:any):number=>{const type=question?.type??question?.question_type;if(type==='expression_ecrite')return DEFAULT_WRITTEN_EXPRESSION_TIME_LIMIT_SECONDS;return type==='text'||type==='verbes_trous'||type==='mots_trous'?DEFAULT_WRITTEN_TEXT_TIME_LIMIT_SECONDS:DEFAULT_WRITTEN_QCM_TIME_LIMIT_SECONDS;};
 export const getWrittenQuestionTimeLimit=(question:any):number=>{const raw=question?.time_limit_seconds??question?.public_data?.time_limit_seconds;const value=raw===undefined||raw===null||raw===''?getDefaultWrittenQuestionTimeLimit(question):Number(raw);return Number.isInteger(value)&&value>=1&&value<=3600?value:getDefaultWrittenQuestionTimeLimit(question);};
+export const isGroupedGapSection=(section:any):boolean=>{const questions=Array.isArray(section?.questions)?section.questions:[];return questions.length>=2&&questions.every((question:any)=>['verbes_trous','mots_trous'].includes(question?.type??question?.question_type));};
 export const getSectionEffectiveQuestionDurations=(section:any):number[]=>{
  const questions=section?.questions||[];
  const base=questions.map((question:any)=>getWrittenQuestionTimeLimit(question));
