@@ -165,7 +165,7 @@ export const ExpressionEcriteInput: React.FC<ExpressionEcriteInputProps> = ({
         aria-describedby={helpId}
         rows={12}
         placeholder={placeholder}
-        className="min-h-[260px] max-h-[65dvh] w-full resize-y overflow-y-auto rounded-xl border border-[#b9cfdd] bg-white px-4 py-3.5 text-base leading-7 text-[#072a3f] outline-none transition-colors placeholder:text-slate-400 focus:border-[#0b3c5d] focus-visible:ring-2 focus-visible:ring-[#0b3c5d]/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 sm:min-h-[340px] sm:max-h-[70dvh]"
+        className="min-h-[260px] max-h-[65vh] w-full resize-y overflow-y-auto rounded-xl border border-[#b9cfdd] bg-white px-4 py-3.5 text-base leading-7 text-[#072a3f] outline-none transition-colors placeholder:text-slate-400 focus:border-[#0b3c5d] focus-visible:ring-2 focus-visible:ring-[#0b3c5d]/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 sm:min-h-[340px] sm:max-h-[70vh]"
       />
 
       <ItalianCharacterKeyboard onInsert={insertCharacter} disabled={disabled} />
