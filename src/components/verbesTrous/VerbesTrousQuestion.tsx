@@ -15,10 +15,11 @@ type Props = {
   answerKey?: VerbesTrousAnswerKeyPhrase[];
   onSubmit?: () => void;
   onEnterPress?: () => void;
+  showItalianKeyboard?: boolean;
 };
 
 export const VerbesTrousQuestion: React.FC<Props> = ({
-  definition, answer, onChange, disabled = false, showCorrection = false, answerKey, onSubmit, onEnterPress
+  definition, answer, onChange, disabled = false, showCorrection = false, answerKey, onSubmit, onEnterPress, showItalianKeyboard = false
 }) => {
   const phrases = definition.phrases || [];
   const answers = useMemo(() => parseVerbesTrousAnswers(answer), [answer]);
@@ -163,7 +164,7 @@ export const VerbesTrousQuestion: React.FC<Props> = ({
               {chosen && <div className="mt-2 space-y-1">
                 <label className="block text-xs font-semibold" htmlFor={'vt-' + id} style={{ color: 'var(--vt-muted)' }}>Conjugue « {chosen} » avec le sujet de la phrase</label>
                 <input ref={(node) => { inputRefs.current[id] = node; }} id={'vt-' + id} className="vt-input" lang="it" value={answers[id]?.texte_saisi || ''} disabled={disabled} autoComplete="off" autoCapitalize="off" spellCheck={false} enterKeyHint="next" onFocus={() => setActiveId(id)} onChange={(event) => updateText(id, event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); const next = nextEmpty(id); if (next) { setActiveId(String(next.id)); requestAnimationFrame(() => inputRefs.current[String(next.id)]?.focus()); } else { (event.currentTarget as HTMLInputElement).blur(); onEnterPress?.(); } } }} />
-                {!disabled && <ItalianCharacterKeyboard onInsert={(character) => insertTextCharacter(id, character)} />}
+                {!disabled && showItalianKeyboard && <ItalianCharacterKeyboard onInsert={(character) => insertTextCharacter(id, character)} />}
               </div>}
               {showCorrection && phraseScore && <div className={'vt-feedback-' + (correct ? 'ok' : 'ko') + ' mt-3 rounded-xl p-3 text-sm'}>{phraseScore.total}/{definition.points_par_phrase || 3} · Réponse : <strong>{phraseScore.expectedVerb} → {phraseScore.expectedAnswers[0] || '—'}</strong></div>}
             </article>;
