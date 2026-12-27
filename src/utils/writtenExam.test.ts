@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { A1_TEMPLATE, L135_TEMPLATE, DEFAULT_WRITTEN_EXPRESSION_TIME_LIMIT_SECONDS, createWrittenExamFromTemplate, createQuestion, createSection, getWrittenExamTotals, validateWrittenExam, applyWrittenExamOrder, getWrittenQuestionTimeLimit, getSectionEffectiveQuestionDurations, hasGroupedGapQuestions, getTimedQuestionIndex, getTimedQuestionRemainingSeconds, formatWrittenExamSaveError, formatWrittenExamTimeSaveError, shouldDisqualifyWrittenExamVisibilityChange, hasPendingExpressionWritingScore, getWrittenAttemptCorrectionStatus, groupWrittenExamIntegrityEvents, isExpressionEcriteQuestion, countExpressionEcriteWords, formatWrittenDurationLabel, captureLiveExpressionAnswer, stripWrittenExamJsonComments, parseWrittenExamImport } from './writtenExam';
+import { A1_TEMPLATE, L135_TEMPLATE, DEFAULT_WRITTEN_EXPRESSION_TIME_LIMIT_SECONDS, createWrittenExamFromTemplate, createQuestion, createSection, getWrittenExamTotals, validateWrittenExam, applyWrittenExamOrder, getWrittenQuestionTimeLimit, getSectionEffectiveQuestionDurations, hasGroupedGapQuestions, hasGroupedReadingQuestions, getTimedQuestionIndex, getTimedQuestionRemainingSeconds, formatWrittenExamSaveError, formatWrittenExamTimeSaveError, shouldDisqualifyWrittenExamVisibilityChange, hasPendingExpressionWritingScore, getWrittenAttemptCorrectionStatus, groupWrittenExamIntegrityEvents, isExpressionEcriteQuestion, countExpressionEcriteWords, formatWrittenDurationLabel, captureLiveExpressionAnswer, stripWrittenExamJsonComments, parseWrittenExamImport } from './writtenExam';
 
 test('the two built-in JSON templates create independent new exams, not persisted exam records',()=>{
  const a1=createWrittenExamFromTemplate(A1_TEMPLATE);
@@ -368,4 +368,17 @@ test('groups mixed verb-gap and word-gap questions in one section without mergin
  assert.equal(hasGroupedGapQuestions({questions:[{type:'verbes_trous'}]}),false);
  assert.equal(hasGroupedGapQuestions({questions:[{type:'verbes_trous'},{type:'qcm'}]}),false);
  assert.equal(hasGroupedGapQuestions({questions:[]}),false);
+});
+
+
+test('groups written reading comprehension text and its questions in one section',()=>{
+ const reading={title:'Compréhension du texte',support_text:'Un texte italien suffisamment long.',questions:[
+  {id:'q1',type:'qcm'},{id:'q2',type:'text'},{id:'q3',type:'qcm'}
+ ]};
+ assert.equal(hasGroupedReadingQuestions(reading),true);
+ assert.equal(hasGroupedReadingQuestions({...reading,title:'Comprensione del testo'}),true);
+ assert.equal(hasGroupedReadingQuestions({...reading,title:'Compréhension écrite'}),true);
+ assert.equal(hasGroupedReadingQuestions({...reading,support_text:'   '}),false);
+ assert.equal(hasGroupedReadingQuestions({...reading,questions:[{id:'q1',type:'qcm'}]}),false);
+ assert.equal(hasGroupedReadingQuestions({...reading,title:'Grammaire et vocabulaire'}),false);
 });
