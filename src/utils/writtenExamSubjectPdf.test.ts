@@ -70,7 +70,7 @@ test('teacher subject PDF renders shared reading text and cloze questions withou
 });
 
 test('teacher subject PDF scoring labels distinguish QCM, verb gaps, word gaps and written expression', () => {
-  assert.equal(getWrittenExamQuestionScoringLabel({ type: 'qcm', points: 2 } as WrittenExam['sections'][number]['questions'][number]), '2 pt(s) pour la bonne réponse');
-  assert.equal(getWrittenExamQuestionScoringLabel({ type: 'mots_trous', points: 6, mots_trous: { points_par_phrase: 2, banque: [], phrases: [{ id: '1', debut: '', fin: '' }, { id: '2', debut: '', fin: '' }, { id: '3', debut: '', fin: '' }] } } as WrittenExam['sections'][number]['questions'][number]), '2 pt(s) par mot correctement placé');
-  assert.match(getWrittenExamQuestionScoringLabel({ type: 'expression_ecrite', points: 10 } as WrittenExam['sections'][number]['questions'][number]), /correction manuelle/);
+  assert.equal(getWrittenExamQuestionScoringLabel({ id: 'qcm-test', type: 'qcm', prompt: 'Question', points: 2, answer_key: {} } as WrittenExam['sections'][number]['questions'][number]), '2 pt(s) pour la bonne réponse');
+  assert.equal(getWrittenExamQuestionScoringLabel({ id: 'mots-test', type: 'mots_trous', prompt: 'Question', points: 6, answer_key: {}, mots_trous: { points_par_phrase: 2, banque: [], phrases: [{ id: '1', debut: '', fin: '' }, { id: '2', debut: '', fin: '' }, { id: '3', debut: '', fin: '' }] } } as WrittenExam['sections'][number]['questions'][number]), '2 pt(s) par mot correctement placé');
+  assert.match(getWrittenExamQuestionScoringLabel({ id: 'expression-test', type: 'expression_ecrite', prompt: 'Question', points: 10, answer_key: {} } as WrittenExam['sections'][number]['questions'][number]), /correction manuelle/);
 });
