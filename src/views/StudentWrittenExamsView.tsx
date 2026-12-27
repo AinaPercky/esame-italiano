@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BookOpen, CheckCircle2, Clock, FileText, Lock, Play, Save, ShieldAlert, Send, ChevronRight, ChevronDown, RotateCcw, CalendarDays } from 'lucide-react';
 import { writtenExamService } from '../services/writtenExamService';
 import type { AuthUser } from '../services/authService';
-import { applyWrittenExamOrder, captureLiveExpressionAnswer, WrittenAttempt, getSectionEffectiveQuestionDurations, getTimedQuestionIndex, getTimedQuestionRemainingSeconds, getWrittenQuestionTimeLimit, isExpressionEcriteQuestion, shouldDisqualifyWrittenExamVisibilityChange } from '../utils/writtenExam';
+import { applyWrittenExamOrder, captureLiveExpressionAnswer, WrittenAttempt, getSectionEffectiveQuestionDurations, getTimedQuestionIndex, getTimedQuestionRemainingSeconds, getWrittenQuestionTimeLimit, isGroupedGapSection, isExpressionEcriteQuestion, shouldDisqualifyWrittenExamVisibilityChange } from '../utils/writtenExam';
 import { QuizClozeInput, parseQuestionClozePrompt } from '../components/QuizClozeInput';
 import { QuizReorderList } from '../components/QuizReorderList';
 import { VerbesTrousQuestion } from '../components/verbesTrous/VerbesTrousQuestion';
@@ -522,7 +522,7 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
         : '';
     const sectionQuestions: any[] = current.section.questions || [];
     const isGroupedAudioSection = Boolean(sectionAudioUrl) && sectionQuestions.length >= 2;
-    const isGroupedGapSection = sectionQuestions.length >= 2 && sectionQuestions.every((item: any) => ['verbes_trous', 'mots_trous'].includes(item.type));
+    const isGroupedGapSection = isGroupedGapSection(current.section);
     const isGroupedSection = isGroupedAudioSection || isGroupedGapSection;
     const sectionStartIndex = isGroupedSection
       ? flat.findIndex((item) => item.section === current.section)
