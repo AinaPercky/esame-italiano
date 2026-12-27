@@ -113,6 +113,91 @@ Un même texte de compréhension peut être placé dans `support_text` plutôt q
 
 Lorsque `support_audio_url` est défini sur une section contenant **2 questions ou plus**, toutes les questions de cette section s’affichent ensemble sous le lecteur MP3 dans une grille à 2 colonnes (options `a / b / c / d`) avec un chronomètre commun pour la section, tout en conservant le mélange aléatoire des questions et l’isolation des corrigés côté serveur. La durée disponible pour la section respecte au minimum la somme des `time_limit_seconds` des questions (et le plafond `support_audio_time_limit_seconds` côté affichage). Requires `supabase/migrations/20261222090000_audio_listening_support.sql`.
 
+### Questions groupées « verbes à trous » et « mots à trous »
+
+Pour afficher plusieurs questions de conjugaison et de vocabulaire **sur un seul écran**, les placer dans la même section JSON. La section doit contenir au moins deux questions et toutes ses questions doivent être de type `verbes_trous` ou `mots_trous`. Elles sont alors présentées ensemble, même si les types et les catégories pédagogiques diffèrent. Ne pas créer une section distincte pour chaque type.
+
+#### Verbe à trous — `verbes_trous`
+
+Le fonctionnement comporte deux actions obligatoires :
+1. L'élève fait glisser un verbe à l'infinitif depuis la banque vers la phrase correspondante.
+2. Une fois le verbe placé, un champ apparaît : l'élève écrit la forme conjuguée demandée par le sujet, le temps et le mode de la phrase.
+
+Exemple de structure :
+
+```json
+{
+  "id": "verbes_banque",
+  "type": "verbes_trous",
+  "prompt": "Scegli il verbo dalla banca e coniugalo nella frase.",
+  "points": 15,
+  "time_limit_seconds": 900,
+  "verbes_trous": {
+    "titre": "Quale verbo? Quale tempo?",
+    "consigne": "Trascina il verbo all’infinito nella frase corretta, poi scrivi la forma coniugata.",
+    "points_par_phrase": 1.5,
+    "banque": ["essere", "andare", "svegliarsi"],
+    "phrases": [
+      { "id": "v1", "debut": "Domani noi ", "fin": " a Roma." },
+      { "id": "v2", "debut": "Ieri Maria ", "fin": " presto." },
+      { "id": "v3", "debut": "Di solito io ", "fin": " alle sette." }
+    ]
+  },
+  "answer_key": {
+    "phrases": [
+      { "id": "v1", "verbe": "andare", "reponses": ["andremo"] },
+      { "id": "v2", "verbe": "svegliarsi", "reponses": ["si è svegliata"] },
+      { "id": "v3", "verbe": "essere", "reponses": ["sono"] }
+    ]
+  }
+}
+```
+
+Règles :
+- `banque` contient les infinitifs, sans doublons ; chaque verbe est utilisé une seule fois.
+- Chaque phrase possède un identifiant unique, un `debut` et un `fin`.
+- Chaque entrée du corrigé reprend exactement l'identifiant de sa phrase, le verbe attendu et une liste `reponses` des conjugaisons acceptées.
+- Le barème de la question doit être égal à `phrases.length × points_par_phrase`. Le barème par phrase est réparti entre le choix du bon infinitif et la conjugaison correcte.
+- Prévoir des contextes permettant d'identifier sans ambiguïté le sujet, le temps et le mode attendus.
+
+#### Mot à trous — `mots_trous`
+
+L'élève fait glisser chaque élément de la banque vers le trou correspondant. **Il ne conjugue pas les verbes** : les verbes de la banque restent sous la forme fournie. Le composant accepte également le déplacement tactile sur mobile.
+
+Exemple de structure :
+
+```json
+{
+  "id": "mots_banque",
+  "type": "mots_trous",
+  "prompt": "Completa le frasi con le parole della banca.",
+  "points": 3,
+  "time_limit_seconds": 180,
+  "mots_trous": {
+    "titre": "Completa le frasi",
+    "consigne": "Trascina ogni parola nel buco corretto. Non coniugare i verbi. Usa ogni elemento una sola volta.",
+    "points_par_phrase": 1,
+    "banque": ["medico", "affitto", "riposarsi"],
+    "phrases": [
+      { "id": "m1", "debut": "Devo andare dal ", "fin": "." },
+      { "id": "m2", "debut": "Pago l’", "fin": " ogni mese." },
+      { "id": "m3", "debut": "Dopo il lavoro voglio ", "fin": "." }
+    ]
+  },
+  "answer_key": {
+    "phrases": [
+      { "id": "m1", "mot": "medico" },
+      { "id": "m2", "mot": "affitto" },
+      { "id": "m3", "mot": "riposarsi" }
+    ]
+  }
+}
+```
+
+#### Regrouper les deux types dans une même section
+
+Dans `sections[].questions`, ajouter la question `verbes_trous` et la question `mots_trous` l'une après l'autre. Elles apparaîtront dans le même panneau avec un chronomètre commun calculé à partir des durées des questions. Le panneau ne doit pas être divisé par catégorie « grammaire » ou « vocabulaire » : c'est la section qui détermine le regroupement.
+
 ## Note d’expression écrite corrigée par le professeur
 
 Un examen peut inclure une composante d’expression écrite corrigée séparément. Dans l’éditeur, choisir `expression_writing_max_points: 10` ou `20` (ou `0` pour la désactiver). Le total des points des questions et de cette composante doit être exactement égal à 100. Les modèles fournis sont préconfigurés : A1 = 80 points de questions + expression écrite /20 ; L135 = 90 points de questions + expression écrite /10. Après lecture de la production de l’élève, le professeur saisit la note dans le panneau de correction. La publication des résultats reste bloquée tant que cette note n’a pas été saisie pour chaque tentative concernée.
