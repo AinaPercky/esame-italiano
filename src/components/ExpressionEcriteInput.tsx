@@ -27,7 +27,7 @@ export const ExpressionEcriteInput: React.FC<ExpressionEcriteInputProps> = ({
   const setTextareaRefs = (node: HTMLTextAreaElement | null) => {
     internalTextareaRef.current = node;
     if (typeof textareaRef === 'function') textareaRef(node);
-    else if (textareaRef) textareaRef.current = node;
+    else if (textareaRef) (textareaRef as React.MutableRefObject<HTMLTextAreaElement | null>).current = node;
   };
   const insertCharacter = (character: string) => {
     if (disabled) return;
