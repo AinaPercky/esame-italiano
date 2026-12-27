@@ -4,6 +4,7 @@ import {
   trouverPhraseVide, type VerbesTrousDefinition, type VerbesTrousAnswerKeyPhrase,
   type VerbesTrousAnswers
 } from '../../utils/verbesTrous';
+import { ItalianCharacterKeyboard } from '../ItalianCharacterKeyboard';
 
 type Props = {
   definition: VerbesTrousDefinition;
@@ -83,6 +84,19 @@ export const VerbesTrousQuestion: React.FC<Props> = ({
     setActiveId(id);
     publish(rendreVerbe(answers, id));
   };
+  const insertTextCharacter = (id: string, character: string) => {
+    if (disabled) return;
+    const input = inputRefs.current[id];
+    const current = answers[id]?.texte_saisi || '';
+    if (!input) { updateText(id, current + character); return; }
+    const start = input.selectionStart ?? current.length;
+    const end = input.selectionEnd ?? current.length;
+    updateText(id, current.slice(0, start) + character + current.slice(end));
+    requestAnimationFrame(() => {
+      input.focus();
+      input.setSelectionRange(start + character.length, start + character.length);
+    });
+  };
   const updateText = (id: string, value: string) => {
     if (disabled) return;
     publish({ ...answers, [id]: { ...answers[id], texte_saisi: value } });
@@ -149,6 +163,7 @@ export const VerbesTrousQuestion: React.FC<Props> = ({
               {chosen && <div className="mt-2 space-y-1">
                 <label className="block text-xs font-semibold" htmlFor={'vt-' + id} style={{ color: 'var(--vt-muted)' }}>Conjugue « {chosen} » avec le sujet de la phrase</label>
                 <input ref={(node) => { inputRefs.current[id] = node; }} id={'vt-' + id} className="vt-input" lang="it" value={answers[id]?.texte_saisi || ''} disabled={disabled} autoComplete="off" autoCapitalize="off" spellCheck={false} enterKeyHint="next" onFocus={() => setActiveId(id)} onChange={(event) => updateText(id, event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); const next = nextEmpty(id); if (next) { setActiveId(String(next.id)); requestAnimationFrame(() => inputRefs.current[String(next.id)]?.focus()); } else { (event.currentTarget as HTMLInputElement).blur(); onEnterPress?.(); } } }} />
+                {!disabled && <ItalianCharacterKeyboard onInsert={(character) => insertTextCharacter(id, character)} />}
               </div>}
               {showCorrection && phraseScore && <div className={'vt-feedback-' + (correct ? 'ok' : 'ko') + ' mt-3 rounded-xl p-3 text-sm'}>{phraseScore.total}/{definition.points_par_phrase || 3} · Réponse : <strong>{phraseScore.expectedVerb} → {phraseScore.expectedAnswers[0] || '—'}</strong></div>}
             </article>;
