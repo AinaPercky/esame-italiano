@@ -113,9 +113,65 @@ Un même texte de compréhension peut être placé dans `support_text` plutôt q
 
 Lorsque `support_audio_url` est défini sur une section contenant **2 questions ou plus**, toutes les questions de cette section s’affichent ensemble sous le lecteur MP3 dans une grille à 2 colonnes (options `a / b / c / d`) avec un chronomètre commun pour la section, tout en conservant le mélange aléatoire des questions et l’isolation des corrigés côté serveur. La durée disponible pour la section respecte au minimum la somme des `time_limit_seconds` des questions (et le plafond `support_audio_time_limit_seconds` côté affichage). Requires `supabase/migrations/20261222090000_audio_listening_support.sql`.
 
-### Questions groupées « verbes à trous » et « mots à trous »
+### Compréhension écrite : plusieurs questions liées au même texte
 
-Pour afficher plusieurs questions de conjugaison et de vocabulaire **sur un seul écran**, les placer dans la même section JSON. La section doit contenir au moins deux questions et toutes ses questions doivent être de type `verbes_trous` ou `mots_trous`. Elles sont alors présentées ensemble, même si les types et les catégories pédagogiques diffèrent. Ne pas créer une section distincte pour chaque type.
+Quand plusieurs questions portent sur **un seul texte**, créer une seule section de compréhension écrite et placer le texte commun dans `support_text`. Ajouter ensuite toutes les questions qui évaluent ce texte dans le tableau `questions` de cette même section. Ne pas recopier le texte dans chaque énoncé et ne pas créer une section par question.
+
+Exemple : un texte suivi de trois questions de compréhension (QCM ou réponse texte) :
+
+```json
+{
+  "id": "comprensione_testo",
+  "title": "Compréhension écrite – Un texte, plusieurs questions",
+  "instructions": "Leggi attentamente il testo e rispondi alle domande.",
+  "category": "Compréhension écrite",
+  "points": 12,
+  "support_text": "Giulia abita a Bologna da tre anni. Ogni mattina prende l'autobus per andare al lavoro. Il sabato visita spesso i suoi genitori che vivono in un piccolo paese vicino alla città.",
+  "questions": [
+    {
+      "id": "lecture_01",
+      "type": "qcm",
+      "prompt": "Da quanto tempo Giulia abita a Bologna?",
+      "points": 4,
+      "options": [
+        { "id": "a", "label": "Da tre anni" },
+        { "id": "b", "label": "Da tre mesi" },
+        { "id": "c", "label": "Da un anno" }
+      ],
+      "answer_key": { "correctOptionId": "a" }
+    },
+    {
+      "id": "lecture_02",
+      "type": "qcm",
+      "prompt": "Come va al lavoro?",
+      "points": 4,
+      "options": [
+        { "id": "a", "label": "In macchina" },
+        { "id": "b", "label": "In autobus" },
+        { "id": "c", "label": "A piedi" }
+      ],
+      "answer_key": { "correctOptionId": "b" }
+    },
+    {
+      "id": "lecture_03",
+      "type": "text",
+      "prompt": "Dove vivono i genitori di Giulia?",
+      "points": 4,
+      "answer_key": { "acceptedAnswers": ["In un piccolo paese vicino alla città"] }
+    }
+  ]
+}
+```
+
+Le questions restent liées au même document-support grâce à leur section commune. Le parcours d'examen reste séquentiel : l'élève traite les questions l'une après l'autre, et le texte commun est présenté avec la section correspondante.
+
+### Séparer les sections « verbes à trous » et « mots à trous »
+
+Les deux formats doivent rester **distincts sur le plan pédagogique** :
+- une section **Grammaire / Conjugaison** contient les questions `verbes_trous` ;
+- une section **Vocabulaire** contient les questions `mots_trous`.
+
+On peut regrouper plusieurs questions du même format dans sa section. En revanche, ne pas placer les questions `verbes_trous` et `mots_trous` dans une même section : le choix d'un infinitif suivi de sa conjugaison est une activité de grammaire, tandis que le placement d'un mot déjà fourni est une activité de vocabulaire.
 
 #### Verbe à trous — `verbes_trous`
 
@@ -197,6 +253,10 @@ Exemple de structure :
 #### Regrouper les deux types dans une même section
 
 Dans `sections[].questions`, ajouter la question `verbes_trous` et la question `mots_trous` l'une après l'autre. Elles apparaîtront dans le même panneau avec un chronomètre commun calculé à partir des durées des questions. Le panneau ne doit pas être divisé par catégorie « grammaire » ou « vocabulaire » : c'est la section qui détermine le regroupement.
+
+### Export PDF du sujet côté professeur
+
+Dans l'éditeur d'un examen écrit, le bouton **Télécharger le sujet PDF** génère une version imprimable A4 destinée aux élèves. Le PDF contient le titre, le niveau, la durée, les champs nom/prénom/classe/date, les consignes, les textes-supports, les questions, les options et les banques de mots ou de verbes. Les éléments des exercices de réordonnement et les banques sont mélangés pour ne pas révéler leur ordre attendu. Les corrigés, clés de réponse et explications pédagogiques ne sont jamais imprimés. Le PDF est un export du sujet en cours dans l'éditeur ; il ne publie pas et n'enregistre pas l'examen.
 
 ## Note d’expression écrite corrigée par le professeur
 
