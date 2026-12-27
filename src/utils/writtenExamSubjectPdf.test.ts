@@ -64,6 +64,7 @@ test('teacher subject PDF renders shared reading text and cloze questions withou
   assert.equal(summary.totalPoints, 16);
   assert.equal(summary.durationMinutes, 90);
   assert.deepEqual(summary.sections.map(section => section.points), [4, 2]);
+  assert.deepEqual(summary.sections.map(section => section.durationSeconds), [49, 32]);
   assert.match(getWrittenExamQuestionScoringLabel(exam.sections[1].questions[0]), /pt\(s\) par phrase/);
   assert.equal(JSON.stringify(exam), before, 'PDF generation must not mutate the exam or its private answer keys');
 });
