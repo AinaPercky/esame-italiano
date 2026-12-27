@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { QuizQuestion } from '../types';
+import { ItalianCharacterKeyboard } from './ItalianCharacterKeyboard';
 import { CLOZE_BLANK_REGEX, getQuestionExpectedAnswers, parseStudentAnswers } from '../utils/quizAnswerMatcher';
 
 export interface QuizClozeInputProps {
@@ -11,9 +12,10 @@ export interface QuizClozeInputProps {
   autoFocus?: boolean;
   onEnterPress?: () => void;
   customSentence?: string; // Phrase spécifique avec les trous (si extraite de la consigne)
+  specialCharacterSet?: 'italian' | 'legacy';
 }
 
-const ITALIAN_ACCENTS = ['à', 'á', 'è', 'é', 'ì', 'í', 'ò', 'ó', 'ù', 'ú'];
+const LEGACY_ACCENT_CHARACTERS = ['à', 'á', 'è', 'é', 'ì', 'í', 'ò', 'ó', 'ù', 'ú'];
 
 // Détection de tous les formats de cases vides / trous courants :
 export const BLANK_REGEX = CLOZE_BLANK_REGEX;
@@ -78,7 +80,8 @@ export const QuizClozeInput: React.FC<QuizClozeInputProps> = ({
   theme = 'amber',
   autoFocus = false,
   onEnterPress,
-  customSentence
+  customSentence,
+  specialCharacterSet = 'legacy'
 }) => {
   const isNavy = theme === 'navy';
   const expectedAnswers = getQuestionExpectedAnswers(question);
@@ -298,22 +301,14 @@ export const QuizClozeInput: React.FC<QuizClozeInputProps> = ({
         )}
       </div>
 
-      {/* Barre de caractères accentués italiens façon Duolingo */}
-      {!disabled && (
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pt-1 pl-1">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1 hidden sm:inline">
-            Accents :
-          </span>
-          {ITALIAN_ACCENTS.map((char) => (
-            <button
-              key={char}
-              type="button"
-              onClick={() => handleInsertChar(char)}
-              className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl border border-slate-200 bg-white font-mono text-sm sm:text-base font-bold text-slate-800 shadow-2xs hover:border-slate-400 hover:bg-slate-50 active:scale-95 transition-all cursor-pointer flex items-center justify-center"
-              title={`Insérer ${char}`}
-            >
-              {char}
-            </button>
+      {!disabled && specialCharacterSet === 'italian' && (
+        <ItalianCharacterKeyboard onInsert={handleInsertChar} disabled={disabled} />
+      )}
+      {!disabled && specialCharacterSet === 'legacy' && (
+        <div className="flex flex-wrap items-center gap-1.5 pt-1 pl-1 sm:gap-2">
+          <span className="mr-1 hidden text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:inline">Accents :</span>
+          {LEGACY_ACCENT_CHARACTERS.map(character => (
+            <button key={character} type="button" onClick={() => handleInsertChar(character)} title={`Insérer ${character}`} className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white font-mono text-sm font-bold text-slate-800 shadow-2xs transition-all hover:border-slate-400 hover:bg-slate-50 active:scale-95 sm:h-9 sm:w-9 sm:text-base">{character}</button>
           ))}
         </div>
       )}

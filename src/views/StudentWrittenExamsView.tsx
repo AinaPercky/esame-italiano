@@ -761,6 +761,7 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
                       onChange={value => updateAnswer(sq.id, value)}
                       disabled={sectionRemainingSecs <= 0 || submitting}
                       theme="navy"
+                      specialCharacterSet="italian"
                     />
                   )}
                   {sq.type === 'reorder' && (
@@ -778,6 +779,7 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
                       answer={typeof answers[sq.id] === 'string' ? answers[sq.id] : JSON.stringify(answers[sq.id] || {})}
                       onChange={value => updateAnswer(sq.id, value)}
                       disabled={sectionRemainingSecs <= 0 || submitting}
+                      showItalianKeyboard
                     />
                   )}
                   {sq.type === 'mots_trous' && sqData.mots_trous && (
@@ -794,6 +796,13 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
                       value={typeof answers[sq.id] === 'string' ? answers[sq.id] : ''}
                       onChange={value => updateAnswer(sq.id, value)}
                       disabled={sectionRemainingSecs <= 0 || submitting}
+                      onBlockedClipboard={(eventType) => {
+                        void writtenExamService.logIntegrity(attempt.attempt_id, eventType, {
+                          page: 'written-exam',
+                          question_id: sq.id,
+                          question_type: 'expression_ecrite'
+                        }).catch(() => {});
+                      }}
                     />
                   )}
                 </GroupedQuestionCard>
@@ -875,6 +884,7 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
                     answer={typeof answers[q.id] === 'string' ? answers[q.id] : JSON.stringify(answers[q.id] || [])}
                     onChange={value => updateAnswer(q.id, value)}
                     theme="navy"
+                    specialCharacterSet="italian"
                   />
                 )}
                 {q.type === 'reorder' && (
@@ -890,6 +900,7 @@ export const StudentWrittenExamsView: React.FC<{ currentUser: AuthUser; onFullsc
                     definition={qData.verbes_trous}
                     answer={typeof answers[q.id] === 'string' ? answers[q.id] : JSON.stringify(answers[q.id] || {})}
                     onChange={value => updateAnswer(q.id, value)}
+                    showItalianKeyboard
                   />
                 )}
                 {q.type === 'mots_trous' && qData.mots_trous && (

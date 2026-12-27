@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
+import { ItalianCharacterKeyboard } from './ItalianCharacterKeyboard';
 import { ShieldAlert } from 'lucide-react';
 import { countExpressionEcriteWords } from '../utils/writtenExam';
 
@@ -22,6 +23,35 @@ export const ExpressionEcriteInput: React.FC<ExpressionEcriteInputProps> = ({
   onBlockedClipboard
 }) => {
   const [notice, setNotice] = useState<string>('');
+  const textareaId = useId();
+  const helpId = useId();
+  const internalTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const pendingCaretRef = useRef<number | null>(null);
+  const setTextareaRefs = useCallback((node: HTMLTextAreaElement | null) => {
+    internalTextareaRef.current = node;
+    if (typeof textareaRef === 'function') textareaRef(node);
+    else if (textareaRef) (textareaRef as React.MutableRefObject<HTMLTextAreaElement | null>).current = node;
+  }, [textareaRef]);
+
+  useLayoutEffect(() => {
+    const caret = pendingCaretRef.current;
+    const textarea = internalTextareaRef.current;
+    if (caret === null || !textarea) return;
+    pendingCaretRef.current = null;
+    textarea.focus({ preventScroll: true });
+    textarea.setSelectionRange(caret, caret);
+  }, [value]);
+
+  const insertCharacter = useCallback((character: string) => {
+    if (disabled) return;
+    const textarea = internalTextareaRef.current;
+    if (!textarea) return;
+    const start = textarea.selectionStart ?? value.length;
+    const end = textarea.selectionEnd ?? value.length;
+    const next = value.slice(0, start) + character + value.slice(end);
+    pendingCaretRef.current = start + character.length;
+    onChange(next);
+  }, [disabled, onChange, value]);
   const wordCount = countExpressionEcriteWords(value);
   const charCount = value.length;
 
@@ -68,17 +98,23 @@ export const ExpressionEcriteInput: React.FC<ExpressionEcriteInputProps> = ({
 
   return (
     <div className="space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#46657a]">
-        <span>
-          Copier-coller désactivé · Correcteur automatique désactivé
-        </span>
+      <div className="flex flex-wrap items-end justify-between gap-2 text-xs text-[#46657a]">
+        <div className="min-w-0">
+          <label htmlFor={textareaId} className="block text-sm font-extrabold text-[#072a3f]">
+            {ariaLabel}
+          </label>
+          <span id={helpId} className="mt-0.5 block text-[11px] leading-relaxed text-[#607f93]">
+            Copier-coller désactivé · Correcteur automatique désactivé
+          </span>
+        </div>
         <span className="font-mono font-semibold tabular-nums text-[#0b3c5d]">
           {wordCount} mot{wordCount > 1 ? 's' : ''} · {charCount} caractère{charCount > 1 ? 's' : ''}
         </span>
       </div>
 
       <textarea
-        ref={textareaRef}
+        ref={setTextareaRefs}
+        id={textareaId}
         value={value}
         disabled={disabled}
         onChange={event => {
@@ -126,11 +162,13 @@ export const ExpressionEcriteInput: React.FC<ExpressionEcriteInputProps> = ({
         data-gramm="false"
         data-gramm_editor="false"
         data-enable-grammarly="false"
-        aria-label={ariaLabel}
+        aria-describedby={helpId}
         rows={12}
         placeholder={placeholder}
-        className="min-h-[260px] w-full resize-y rounded-xl border border-[#b9cfdd] bg-white px-4 py-3.5 text-[15px] leading-relaxed text-[#072a3f] outline-none transition-colors placeholder:text-slate-400 focus:border-[#0b3c5d] focus:ring-2 focus:ring-[#0b3c5d]/15 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 sm:min-h-[340px] sm:text-base sm:leading-7"
+        className="min-h-[260px] max-h-[65vh] w-full resize-y overflow-y-auto rounded-xl border border-[#b9cfdd] bg-white px-4 py-3.5 text-base leading-7 text-[#072a3f] outline-none transition-colors placeholder:text-slate-400 focus:border-[#0b3c5d] focus-visible:ring-2 focus-visible:ring-[#0b3c5d]/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 sm:min-h-[340px] sm:max-h-[70vh]"
       />
+
+      <ItalianCharacterKeyboard onInsert={insertCharacter} disabled={disabled} />
 
       {notice && (
         <p
