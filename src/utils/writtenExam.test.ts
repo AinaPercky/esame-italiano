@@ -484,3 +484,16 @@ test('grouped reading sections are detected when a shared text and multiple ques
   questions:[{id:'read-1',type:'expression_ecrite'}]
  }),false);
 });
+
+
+test('legacy MP3 support_url also activates the shared listening timer',()=>{
+ const section={
+  support_url:'https://project.supabase.co/storage/v1/object/public/learning-audio/legacy-track',
+  support_audio_time_limit_seconds:120,
+  questions:[
+   {id:'legacy-1',type:'qcm',time_limit_seconds:90},
+   {id:'legacy-2',type:'qcm',time_limit_seconds:90}
+  ]
+ };
+ assert.equal(getSectionEffectiveQuestionDurations(section).reduce((sum,value)=>sum+value,0),120);
+});
