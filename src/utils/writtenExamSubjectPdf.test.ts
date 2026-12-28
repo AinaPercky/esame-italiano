@@ -199,6 +199,7 @@ test('inline-blank text questions omit extra full-width answer lines and fit com
 test('Vianova A2 PDF uses explicit section durations and counts Produzione scritta only once', () => {
   const exam = {
     title: 'Esame Vianova A2 - Dicembre 2026',
+    description: 'Verifica finale A2.',
     level: 'A2',
     target_language: 'it',
     instruction_language: 'it',
