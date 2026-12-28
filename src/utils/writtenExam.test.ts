@@ -170,7 +170,7 @@ test('verbes_trous preserves fractional points per phrase in imports, edits, and
  assert.ok(validateWrittenExam({...A1_TEMPLATE,class_ids:['class-1'],sections:[section]}).some(error=>error.includes('barème doit être de 1.5 point(s) par phrase')));
 });
 test('legacy mots_trous answer keys using parola are normalized to mot',()=>{
- const normalized=normalizeMotsTrousAnswerKey({phrases:[{id:1,parola:'affitto'},{id:2,mot:'ombrello'}] as any});
+ const normalized=normalizeMotsTrousAnswerKey({phrases:[{id:1,parola:'affitto'},{id:2,mot:'',parola:'ombrello'}] as any});
  assert.equal((normalized.phrases?.[0] as any).mot,'affitto');
  assert.equal((normalized.phrases?.[1] as any).mot,'ombrello');
 });
