@@ -739,47 +739,71 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
       return;
     }
 
-    // Validation des questions
-    for (let i = 0; i < questions.length; i++) {
-      const q = questions[i];
+    // Validation des questions et nettoyage des lignes vides résiduelles
+    const sanitizedQuestions = questions.map((rawQuestion) => ({ ...rawQuestion }));
+    for (let i = 0; i < sanitizedQuestions.length; i++) {
+      const q = sanitizedQuestions[i];
       if (!q.question.trim()) {
         setFormError(`La question #${i + 1} n'a pas d'énoncé.`);
         return;
       }
       if (q.type === 'verbes_trous') {
         const data = q.verbes_trous;
-        const bank = data?.banque || [];
-        const phrases = data?.phrases || [];
+        const bank = (data?.banque || []).map((v) => String(v ?? '').trim()).filter(Boolean);
+        const phrases = (data?.phrases || []).map((phrase) => ({
+          ...phrase,
+          verbe: String(phrase.verbe ?? '').trim(),
+          reponses: (phrase.reponses || []).map((answer) => String(answer ?? '').trim()).filter(Boolean)
+        }));
         if (!phrases.length || bank.length < phrases.length) {
           setFormError(`La question #${i + 1} doit avoir au moins autant de verbes que de phrases.`);
           return;
         }
-        if (new Set(bank).size !== bank.length) {
+        if (new Set(bank.map((v) => v.toLocaleLowerCase('it-IT'))).size !== bank.length) {
           setFormError(`La banque de la question #${i + 1} contient des doublons.`);
           return;
         }
-        const expected = phrases.map((phrase) => phrase.verbe?.trim() || '');
+        const expected = phrases.map((phrase) => phrase.verbe);
         if (expected.some((verb) => !verb) || new Set(expected.map((verb) => verb.toLocaleLowerCase('it-IT'))).size !== expected.length) {
           setFormError(`Chaque phrase de la question #${i + 1} doit avoir un verbe attendu différent.`);
           return;
         }
-        if (phrases.some((phrase) => !phrase.reponses?.some((answer) => answer.trim()))) {
+        if (phrases.some((phrase) => !phrase.reponses.length)) {
           setFormError(`Ajoutez au moins une conjugaison acceptée pour chaque phrase de la question #${i + 1}.`);
           return;
         }
-        if (expected.some((verb) => !bank.includes(verb))) {
+        const bankSet = new Set(bank.map((v) => v.toLocaleLowerCase('it-IT')));
+        if (expected.some((verb) => !bankSet.has(verb.toLocaleLowerCase('it-IT')))) {
           setFormError(`Un verbe attendu de la question #${i + 1} est absent de la banque.`);
           return;
         }
-        q.points = phrases.length * 3;
+        sanitizedQuestions[i] = {
+          ...q,
+          points: phrases.length * 3,
+          verbes_trous: data ? { ...data, banque: bank, phrases } : data
+        };
       } else if (q.type === 'mots_trous') {
-        const motsErrors = validateMotsTrousDefinition(q.mots_trous);
+        const cleanedMotsTrous = q.mots_trous
+          ? {
+              ...q.mots_trous,
+              banque: (q.mots_trous.banque || []).map((w) => String(w ?? '').trim()).filter(Boolean),
+              phrases: (q.mots_trous.phrases || []).map((phrase) => ({
+                ...phrase,
+                mot: String(phrase.mot ?? '').trim()
+              }))
+            }
+          : q.mots_trous;
+        const motsErrors = validateMotsTrousDefinition(cleanedMotsTrous);
         if (motsErrors.length > 0) {
           setFormError(`Question #${i + 1} (Mots à trous avec banque) : ${motsErrors[0]}`);
           return;
         }
-        const ppp = Math.max(1, Math.round(Number(q.mots_trous?.points_par_phrase) || 1));
-        q.points = (q.mots_trous?.phrases?.length || 0) * ppp;
+        const ppp = Math.max(1, Math.round(Number(cleanedMotsTrous?.points_par_phrase) || 1));
+        sanitizedQuestions[i] = {
+          ...q,
+          points: (cleanedMotsTrous?.phrases?.length || 0) * ppp,
+          mots_trous: cleanedMotsTrous
+        };
       } else if (q.type === 'reorder') {
         const items = q.items || [];
         if (items.length < 2 || items.some((item) => !item.text.trim())) {
@@ -803,7 +827,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
     }
 
     const primaryClassId = selectedQuizClassIds[0] || selectedClassId || classes[0]?.id || '';
-    const normalizedQuestions = resolveQuestionsWithAudioTracks(questions, quizAudioTracks).map((question) => {
+    const normalizedQuestions = resolveQuestionsWithAudioTracks(sanitizedQuestions, quizAudioTracks).map((question) => {
       let finalCorrectAnswer = question.correct_answer;
       let finalAnswers = question.answers;
       let finalBlankCount = question.blank_count;
@@ -2491,7 +2515,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
                         <label className="text-[11px] font-bold text-slate-600">Options de réponses (Cochez la bonne réponse) :</label>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           {(q.options || ['', '', '', '']).map((opt, optIdx) => (
-                            <div key={optIdx} className="flex items-center gap-2 bg-white p-2 rounded-lg border border-slate-200">
+                            <div key={optIdx} className="flex items-start gap-2 bg-white p-2 rounded-lg border border-slate-200">
                               <input
                                 type="radio"
                                 name={`correct_${q.id}`}
@@ -2501,10 +2525,10 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
                                   updated[idx].correct_answer = String(opt ?? '');
                                   setQuestions(updated);
                                 }}
-                                className="text-amber-800 focus:ring-amber-500"
+                                className="mt-1 text-amber-800 focus:ring-amber-500"
                               />
-                              <input
-                                type="text"
+                              <textarea
+                                rows={2}
                                 placeholder={`Option ${String.fromCharCode(65 + optIdx)}`}
                                 value={opt}
                                 onChange={(e) => {
@@ -2517,7 +2541,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
                                   }
                                   setQuestions(updated);
                                 }}
-                                className="w-full text-xs font-medium border-0 focus:ring-0 p-0"
+                                className="w-full resize-y bg-transparent text-xs font-medium leading-snug border-0 focus:ring-0 p-0"
                               />
                             </div>
                           ))}
@@ -2601,13 +2625,13 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
                                 </div>
 
                                 <div className="relative">
-                                  <input
-                                    type="text"
+                                  <textarea
+                                    rows={2}
                                     required
                                     placeholder={isMultiBlank ? `Réponse attendue pour la case ${bIdx + 1} (ex: parlo ou parlo / io parlo)` : "Réponse principale ou variantes séparées par / (ex: cuocio / io cuocio)"}
                                     value={blankAns}
                                     onChange={(e) => handleUpdateBlankAnswer(idx, bIdx, e.target.value)}
-                                    className="w-full bg-white border border-blue-200 focus:border-blue-500 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 shadow-2xs focus:outline-hidden focus:ring-2 focus:ring-blue-300"
+                                    className="w-full resize-y bg-white border border-blue-200 focus:border-blue-500 rounded-lg px-3 py-2 text-xs font-semibold leading-snug text-slate-900 shadow-2xs focus:outline-hidden focus:ring-2 focus:ring-blue-300"
                                   />
                                 </div>
                                 <p className="text-[10px] text-slate-500">
@@ -2643,10 +2667,10 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
                         </div>
                         <div className="space-y-2">
                           {(q.items || []).map((item, itemIndex) => (
-                            <div key={item.id} className="flex min-w-0 items-center gap-2 rounded-lg border border-emerald-100 bg-white p-2">
-                              <span className="w-6 shrink-0 text-center font-mono text-xs font-extrabold text-emerald-800">{itemIndex + 1}</span>
-                              <input
-                                type="text"
+                            <div key={item.id} className="flex min-w-0 items-start gap-2 rounded-lg border border-emerald-100 bg-white p-2">
+                              <span className="mt-2 w-6 shrink-0 text-center font-mono text-xs font-extrabold text-emerald-800">{itemIndex + 1}</span>
+                              <textarea
+                                rows={2}
                                 required
                                 aria-label={`Élément ${itemIndex + 1} de la question ${idx + 1}`}
                                 value={item.text}
@@ -2658,7 +2682,7 @@ export const QuizzesAdminView: React.FC<QuizzesAdminViewProps> = ({
                                   setQuestions(updated);
                                 }}
                                 placeholder={`Étape ${itemIndex + 1}`}
-                                className="min-w-0 flex-1 rounded-md border border-slate-200 px-2.5 py-2 text-xs text-slate-900"
+                                className="min-w-0 flex-1 resize-y rounded-md border border-slate-200 px-2.5 py-2 text-xs leading-snug text-slate-900"
                               />
                               <button
                                 type="button"

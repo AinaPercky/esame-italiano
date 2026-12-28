@@ -191,6 +191,49 @@ export function getWrittenExamTotals(exam:Pick<WrittenExam,'sections'|'display_s
  const hasExpressionQuestion=exam.sections.some(section=>section.questions.some(isExpressionEcriteQuestion));
   return {raw,planned,normalizedMaximum:exam.display_scale,totalWithExpression:raw+(hasExpressionQuestion?0:Number(exam.expression_writing_max_points||0))};
 }
+export function sanitizeWrittenExamForSave(exam:WrittenExam):WrittenExam{
+ return {
+  ...exam,
+  sections:exam.sections.map(s=>({
+   ...s,
+   questions:s.questions.map(q=>{
+    if(q.type==='qcm'){
+     const options=(q.options||[]).map(o=>({...o,label:String(o.label??'').trim()})).filter(o=>o.label.length>0);
+     const correctOptionId=options.some(o=>o.id===q.answer_key.correctOptionId)?q.answer_key.correctOptionId:'';
+     return {...q,options,answer_key:{...q.answer_key,correctOptionId}};
+    }
+    if(q.type==='text'){
+     const hasAccepted=Array.isArray(q.answer_key.acceptedAnswers);
+     const hasAnswers=Array.isArray(q.answer_key.answers);
+     const acceptedAnswers=hasAccepted?q.answer_key.acceptedAnswers!.map(v=>String(v??'').trim()).filter(Boolean):undefined;
+     const answers=hasAnswers?q.answer_key.answers!.map(group=>Array.isArray(group)?group.map(v=>String(v??'').trim()).filter(Boolean):[]):undefined;
+     return {...q,answer_key:{...q.answer_key,...(hasAccepted?{acceptedAnswers}:{}),...(hasAnswers?{answers}:{})}};
+    }
+    if(q.type==='reorder'){
+     const items=(q.items||[]).map(item=>({...item,text:String(item.text??'').trim()})).filter(item=>item.text.length>0);
+     const validIds=new Set(items.map(item=>item.id));
+     const prevOrder=(q.answer_key.correctOrder||[]).filter(id=>validIds.has(id));
+     const correctOrder=prevOrder.length===items.length?prevOrder:items.map(item=>item.id);
+     return {...q,items,answer_key:{...q.answer_key,correctOrder}};
+    }
+    if(q.type==='verbes_trous'){
+     const d=q.verbes_trous;
+     const bank=(d?.banque||[]).map(v=>String(v??'').trim()).filter(Boolean);
+     const phrases=((q.answer_key.phrases||[]) as VerbesTrousAnswerKeyPhrase[]).map(p=>({...p,verbe:String(p.verbe??'').trim(),reponses:(p.reponses||[]).map(r=>String(r??'').trim()).filter(Boolean)}));
+     return {...q,verbes_trous:d?{...d,banque:bank}:d,answer_key:{...q.answer_key,phrases}};
+    }
+    if(q.type==='mots_trous'){
+     const d=q.mots_trous;
+     const bank=(d?.banque||[]).map(v=>String(v??'').trim()).filter(Boolean);
+     const phrases=((q.answer_key.phrases||[]) as MotsTrousAnswerKeyPhrase[]).map(p=>({...p,mot:String(p.mot??'').trim()}));
+     return {...q,mots_trous:d?{...d,banque:bank}:d,answer_key:{...q.answer_key,phrases}};
+    }
+    return q;
+   })
+  }))
+ };
+}
+
 export function validateWrittenExam(exam:WrittenExam):string[]{
  const errors:string[]=[];
  if(!exam.title.trim())errors.push('Le titre est obligatoire.');

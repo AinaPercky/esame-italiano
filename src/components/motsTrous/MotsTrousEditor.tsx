@@ -13,11 +13,7 @@ type Props = {
   onChange: (definition: MotsTrousDefinition, answerKey: MotsTrousAnswerKeyPhrase[]) => void;
 };
 
-const splitLines = (value: string) =>
-  value
-    .split('\n')
-    .map(line => line.trim())
-    .filter(Boolean);
+const splitRawLines = (value: string) => value.split('\n');
 
 export const MotsTrousEditor: React.FC<Props> = ({ definition, answerKey, onChange }) => {
   const pointsParPhrase = Math.max(1, Math.round(Number(definition.points_par_phrase) || 1));
@@ -50,8 +46,10 @@ export const MotsTrousEditor: React.FC<Props> = ({ definition, answerKey, onChan
     );
   };
 
-  const validationErrors = validateMotsTrousDefinition(definition, answerKey);
   const bankWords = definition.banque || [];
+  const cleanBankWords = bankWords.map(w => w.trim()).filter(Boolean);
+  const cleanDefinition: MotsTrousDefinition = { ...definition, banque: cleanBankWords };
+  const validationErrors = validateMotsTrousDefinition(cleanDefinition, answerKey);
 
   return (
     <div className="mt-3 space-y-4 rounded-xl border border-[#b8cce2] bg-[#f7faff] p-3 sm:p-4">
@@ -107,7 +105,7 @@ export const MotsTrousEditor: React.FC<Props> = ({ definition, answerKey, onChan
           rows={4}
           className="mt-1 w-full rounded-lg border border-[#cfe1ec] bg-white p-2 font-mono text-sm"
           value={bankWords.join('\n')}
-          onChange={e => updateDefinition({ banque: splitLines(e.target.value) })}
+          onChange={e => updateDefinition({ banque: splitRawLines(e.target.value) })}
           placeholder={'caffè\ncornetto\nsucco\npane'}
         />
       </label>
@@ -115,7 +113,7 @@ export const MotsTrousEditor: React.FC<Props> = ({ definition, answerKey, onChan
       <div className="space-y-3">
         {definition.phrases.map((phrase, index) => {
           const key = answerKey[index] || { ...phrase, mot: '' };
-          const hasMatchingBankWord = bankWords.some(
+          const hasMatchingBankWord = cleanBankWords.some(
             w => normalizeMotsTrousAnswer(w) === normalizeMotsTrousAnswer(key.mot)
           );
 
@@ -165,19 +163,19 @@ export const MotsTrousEditor: React.FC<Props> = ({ definition, answerKey, onChan
                   />
                 </label>
 
-                {bankWords.length > 0 && (
+                {cleanBankWords.length > 0 && (
                   <label className="block text-xs font-semibold text-[#315267]">
                     Sélection rapide depuis la banque
                     <select
                       className="mt-1 w-full rounded-lg border border-[#cfe1ec] bg-[#f7fafc] p-2 text-sm"
-                      value={hasMatchingBankWord ? bankWords.find(w => normalizeMotsTrousAnswer(w) === normalizeMotsTrousAnswer(key.mot)) || '' : ''}
+                      value={hasMatchingBankWord ? cleanBankWords.find(w => normalizeMotsTrousAnswer(w) === normalizeMotsTrousAnswer(key.mot)) || '' : ''}
                       onChange={e => {
                         if (e.target.value) updatePhrase(index, { mot: e.target.value });
                       }}
                     >
                       <option value="">Choisir dans la banque…</option>
-                      {bankWords.map(w => (
-                        <option key={w} value={w}>
+                      {cleanBankWords.map((w, wordIdx) => (
+                        <option key={`${w}-${wordIdx}`} value={w}>
                           {w}
                         </option>
                       ))}
@@ -208,7 +206,7 @@ export const MotsTrousEditor: React.FC<Props> = ({ definition, answerKey, onChan
 
       <div className="rounded-xl border border-dashed border-[#b8cce2] bg-white p-3">
         <p className="mb-2 text-xs font-bold text-slate-600">Aperçu élève</p>
-        <MotsTrousQuestion definition={definition} answer="" onChange={() => undefined} disabled mode="editor" />
+        <MotsTrousQuestion definition={cleanDefinition} answer="" onChange={() => undefined} disabled mode="editor" />
       </div>
     </div>
   );

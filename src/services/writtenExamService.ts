@@ -9,6 +9,36 @@ export const writtenExamService={
  async publish(examId:string,definitionId:string){const {data,error}=await client().rpc('publish_written_exam',{p_exam_id:examId,p_version_id:definitionId});return unwrap<any>(data,error);},
  async close(examId:string){const {data,error}=await client().rpc('close_written_exam',{p_exam_id:examId});return unwrap<any>(data,error);},
  async resetAttempts(examId:string){const {data,error}=await client().rpc('reset_written_exam_attempts',{p_exam_id:examId});return unwrap<{exam_id:string;title:string;deleted_attempts:number}>(data,error);},
+ async deleteExam(examId:string){
+  const db=client();
+  const {data,error}=await db.rpc('delete_written_exam',{p_exam_id:examId});
+  if(!error)return data as {exam_id:string;title:string;previous_status:string;deleted:boolean;deleted_attempts:number};
+  const errMsg=String(error?.message||'');
+  const isMissingRpcCache=error?.code==='PGRST202'||/delete_written_exam.*schema cache/i.test(errMsg);
+  if(!isMissingRpcCache)throw new Error(errMsg||'Erreur Supabase.');
+
+  // Fallback via les tables déjà exposées par PostgREST (protégées par RLS written_admin_all)
+  const {data:existingExam,error:readError}=await db.from('written_exams').select('id,title,status').eq('id',examId).maybeSingle();
+  if(readError)throw new Error(readError.message||'Lecture de l’examen impossible.');
+  if(!existingExam)throw new Error('Sujet d’examen introuvable.');
+
+  const {data:deletedAttemptRows,error:attemptDeleteError}=await db.from('written_exam_attempts').delete().eq('exam_id',examId).select('id');
+  if(attemptDeleteError)throw new Error(attemptDeleteError.message||'Suppression des tentatives impossible.');
+
+  const {data:deletedExamRows,error:examDeleteError}=await db.from('written_exams').delete().eq('id',examId).select('id');
+  if(examDeleteError)throw new Error(examDeleteError.message||'Suppression de l’examen impossible.');
+  if(!deletedExamRows||deletedExamRows.length===0){
+   throw new Error('Suppression refusée : rechargez le schéma API Supabase (Settings → API) ou utilisez un compte administrateur.');
+  }
+
+  return {
+   exam_id:existingExam.id,
+   title:existingExam.title,
+   previous_status:existingExam.status,
+   deleted:true,
+   deleted_attempts:deletedAttemptRows?.length||0
+  };
+ },
  async listTeacherExams(){const {data,error}=await client().from('written_exams').select('*,written_exam_classes(class_id)').order('created_at',{ascending:false});return unwrap<any[]>(data||[],error);},
  async getDefinition(examId:string){const db=client();const {data:exam,error}=await db.from('written_exams').select('*,written_exam_classes(class_id)').eq('id',examId).single();unwrap(exam,error);const {data:definitions,error:definitionError}=await db.from('written_exam_versions').select('*,written_exam_sections(*,written_exam_questions(*,written_exam_answer_keys(*)))').eq('exam_id',examId).order('version_number',{ascending:false});unwrap(definitions,definitionError);return {...exam,class_ids:(exam.written_exam_classes||[]).map((x:any)=>x.class_id),definitions};},
  async hasAttempts(examId:string){const {data,error}=await client().from('written_exam_attempts').select('id').eq('exam_id',examId).limit(1);return unwrap<any[]>(data||[],error).length>0;},
