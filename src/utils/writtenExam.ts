@@ -210,6 +210,8 @@ export function validateWrittenExam(exam:WrittenExam):string[]{
    if(q.type==='expression_ecrite'&&q.manual_review===false)errors.push('Question '+(j+1)+' : une expression écrite est toujours corrigée manuellement.');
   });
  });
+ const hasExpressionQuestion=exam.sections.some(section=>section.questions.some(isExpressionEcriteQuestion));
+ if(hasExpressionQuestion&&Number(exam.expression_writing_max_points||0)>0)errors.push('Une question « expression_ecrite » est déjà incluse dans le barème : désactivez la note globale séparée d’expression écrite.');
  const total=getWrittenExamTotals(exam).raw;
  if(total<=0)errors.push('Le barème des questions doit être supérieur à zéro.');
  return errors;
