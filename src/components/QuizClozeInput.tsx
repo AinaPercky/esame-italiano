@@ -305,11 +305,11 @@ export const QuizClozeInput: React.FC<QuizClozeInputProps> = ({
         <ItalianCharacterKeyboard
           onInsert={handleInsertChar}
           disabled={disabled}
-          className="hidden lg:block"
+          className="hidden xl:block"
         />
       )}
       {!disabled && specialCharacterSet === 'legacy' && (
-        <div className="hidden flex-wrap items-center gap-1.5 pt-1 pl-1 sm:gap-2 lg:flex">
+        <div className="hidden flex-wrap items-center gap-1.5 pt-1 pl-1 sm:gap-2 xl:flex">
           <span className="mr-1 hidden text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:inline">Accents :</span>
           {LEGACY_ACCENT_CHARACTERS.map(character => (
             <button key={character} type="button" onClick={() => handleInsertChar(character)} title={`Insérer ${character}`} className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white font-mono text-sm font-bold text-slate-800 shadow-2xs transition-all hover:border-slate-400 hover:bg-slate-50 active:scale-95 sm:h-9 sm:w-9 sm:text-base">{character}</button>
