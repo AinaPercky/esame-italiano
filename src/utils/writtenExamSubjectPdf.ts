@@ -104,10 +104,31 @@ const shuffled = <T,>(values: T[]): T[] => {
 
 const questionPoints = (question: WrittenQuestion) => Math.max(0, Number(question.points) || 0);
 const sectionPoints = (section: WrittenSection) => section.questions.reduce((sum, question) => sum + questionPoints(question), 0);
-const questionDuration = (section: WrittenSection, index: number) =>
-  getSectionEffectiveQuestionDurations(section)[index] ?? getWrittenQuestionTimeLimit(section.questions[index]);
+const questionDuration = (section: WrittenSection, index: number) => {
+  const explicit = explicitSectionDuration(section);
+  const base = getSectionEffectiveQuestionDurations(section);
+  if (explicit !== null && base.length) {
+    const baseTotal = base.reduce((sum, seconds) => sum + seconds, 0);
+    if (baseTotal > 0) {
+      if (index === base.length - 1) {
+        const allocated = base.slice(0, -1).reduce((sum, seconds) => sum + Math.round(seconds * explicit / baseTotal), 0);
+        return Math.max(1, explicit - allocated);
+      }
+      return Math.max(1, Math.round((base[index] || 0) * explicit / baseTotal));
+    }
+    return Math.max(1, Math.floor(explicit / base.length));
+  }
+  return base[index] ?? getWrittenQuestionTimeLimit(section.questions[index]);
+};
+const explicitSectionDuration = (section: WrittenSection): number | null => {
+  const match = String(section.instructions || '').match(/^\s*(\d+)\s*min\b/i);
+  return match ? Number(match[1]) * 60 : null;
+};
 const sectionDuration = (section: WrittenSection) =>
-  getSectionEffectiveQuestionDurations(section).reduce((sum, seconds) => sum + seconds, 0);
+  explicitSectionDuration(section)
+  ?? getSectionEffectiveQuestionDurations(section).reduce((sum, seconds) => sum + seconds, 0);
+const hasWrittenExpressionSection = (exam: WrittenExam) =>
+  exam.sections.some(section => section.questions.some(question => question.type === 'expression_ecrite'));
 
 const numberLabel = (value: number) => sanitizePdfText(
   Number.isInteger(value)
@@ -183,9 +204,14 @@ const formatMinutes = (seconds: number) => {
   return roundedMinutes > 0 ? `${roundedMinutes} min` : sanitizePdfText(formatWrittenDurationLabel(seconds));
 };
 
-const totalExamPoints = (exam: WrittenExam) =>
-  exam.sections.reduce((sum, section) => sum + sectionPoints(section), 0)
-  + Math.max(0, Number(exam.expression_writing_max_points) || 0);
+const totalExamPoints = (exam: WrittenExam) => {
+  const sectionTotal = exam.sections.reduce((sum, section) => sum + sectionPoints(section), 0);
+  // expression_writing_max_points mirrors the expression_ecrite question when it
+  // is already part of a section; do not count the same 20 points twice.
+  return sectionTotal + (hasWrittenExpressionSection(exam)
+    ? 0
+    : Math.max(0, Number(exam.expression_writing_max_points) || 0));
+};
 
 export const getWrittenExamSubjectSummary = (exam: WrittenExam) => ({
   sections: exam.sections.map((section) => ({
@@ -641,7 +667,7 @@ export function createWrittenExamSubjectPdf(exam: WrittenExam): jsPDF {
   const totalPts = totalExamPoints(exam);
   setFont('bold', 8, NAVY);
   doc.text(
-    sanitizePdfText(`Durata: ${totalDurationLabel}   ·   / ${numberLabel(totalPts)}`),
+    sanitizePdfText(`Durata: ${totalDurationLabel}   ·   Punteggio totale: ${numberLabel(totalPts)} punti`),
     PAGE_WIDTH - MARGIN - 3.8,
     cardTop + 13.6,
     { align: 'right' }
@@ -655,7 +681,7 @@ export function createWrittenExamSubjectPdf(exam: WrittenExam): jsPDF {
     numberLabel(sectionPoints(section)),
     ''
   ]);
-  if (Number(exam.expression_writing_max_points) > 0) {
+  if (Number(exam.expression_writing_max_points) > 0 && !hasWrittenExpressionSection(exam)) {
     summaryRows.push([
       'Produzione scritta (correzione manuale)',
       '—',
