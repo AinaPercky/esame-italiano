@@ -104,8 +104,11 @@ const shuffled = <T,>(values: T[]): T[] => {
 
 const questionPoints = (question: WrittenQuestion) => Math.max(0, Number(question.points) || 0);
 const sectionPoints = (section: WrittenSection) => section.questions.reduce((sum, question) => sum + questionPoints(question), 0);
-const questionDuration = (section: WrittenSection, index: number) =>
-  getSectionEffectiveQuestionDurations(section)[index] ?? getWrittenQuestionTimeLimit(section.questions[index]);
+const questionDuration = (section: WrittenSection, index: number) => {
+  const explicit = explicitSectionDuration(section);
+  if (explicit !== null && section.questions.length === 1) return explicit;
+  return getSectionEffectiveQuestionDurations(section)[index] ?? getWrittenQuestionTimeLimit(section.questions[index]);
+};
 const explicitSectionDuration = (section: WrittenSection): number | null => {
   const match = String(section.instructions || '').match(/^\\s*(\\d+)\\s*min\\b/i);
   return match ? Number(match[1]) * 60 : null;
