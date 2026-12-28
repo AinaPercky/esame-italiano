@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { A1_TEMPLATE, L135_TEMPLATE, DEFAULT_WRITTEN_EXPRESSION_TIME_LIMIT_SECONDS, createWrittenExamFromTemplate, createQuestion, createSection, getWrittenExamTotals, getVerbesTrousPoints, validateWrittenExam, applyWrittenExamOrder, getWrittenQuestionTimeLimit, getSectionEffectiveQuestionDurations, hasGroupedGapQuestions, hasGroupedReadingQuestions, getTimedQuestionIndex, getTimedQuestionRemainingSeconds, formatWrittenExamSaveError, formatWrittenExamTimeSaveError, shouldDisqualifyWrittenExamVisibilityChange, hasPendingExpressionWritingScore, getWrittenAttemptCorrectionStatus, groupWrittenExamIntegrityEvents, isExpressionEcriteQuestion, countExpressionEcriteWords, formatWrittenDurationLabel, captureLiveExpressionAnswer, stripWrittenExamJsonComments, parseWrittenExamImport } from './writtenExam';
+import { A1_TEMPLATE, L135_TEMPLATE, DEFAULT_WRITTEN_EXPRESSION_TIME_LIMIT_SECONDS, createWrittenExamFromTemplate, createQuestion, createSection, getWrittenExamTotals, getVerbesTrousPoints, normalizeMotsTrousAnswerKey, validateWrittenExam, applyWrittenExamOrder, getWrittenQuestionTimeLimit, getSectionEffectiveQuestionDurations, hasGroupedGapQuestions, hasGroupedReadingQuestions, getTimedQuestionIndex, getTimedQuestionRemainingSeconds, formatWrittenExamSaveError, formatWrittenExamTimeSaveError, shouldDisqualifyWrittenExamVisibilityChange, hasPendingExpressionWritingScore, getWrittenAttemptCorrectionStatus, groupWrittenExamIntegrityEvents, isExpressionEcriteQuestion, countExpressionEcriteWords, formatWrittenDurationLabel, captureLiveExpressionAnswer, stripWrittenExamJsonComments, parseWrittenExamImport } from './writtenExam';
 
 test('the two built-in JSON templates create independent new exams, not persisted exam records',()=>{
  const a1=createWrittenExamFromTemplate(A1_TEMPLATE);
@@ -168,6 +168,11 @@ test('verbes_trous preserves fractional points per phrase in imports, edits, and
  assert.deepEqual(validateWrittenExam({...A1_TEMPLATE,class_ids:['class-1'],sections:[section]}),[]);
  section.questions=[{...question,points:36}];
  assert.ok(validateWrittenExam({...A1_TEMPLATE,class_ids:['class-1'],sections:[section]}).some(error=>error.includes('barème doit être de 1.5 point(s) par phrase')));
+});
+test('legacy mots_trous answer keys using parola are normalized to mot',()=>{
+ const normalized=normalizeMotsTrousAnswerKey({phrases:[{id:1,parola:'affitto'},{id:2,mot:'ombrello'}] as any});
+ assert.equal((normalized.phrases?.[0] as any).mot,'affitto');
+ assert.equal((normalized.phrases?.[1] as any).mot,'ombrello');
 });
 test('mots_trous question validates bank, unique words, and matching points_par_phrase',()=>{
  const baseQuestion=createQuestion('mots_trous');
