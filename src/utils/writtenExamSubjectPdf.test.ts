@@ -217,16 +217,16 @@ test('Vianova A2 PDF uses explicit section durations and counts Produzione scrit
     show_corrections_after_publish: false,
     integrity_settings: { fullscreen: false, warn_on_tab_switch: false, watermark: false },
     sections: [
-      { id: 's1', title: 'Cristina e la sua famiglia', instructions: '8 min · 6 punti', max_points: 6, questions: [{ id: 'q1', type: 'qcm', prompt: 'Domanda', points: 6, options: [], answer_key: {} }] },
-      { id: 's2', title: 'Vero o falso?', instructions: '8 min · 10 punti', max_points: 10, questions: [{ id: 'q2', type: 'qcm', prompt: 'Domanda', points: 10, options: [], answer_key: {} }] },
-      { id: 's3', title: 'Grammatica – Coniuga il verbo', instructions: '14 min · 18 punti', max_points: 18, questions: [{ id: 'q3', type: 'verbes_trous', prompt: 'Completa', points: 18, verbes_trous: { points_par_phrase: 1.5, banque: [], phrases: [] }, answer_key: {} }] },
-      { id: 's4', title: 'Vocabolario – Completa le frasi', instructions: '6 min · 10 punti', max_points: 10, questions: [{ id: 'q4', type: 'mots_trous', prompt: 'Completa', points: 10, mots_trous: { points_par_phrase: 1, banque: [], phrases: [] }, answer_key: {} }] },
-      { id: 's5', title: 'Il pronome giusto', instructions: '12 min · 10 punti', max_points: 10, questions: [{ id: 'q5', type: 'text', prompt: 'Completa ____', points: 10, answer_key: {} }] },
-      { id: 's6', title: 'Imperativo e pronomi combinati', instructions: '9 min · 10 punti', max_points: 10, questions: [{ id: 'q6', type: 'text', prompt: 'Completa ____', points: 10, answer_key: {} }] },
-      { id: 's7', title: 'Piacere al passato prossimo', instructions: '4 min · 5 punti', max_points: 5, questions: [{ id: 'q7', type: 'text', prompt: 'Completa ____', points: 5, answer_key: {} }] },
-      { id: 's8', title: 'La parola precisa', instructions: '4 min · 5 punti', max_points: 5, questions: [{ id: 'q8', type: 'qcm', prompt: 'Domanda', points: 5, options: [], answer_key: {} }] },
-      { id: 's9', title: 'Trova l’intruso', instructions: '3 min · 6 punti', max_points: 6, questions: [{ id: 'q9', type: 'text', prompt: 'Completa ____', points: 6, answer_key: {} }] },
-      { id: 's10', title: 'Produzione scritta', instructions: '22 min · 20 punti\\nScrivi da 80 a 100 parole.', max_points: 20, questions: [{ id: 'q10', type: 'expression_ecrite', prompt: 'Scrivi un testo.', points: 20, answer_key: {} }] }
+      { id: 's1', title: 'Cristina e la sua famiglia', instructions: '8 min · 6 punti', questions: [{ id: 'q1', type: 'qcm', prompt: 'Domanda', points: 6, options: [], answer_key: {} }] },
+      { id: 's2', title: 'Vero o falso?', instructions: '8 min · 10 punti', questions: [{ id: 'q2', type: 'qcm', prompt: 'Domanda', points: 10, options: [], answer_key: {} }] },
+      { id: 's3', title: 'Grammatica – Coniuga il verbo', instructions: '14 min · 18 punti', questions: [{ id: 'q3', type: 'verbes_trous', prompt: 'Completa', points: 18, verbes_trous: { points_par_phrase: 1.5, banque: [], phrases: [] }, answer_key: {} }] },
+      { id: 's4', title: 'Vocabolario – Completa le frasi', instructions: '6 min · 10 punti', questions: [{ id: 'q4', type: 'mots_trous', prompt: 'Completa', points: 10, mots_trous: { points_par_phrase: 1, banque: [], phrases: [] }, answer_key: {} }] },
+      { id: 's5', title: 'Il pronome giusto', instructions: '12 min · 10 punti', questions: [{ id: 'q5', type: 'text', prompt: 'Completa ____', points: 10, answer_key: {} }] },
+      { id: 's6', title: 'Imperativo e pronomi combinati', instructions: '9 min · 10 punti', questions: [{ id: 'q6', type: 'text', prompt: 'Completa ____', points: 10, answer_key: {} }] },
+      { id: 's7', title: 'Piacere al passato prossimo', instructions: '4 min · 5 punti', questions: [{ id: 'q7', type: 'text', prompt: 'Completa ____', points: 5, answer_key: {} }] },
+      { id: 's8', title: 'La parola precisa', instructions: '4 min · 5 punti', questions: [{ id: 'q8', type: 'qcm', prompt: 'Domanda', points: 5, options: [], answer_key: {} }] },
+      { id: 's9', title: 'Trova l’intruso', instructions: '3 min · 6 punti', questions: [{ id: 'q9', type: 'text', prompt: 'Completa ____', points: 6, answer_key: {} }] },
+      { id: 's10', title: 'Produzione scritta', instructions: '22 min · 20 punti\\nScrivi da 80 a 100 parole.', questions: [{ id: 'q10', type: 'expression_ecrite', prompt: 'Scrivi un testo.', points: 20, answer_key: {} }] }
     ]
   } as WrittenExam;
   const summary = getWrittenExamSubjectSummary(exam);
