@@ -28,6 +28,7 @@ AS $function$
         count(*) OVER (PARTITION BY s.id) >= 2
         AND (
           nullif(btrim(coalesce(s.support_audio_url, '')), '') IS NOT NULL
+          OR coalesce(s.support_url, '') ~* '([.]mp3($|[?#])|/storage/v1/object/public/learning-audio/)'
           OR nullif(btrim(coalesce(s.support_text, '')), '') IS NOT NULL
           OR bool_and(q.question_type IN ('verbes_trous', 'mots_trous')) OVER (PARTITION BY s.id)
         )
