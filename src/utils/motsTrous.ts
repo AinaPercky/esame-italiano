@@ -390,8 +390,8 @@ export function validateMotsTrousDefinition(
   const pointsPerPhrase =
     definition.points_par_phrase === undefined ? 1 : Number(definition.points_par_phrase);
 
-  if (!Number.isInteger(pointsPerPhrase) || pointsPerPhrase < 1) {
-    errors.push('Le barème par phrase (points_par_phrase) doit être un entier supérieur ou égal à 1.');
+  if (!Number.isFinite(pointsPerPhrase) || pointsPerPhrase <= 0) {
+    errors.push('Le barème par phrase (points_par_phrase) doit être un nombre strictement positif.');
   }
 
   if (phrases.length < 1) {
