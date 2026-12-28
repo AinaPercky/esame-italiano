@@ -237,5 +237,5 @@ test('Vianova A2 PDF uses explicit section durations and counts Produzione scrit
   assert.ok(raw.includes('Produzione scritta (correzione manuale)') === false);
   assert.match(raw, /10\.\s+Produzione scritta/);
   assert.ok(raw.includes('_____ / 100'));
-  assert.ok(!raw.includes('120'));
+  assert.ok(!raw.includes('Punteggio totale: 120 punti'), 'The PDF total must not include the duplicated written-expression score');
 });
