@@ -28,7 +28,7 @@ export const getSectionEffectiveQuestionDurations=(section:any):number[]=>{
  const base=questions.map((question:any)=>getWrittenQuestionTimeLimit(question));
  const audioUrl=String(section?.support_audio_url??'').trim();
  const legacyAudioUrl=String(section?.support_url??'').trim();
- const hasAudio=Boolean(/^https?:[/][/]/i.test(audioUrl)||( /^https?:[/][/]/i.test(legacyAudioUrl)&&(/\\.mp3(?:[?#].*)?$/i.test(legacyAudioUrl)||legacyAudioUrl.toLowerCase().includes('/storage/v1/object/public/learning-audio/'))));
+ const hasAudio=Boolean(/^https?:[/][/]/i.test(audioUrl)||( /^https?:[/][/]/i.test(legacyAudioUrl)&&(/[.]mp3(?:[?#].*)?$/i.test(legacyAudioUrl)||legacyAudioUrl.toLowerCase().includes('/storage/v1/object/public/learning-audio/'))));
  const rawAudioLimit=Number(section?.support_audio_time_limit_seconds);
  const sum=base.reduce((total:number,item:number)=>total+item,0);
  if(!hasAudio||base.length<2||!Number.isFinite(rawAudioLimit)||rawAudioLimit<=0||sum<=0)return base;
