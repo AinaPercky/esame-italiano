@@ -213,6 +213,32 @@ test('mots_trous question validates bank, unique words, and matching points_par_
  assert.ok(errors.some(e=>e.includes('banque de mots')));
  assert.ok(errors.some(e=>e.includes('barème')));
 });
+test('mots_trous supports fractional scoring and still requires an expected missing word for every phrase',()=>{
+ const section=createSection('Vocabolario');
+ const question={
+  ...createQuestion('mots_trous'),
+  points:3,
+  mots_trous:{
+   titre:'Al bar',
+   consigne:'Completa ogni frase.',
+   points_par_phrase:1.5,
+   banque:['caffè','cornetto'],
+   phrases:[
+    {id:1,debut:'Bevo un ',fin:' caldo.'},
+    {id:2,debut:'Mangio un ',fin:' dolce.'}
+   ]
+  },
+  answer_key:{phrases:[
+   {id:1,debut:'Bevo un ',fin:' caldo.',mot:'caffè'},
+   {id:2,debut:'Mangio un ',fin:' dolce.',mot:'cornetto'}
+  ]}
+ };
+ section.questions=[question];
+ assert.deepEqual(validateWrittenExam({...A1_TEMPLATE,class_ids:['class-1'],sections:[section]}),[]);
+ section.questions=[{...question,answer_key:{phrases:[question.answer_key.phrases[0],{...question.answer_key.phrases[1],mot:''}]}}];
+ const errors=validateWrittenExam({...A1_TEMPLATE,class_ids:['class-1'],sections:[section]});
+ assert.ok(errors.some(error=>error.includes('Chaque phrase doit définir le mot manquant attendu.')));
+});
 test('iOS and other mobile visibility changes never disqualify a written exam',()=>{
  assert.equal(shouldDisqualifyWrittenExamVisibilityChange(true),false);
  assert.equal(shouldDisqualifyWrittenExamVisibilityChange(false),true);
