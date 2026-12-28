@@ -13,7 +13,7 @@ BEGIN
     RAISE EXCEPTION 'The server-side mots_trous default duration is inconsistent with the frontend.';
   END IF;
 
-  IF position($needle$section_target_seconds - w.section_question_count$needle$ IN v_definition) = 0 THEN
+  IF position($needle$section_target_seconds - t.section_question_count$needle$ IN v_definition) = 0 THEN
     RAISE EXCEPTION 'The grouped audio timer does not allocate the configured exact section duration.';
   END IF;
 END;
