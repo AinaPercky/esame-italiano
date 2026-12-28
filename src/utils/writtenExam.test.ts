@@ -67,6 +67,19 @@ test('A1 and L135 template prompts use short instructions without answer hints',
   }
  }
 });
+test('expression_ecrite question points are included once and suppress the separate expression component',()=>{
+ const section=createSection('Produzione scritta',20);
+ section.questions=[{...createQuestion('expression_ecrite'),points:20,prompt:'Scrivi un testo.'}];
+ const exam={...A1_TEMPLATE,class_ids:['class-1'],sections:[section],expression_writing_max_points:20 as const};
+ const totals=getWrittenExamTotals(exam);
+ assert.equal(totals.raw,20);
+ assert.equal(totals.totalWithExpression,20);
+ assert.ok(validateWrittenExam(exam).some(error=>error.includes('désactivez la note globale séparée')));
+ const valid={...exam,expression_writing_max_points:0 as const};
+ assert.equal(getWrittenExamTotals(valid).totalWithExpression,20);
+ assert.deepEqual(validateWrittenExam(valid),[]);
+});
+
 test('raw maximum follows actual question points, not a fixed template total',()=>{
  const section=createSection('Compréhension',10);
  section.questions=[{id:'q1',type:'text',prompt:'Ciao?',points:2,answer_key:{acceptedAnswers:['ciao']}}];

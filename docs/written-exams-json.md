@@ -260,7 +260,7 @@ Dans l'éditeur d'un examen écrit, le bouton **Télécharger le sujet PDF** gé
 
 ## Note d’expression écrite corrigée par le professeur
 
-Un examen peut inclure une composante d’expression écrite corrigée séparément. Dans l’éditeur, choisir `expression_writing_max_points: 10` ou `20` (ou `0` pour la désactiver). Le total des points des questions et de cette composante doit être exactement égal à 100. Les modèles fournis sont préconfigurés : A1 = 80 points de questions + expression écrite /20 ; L135 = 90 points de questions + expression écrite /10. Après lecture de la production de l’élève, le professeur saisit la note dans le panneau de correction. La publication des résultats reste bloquée tant que cette note n’a pas été saisie pour chaque tentative concernée.
+Deux modes exclusifs sont possibles : (1) une question `expression_ecrite` dans une section, avec ses points inclus dans le total des questions et une correction manuelle par question ; dans ce cas, `expression_writing_max_points` doit rester à `0` ; (2) une note globale d’expression écrite séparée, configurée à `10` ou `20` (ou `0` pour la désactiver), sans question `expression_ecrite` dans les sections. Dans le second mode, les points des questions et la note globale séparée doivent totaliser exactement 100. Les modèles fournis utilisent ce second mode : A1 = 80 points de questions + expression écrite /20 ; L135 = 90 points de questions + expression écrite /10. La note globale séparée est saisie par le professeur ; la publication des résultats reste bloquée tant que cette note n’a pas été saisie pour chaque tentative concernée.
 
 ## Règles de rédaction des consignes pédagogiques
 
