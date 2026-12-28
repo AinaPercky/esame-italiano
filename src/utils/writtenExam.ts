@@ -15,6 +15,7 @@ export const DEFAULT_WRITTEN_TEXT_TIME_LIMIT_SECONDS=32;
 export const DEFAULT_WRITTEN_EXPRESSION_TIME_LIMIT_SECONDS=900;
 export const isExpressionEcriteQuestion=(question:any):boolean=>(question?.type??question?.question_type)==='expression_ecrite';
 export const getVerbesTrousPoints=(definition?:Pick<VerbesTrousDefinition,'phrases'|'points_par_phrase'>):number=>{const count=Array.isArray(definition?.phrases)?definition.phrases.length:0;const configured=Number(definition?.points_par_phrase);const perPhrase=Number.isFinite(configured)&&configured>0?configured:3;return count*perPhrase;};
+export const normalizeMotsTrousAnswerKey=(answerKey:WrittenAnswerKey):WrittenAnswerKey=>({...answerKey,...(Array.isArray(answerKey.phrases)?{phrases:answerKey.phrases.map((phrase:any)=>({...phrase,mot:String(phrase?.mot??phrase?.parola??'')}))}:{})});
 export const countExpressionEcriteWords=(text:unknown):number=>{const cleaned=String(text??'').trim();return cleaned?cleaned.split(/\s+/).length:0;};
 export const formatWrittenDurationLabel=(seconds:number):string=>{const safe=Math.max(0,Math.round(Number(seconds)||0));const mins=Math.floor(safe/60);const secs=safe%60;if(mins===0)return `${secs} s`;if(secs===0)return `${mins} min`;return `${mins} min ${secs} s`;};
 export const captureLiveExpressionAnswer=(answers:Record<string,unknown>,questionId:string,liveText:string|null|undefined):Record<string,unknown>=>{if(liveText===null||liveText===undefined)return answers;if(answers[questionId]===liveText)return answers;return {...answers,[questionId]:liveText};};
