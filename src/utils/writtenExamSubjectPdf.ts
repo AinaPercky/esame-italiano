@@ -121,7 +121,7 @@ const questionDuration = (section: WrittenSection, index: number) => {
   return base[index] ?? getWrittenQuestionTimeLimit(section.questions[index]);
 };
 const explicitSectionDuration = (section: WrittenSection): number | null => {
-  const match = String(section.instructions || '').match(/^\\s*(\\d+)\\s*min\\b/i);
+  const match = String(section.instructions || '').match(/^\s*(\d+)\s*min\b/i);
   return match ? Number(match[1]) * 60 : null;
 };
 const sectionDuration = (section: WrittenSection) =>
