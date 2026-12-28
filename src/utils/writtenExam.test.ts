@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { A1_TEMPLATE, L135_TEMPLATE, DEFAULT_WRITTEN_EXPRESSION_TIME_LIMIT_SECONDS, createWrittenExamFromTemplate, createQuestion, createSection, getWrittenExamTotals, validateWrittenExam, applyWrittenExamOrder, getWrittenQuestionTimeLimit, getSectionEffectiveQuestionDurations, hasGroupedGapQuestions, hasGroupedReadingQuestions, getTimedQuestionIndex, getTimedQuestionRemainingSeconds, formatWrittenExamSaveError, formatWrittenExamTimeSaveError, shouldDisqualifyWrittenExamVisibilityChange, hasPendingExpressionWritingScore, getWrittenAttemptCorrectionStatus, groupWrittenExamIntegrityEvents, isExpressionEcriteQuestion, countExpressionEcriteWords, formatWrittenDurationLabel, captureLiveExpressionAnswer, stripWrittenExamJsonComments, parseWrittenExamImport } from './writtenExam';
+import { A1_TEMPLATE, L135_TEMPLATE, DEFAULT_WRITTEN_EXPRESSION_TIME_LIMIT_SECONDS, createWrittenExamFromTemplate, createQuestion, createSection, getWrittenExamTotals, getVerbesTrousPoints, validateWrittenExam, applyWrittenExamOrder, getWrittenQuestionTimeLimit, getSectionEffectiveQuestionDurations, hasGroupedGapQuestions, hasGroupedReadingQuestions, getTimedQuestionIndex, getTimedQuestionRemainingSeconds, formatWrittenExamSaveError, formatWrittenExamTimeSaveError, shouldDisqualifyWrittenExamVisibilityChange, hasPendingExpressionWritingScore, getWrittenAttemptCorrectionStatus, groupWrittenExamIntegrityEvents, isExpressionEcriteQuestion, countExpressionEcriteWords, formatWrittenDurationLabel, captureLiveExpressionAnswer, stripWrittenExamJsonComments, parseWrittenExamImport } from './writtenExam';
 
 test('the two built-in JSON templates create independent new exams, not persisted exam records',()=>{
  const a1=createWrittenExamFromTemplate(A1_TEMPLATE);
@@ -157,6 +157,18 @@ test('new manually created questions receive quiz-compatible defaults and invali
  assert.ok(errors.some(error=>error.includes('temps doit être compris entre 1 et 3600')));
 });
 
+test('verbes_trous preserves fractional points per phrase in imports, edits, and validation',()=>{
+ const phrases=Array.from({length:12},(_,index)=>({id:index+1,debut:'La frase ',fin:' ogni giorno.'}));
+ const answerPhrases=phrases.map((phrase,index)=>({...phrase,verbe:'verbo'+index,reponses:['forma'+index]}));
+ const definition={points_par_phrase:1.5,banque:answerPhrases.map(phrase=>phrase.verbe),phrases};
+ assert.equal(getVerbesTrousPoints(definition),18);
+ const question={id:'verbs-12',type:'verbes_trous' as const,prompt:'Completa le 12 frasi.',points:18,verbes_trous:definition,answer_key:{phrases:answerPhrases}};
+ const section=createSection('Grammatica',18);
+ section.questions=[question];
+ assert.deepEqual(validateWrittenExam({...A1_TEMPLATE,class_ids:['class-1'],sections:[section]}),[]);
+ section.questions=[{...question,points:36}];
+ assert.ok(validateWrittenExam({...A1_TEMPLATE,class_ids:['class-1'],sections:[section]}).some(error=>error.includes('barème doit être de 1.5 point(s) par phrase')));
+});
 test('mots_trous question validates bank, unique words, and matching points_par_phrase',()=>{
  const baseQuestion=createQuestion('mots_trous');
  const validQuestion={
