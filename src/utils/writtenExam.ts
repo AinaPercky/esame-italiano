@@ -26,7 +26,7 @@ export const hasGroupedReadingQuestions=(section:any):boolean=>{const questions=
 export const getSectionEffectiveQuestionDurations=(section:any):number[]=>{
  const questions=Array.isArray(section?.questions)?section.questions:[];
  const base=questions.map((question:any)=>getWrittenQuestionTimeLimit(question));
- const hasAudio=Boolean(section?.support_audio_url&&/^https?:\\/\\//i.test(String(section.support_audio_url).trim()));
+ const hasAudio=Boolean(section?.support_audio_url&&/^https?:[/][/]/i.test(String(section.support_audio_url).trim()));
  const rawAudioLimit=Number(section?.support_audio_time_limit_seconds);
  const sum=base.reduce((total:number,item:number)=>total+item,0);
  if(!hasAudio||base.length<2||!Number.isFinite(rawAudioLimit)||rawAudioLimit<=0||sum<=0)return base;
