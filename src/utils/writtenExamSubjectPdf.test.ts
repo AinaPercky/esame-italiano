@@ -195,3 +195,46 @@ test('inline-blank text questions omit extra full-width answer lines and fit com
   assert.ok(raw.includes('__________ ho telefonato'), 'Short inline blank should be widened for handwriting');
   assert.ok(!raw.includes('Punteggio:'), 'Plain text questions must not duplicate their point value in a Punteggio sub-line');
 });
+
+test('Vianova A2 PDF uses explicit section durations and counts Produzione scritta only once', () => {
+  const exam = {
+    title: 'Esame Vianova A2 - Dicembre 2026',
+    level: 'A2',
+    target_language: 'it',
+    instruction_language: 'it',
+    duration_minutes: 90,
+    class_ids: [],
+    status: 'published',
+    display_scale: 100,
+    expression_writing_max_points: 20,
+    max_attempts: 1,
+    shuffle_sections: false,
+    shuffle_questions: false,
+    shuffle_options: false,
+    navigation_mode: 'sequential',
+    show_score_after_publish: true,
+    show_corrections_after_publish: false,
+    integrity_settings: { fullscreen: false, warn_on_tab_switch: false, watermark: false },
+    sections: [
+      { id: 's1', title: 'Cristina e la sua famiglia', instructions: '8 min · 6 punti', max_points: 6, questions: [{ id: 'q1', type: 'qcm', prompt: 'Domanda', points: 6, options: [], answer_key: {} }] },
+      { id: 's2', title: 'Vero o falso?', instructions: '8 min · 10 punti', max_points: 10, questions: [{ id: 'q2', type: 'qcm', prompt: 'Domanda', points: 10, options: [], answer_key: {} }] },
+      { id: 's3', title: 'Grammatica – Coniuga il verbo', instructions: '14 min · 18 punti', max_points: 18, questions: [{ id: 'q3', type: 'verbes_trous', prompt: 'Completa', points: 18, verbes_trous: { points_par_phrase: 1.5, banque: [], phrases: [] }, answer_key: {} }] },
+      { id: 's4', title: 'Vocabolario – Completa le frasi', instructions: '6 min · 10 punti', max_points: 10, questions: [{ id: 'q4', type: 'mots_trous', prompt: 'Completa', points: 10, mots_trous: { points_par_phrase: 1, banque: [], phrases: [] }, answer_key: {} }] },
+      { id: 's5', title: 'Il pronome giusto', instructions: '12 min · 10 punti', max_points: 10, questions: [{ id: 'q5', type: 'text', prompt: 'Completa ____', points: 10, answer_key: {} }] },
+      { id: 's6', title: 'Imperativo e pronomi combinati', instructions: '9 min · 10 punti', max_points: 10, questions: [{ id: 'q6', type: 'text', prompt: 'Completa ____', points: 10, answer_key: {} }] },
+      { id: 's7', title: 'Piacere al passato prossimo', instructions: '4 min · 5 punti', max_points: 5, questions: [{ id: 'q7', type: 'text', prompt: 'Completa ____', points: 5, answer_key: {} }] },
+      { id: 's8', title: 'La parola precisa', instructions: '4 min · 5 punti', max_points: 5, questions: [{ id: 'q8', type: 'qcm', prompt: 'Domanda', points: 5, options: [], answer_key: {} }] },
+      { id: 's9', title: 'Trova l’intruso', instructions: '3 min · 6 punti', max_points: 6, questions: [{ id: 'q9', type: 'text', prompt: 'Completa ____', points: 6, answer_key: {} }] },
+      { id: 's10', title: 'Produzione scritta', instructions: '22 min · 20 punti\\nScrivi da 80 a 100 parole.', max_points: 20, questions: [{ id: 'q10', type: 'expression_ecrite', prompt: 'Scrivi un testo.', points: 20, answer_key: {} }] }
+    ]
+  } as WrittenExam;
+  const summary = getWrittenExamSubjectSummary(exam);
+  assert.equal(summary.totalPoints, 100);
+  assert.deepEqual(summary.sections.map(section => section.durationSeconds / 60), [8, 8, 14, 6, 12, 9, 4, 4, 3, 22]);
+  const raw = createWrittenExamSubjectPdf(exam).output();
+  assert.ok(raw.includes('Punteggio totale: 100 punti'));
+  assert.ok(raw.includes('Produzione scritta (correzione manuale)') === false);
+  assert.ok(raw.includes('10.  Produzione scritta'));
+  assert.ok(raw.includes('_____ / 100'));
+  assert.ok(!raw.includes('120'));
+});
