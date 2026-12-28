@@ -106,8 +106,19 @@ const questionPoints = (question: WrittenQuestion) => Math.max(0, Number(questio
 const sectionPoints = (section: WrittenSection) => section.questions.reduce((sum, question) => sum + questionPoints(question), 0);
 const questionDuration = (section: WrittenSection, index: number) => {
   const explicit = explicitSectionDuration(section);
-  if (explicit !== null && section.questions.length === 1) return explicit;
-  return getSectionEffectiveQuestionDurations(section)[index] ?? getWrittenQuestionTimeLimit(section.questions[index]);
+  const base = getSectionEffectiveQuestionDurations(section);
+  if (explicit !== null && base.length) {
+    const baseTotal = base.reduce((sum, seconds) => sum + seconds, 0);
+    if (baseTotal > 0) {
+      if (index === base.length - 1) {
+        const allocated = base.slice(0, -1).reduce((sum, seconds) => sum + Math.round(seconds * explicit / baseTotal), 0);
+        return Math.max(1, explicit - allocated);
+      }
+      return Math.max(1, Math.round((base[index] || 0) * explicit / baseTotal));
+    }
+    return Math.max(1, Math.floor(explicit / base.length));
+  }
+  return base[index] ?? getWrittenQuestionTimeLimit(section.questions[index]);
 };
 const explicitSectionDuration = (section: WrittenSection): number | null => {
   const match = String(section.instructions || '').match(/^\\s*(\\d+)\\s*min\\b/i);
