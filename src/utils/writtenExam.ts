@@ -42,8 +42,8 @@ export const getSectionEffectiveQuestionDurations=(section:any):number[]=>{
  // windows proportionally, keep at least one second per question, and put
  // rounding remainder on the final question.
  const distributable=target-base.length;
- const next=base.map(seconds=>1+Math.floor(distributable*seconds/sum));
- next[next.length-1]+=target-next.reduce((total,seconds)=>total+seconds,0);
+ const next:number[]=base.map((seconds:number)=>1+Math.floor(distributable*seconds/sum));
+ next[next.length-1]+=target-next.reduce((total:number,seconds:number)=>total+seconds,0);
  return next;
 };
 export const getTimedQuestionIndex=(sections:any[],startedAt:string,now=Date.now()):number=>{const flat=sections.flatMap(section=>getSectionEffectiveQuestionDurations(section));let elapsed=Math.max(0,(now-new Date(startedAt).getTime())/1000);for(let i=0;i<flat.length;i++){const duration=flat[i];if(elapsed<duration)return i;elapsed-=duration;}return flat.length;};
