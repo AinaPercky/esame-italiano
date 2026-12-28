@@ -305,3 +305,24 @@ begin
 end
 $function$
 ;
+
+
+-- Keep the save RPC compatible with fractional points_per_phrase (e.g. 1.5).
+-- The public_data JSON stores a numeric score; casting it to integer rejects valid weighted exams.
+DO $migration$
+DECLARE
+  v_definition text;
+  v_updated text;
+  v_old text := $$coalesce((v_question->'verbes_trous'->>'points_par_phrase')::integer,3)$$;
+  v_new text := $$coalesce((v_question->'verbes_trous'->>'points_par_phrase')::numeric,3)$$;
+BEGIN
+  v_definition := pg_get_functiondef('public.save_written_exam_definition(uuid,jsonb)'::regprocedure);
+  v_updated := replace(v_definition, v_old, v_new);
+  IF v_updated = v_definition AND position(v_new IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'save_written_exam_definition weighted points cast anchor not found';
+  END IF;
+  IF v_updated <> v_definition THEN
+    EXECUTE v_updated;
+  END IF;
+END
+$migration$;
