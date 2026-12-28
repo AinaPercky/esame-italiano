@@ -127,6 +127,12 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204170000_p0_08c5_3_2b2_written_exam_scoped_write_rpcs.sql
       - name: Apply class-scoped written-exam grading and attempt RPCs
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204180000_p0_08c5_3_2b3_written_exam_grading_scope.sql
+      - name: Add listening fields to the isolated written-exam schema
+        run: psql -v ON_ERROR_STOP=1 -c "ALTER TABLE public.written_exam_sections ADD COLUMN IF NOT EXISTS support_audio_url text, ADD COLUMN IF NOT EXISTS support_audio_time_limit_seconds integer"
+      - name: Enforce shared grouped written-exam timing
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261228140000_fix_grouped_written_exam_timing.sql
+      - name: Verify grouped written-exam timing contract
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/written_exam_grouped_timing.sql
       - name: Verify schema and RLS
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/written_exam_schema_smoke.sql
       - name: Test complete exam lifecycle and student isolation

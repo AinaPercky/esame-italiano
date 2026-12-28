@@ -24,17 +24,27 @@ export const getWrittenQuestionTimeLimit=(question:any):number=>{const raw=quest
 export const hasGroupedGapQuestions=(section:any):boolean=>{const questions=Array.isArray(section?.questions)?section.questions:[];if(questions.length<2)return false;const firstType=questions[0]?.type??questions[0]?.question_type;return (firstType==='verbes_trous'||firstType==='mots_trous')&&questions.every((question:any)=>(question?.type??question?.question_type)===firstType);};
 export const hasGroupedReadingQuestions=(section:any):boolean=>{const questions=Array.isArray(section?.questions)?section.questions:[];return questions.length>=2&&typeof section?.support_text==='string'&&section.support_text.trim().length>0;};
 export const getSectionEffectiveQuestionDurations=(section:any):number[]=>{
- const questions=section?.questions||[];
+ const questions=Array.isArray(section?.questions)?section.questions:[];
  const base=questions.map((question:any)=>getWrittenQuestionTimeLimit(question));
- const hasAudio=Boolean(section?.support_audio_url&&/^https?:\/\//i.test(String(section.support_audio_url).trim()));
+ const audioUrl=String(section?.support_audio_url??'').trim();
+ const legacyAudioUrl=String(section?.support_url??'').trim();
+ const hasAudio=Boolean(/^https?:[/][/]/i.test(audioUrl)||( /^https?:[/][/]/i.test(legacyAudioUrl)&&(/[.]mp3(?:[?#].*)?$/i.test(legacyAudioUrl)||legacyAudioUrl.toLowerCase().includes('/storage/v1/object/public/learning-audio/'))));
  const rawAudioLimit=Number(section?.support_audio_time_limit_seconds);
  const sum=base.reduce((total:number,item:number)=>total+item,0);
- if(hasAudio&&base.length>=2&&Number.isFinite(rawAudioLimit)&&rawAudioLimit>sum){
+ if(!hasAudio||base.length<2||!Number.isFinite(rawAudioLimit)||rawAudioLimit<=0||sum<=0)return base;
+ const target=Math.max(base.length,Math.round(rawAudioLimit));
+ if(target>=sum){
   const next=[...base];
-  next[next.length-1]+=Math.round(rawAudioLimit-sum);
+  next[next.length-1]+=target-sum;
   return next;
  }
- return base;
+ // A configured group limit is a hard total, not a minimum. Scale question
+ // windows proportionally, keep at least one second per question, and put
+ // rounding remainder on the final question.
+ const distributable=target-base.length;
+ const next:number[]=base.map((seconds:number)=>1+Math.floor(distributable*seconds/sum));
+ next[next.length-1]+=target-next.reduce((total:number,seconds:number)=>total+seconds,0);
+ return next;
 };
 export const getTimedQuestionIndex=(sections:any[],startedAt:string,now=Date.now()):number=>{const flat=sections.flatMap(section=>getSectionEffectiveQuestionDurations(section));let elapsed=Math.max(0,(now-new Date(startedAt).getTime())/1000);for(let i=0;i<flat.length;i++){const duration=flat[i];if(elapsed<duration)return i;elapsed-=duration;}return flat.length;};
 export const getTimedQuestionRemainingSeconds=(sections:any[],index:number,startedAt:string,now=Date.now()):number=>{const flat=sections.flatMap(section=>getSectionEffectiveQuestionDurations(section));if(index<0||index>=flat.length)return 0;const offset=flat.slice(0,index).reduce((sum,d)=>sum+d,0);const deadline=new Date(startedAt).getTime()+(offset+flat[index])*1000;return Math.max(0,Math.ceil((deadline-now)/1000));};

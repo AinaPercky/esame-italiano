@@ -444,3 +444,56 @@ test('groups written reading comprehension text and its questions in one section
  assert.equal(hasGroupedReadingQuestions({...reading,title:'Grammaire et vocabulaire'}),true);
  assert.equal(hasGroupedReadingQuestions({...reading,title:'Vero o falso?'}),true);
 });
+
+
+test('configured grouped listening duration is an exact total even when shorter than individual timers',()=>{
+ const section={
+  support_audio_url:'https://cdn.example.com/audio/listening.mp3',
+  support_audio_time_limit_seconds:480,
+  questions:Array.from({length:10},(_,index)=>({id:'listen-'+index,type:'qcm',time_limit_seconds:50}))
+ };
+ const durations=getSectionEffectiveQuestionDurations(section);
+ assert.equal(durations.reduce((sum,value)=>sum+value,0),480);
+ assert.ok(durations.every(value=>value>=1));
+ const startedAt='2026-12-28T08:00:00.000Z';
+ assert.equal(getTimedQuestionIndex([section],startedAt,new Date(startedAt).getTime()+479_000),9);
+ assert.equal(getTimedQuestionIndex([section],startedAt,new Date(startedAt).getTime()+480_000),10);
+ assert.equal(getTimedQuestionRemainingSeconds([section],9,startedAt,new Date(startedAt).getTime()+479_000),1);
+});
+
+test('grouped listening duration preserves individual windows when the configured total is longer',()=>{
+ const section={
+  support_audio_url:'https://cdn.example.com/audio/listening.mp3',
+  support_audio_time_limit_seconds:180,
+  questions:[
+   {id:'q1',type:'qcm',time_limit_seconds:17},
+   {id:'q2',type:'qcm',time_limit_seconds:17},
+   {id:'q3',type:'text',time_limit_seconds:32}
+  ]
+ };
+ assert.deepEqual(getSectionEffectiveQuestionDurations(section),[17,17,146]);
+});
+
+test('grouped reading sections are detected when a shared text and multiple questions are present',()=>{
+ assert.equal(hasGroupedReadingQuestions({
+  support_text:'Testo comune',
+  questions:[{id:'read-1',type:'expression_ecrite'},{id:'read-2',type:'qcm'}]
+ }),true);
+ assert.equal(hasGroupedReadingQuestions({
+  support_text:'Testo comune',
+  questions:[{id:'read-1',type:'expression_ecrite'}]
+ }),false);
+});
+
+
+test('legacy MP3 support_url also activates the shared listening timer',()=>{
+ const section={
+  support_url:'https://project.supabase.co/storage/v1/object/public/learning-audio/legacy-track',
+  support_audio_time_limit_seconds:120,
+  questions:[
+   {id:'legacy-1',type:'qcm',time_limit_seconds:90},
+   {id:'legacy-2',type:'qcm',time_limit_seconds:90}
+  ]
+ };
+ assert.equal(getSectionEffectiveQuestionDurations(section).reduce((sum,value)=>sum+value,0),120);
+});
